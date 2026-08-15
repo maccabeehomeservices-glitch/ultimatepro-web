@@ -12,14 +12,90 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+// ─── Session recovery on 401 ─────────────────────────────────────────────────
+// P0 (2026-08-14). This interceptor used to hard-log-out on ANY 401: clear the
+// token, redirect to /login, no questions asked. Meanwhile up_refresh_token was
+// being stored at login and never used by anything. So a single expired access
+// token: or one unlucky request: ended the session outright.
+//
+// Now a 401 buys ONE refresh-and-retry. Only if the refresh itself fails is the
+// session actually over. This mirrors the Android client, which has had the same
+// flow since P2.2 (CrmRepository.call/tryRefresh).
+//
+// Rules that keep this from making things worse:
+//  - Only 401 triggers it. A 429 or a 5xx is NOT an auth failure and must never
+//    clear the token: that conflation is what logged David out of prod.
+//  - Auth endpoints are excluded, so a wrong-password 401 is not a dead session.
+//  - Concurrent 401s share ONE in-flight refresh (the promise below). Without
+//    this, a dashboard firing six parallel requests would rotate the refresh
+//    token six times and five of them would lose the race.
+//  - One retry, never a loop: the retried request is flagged, so if it 401s
+//    again we log out instead of refreshing forever.
+const AUTH_PATHS = ['/auth/login', '/auth/register', '/auth/refresh'];
+const isAuthPath = (url = '') => AUTH_PATHS.some((p) => url.includes(p));
+
+const endSession = () => {
+  localStorage.removeItem('up_token');
+  localStorage.removeItem('up_refresh_token');
+  localStorage.removeItem('up_user');
+  localStorage.removeItem('up_company');
+  // Guard against redirect loops when a 401 happens on the login page itself.
+  if (!window.location.pathname.startsWith('/login')) {
+    window.location.href = '/login';
+  }
+};
+
+let refreshInFlight = null;
+
+// Resolves to the new access token, or null if the session is genuinely dead.
+// Uses a bare axios instance so it cannot recurse back through this interceptor.
+function refreshAccessToken() {
+  if (refreshInFlight) return refreshInFlight;
+
+  const refreshToken = localStorage.getItem('up_refresh_token');
+  if (!refreshToken) return Promise.resolve(null);
+
+  refreshInFlight = axios
+    .post(api.defaults.baseURL + '/auth/refresh', { refresh_token: refreshToken })
+    .then((res) => {
+      const { token, refresh_token: rotated } = res.data || {};
+      if (!token) return null;
+      localStorage.setItem('up_token', token);
+      if (rotated) localStorage.setItem('up_refresh_token', rotated);
+      return token;
+    })
+    .catch(() => null)
+    .finally(() => { refreshInFlight = null; });
+
+  return refreshInFlight;
+}
+
 api.interceptors.response.use(
   (response) => response,
-  (error) => {
-    if (error.response && error.response.status === 401) {
-      localStorage.removeItem('up_token');
-      window.location.href = '/login';
+  async (error) => {
+    const { response, config } = error;
+
+    // No response at all = network/offline. Keep the session; the user is not
+    // logged out because their wifi dropped.
+    if (!response || response.status !== 401) return Promise.reject(error);
+    if (!config || config._retriedAfterRefresh || isAuthPath(config.url)) {
+      if (response.status === 401 && !isAuthPath(config?.url)) endSession();
+      return Promise.reject(error);
     }
-    return Promise.reject(error);
+
+    const newToken = await refreshAccessToken();
+    if (!newToken) {
+      endSession();
+      return Promise.reject(error);
+    }
+
+    // Mutate rather than spread: on axios 1.x config.headers is an AxiosHeaders
+    // instance, and spreading it into a plain object drops its prototype.
+    // (The request interceptor above would re-apply the token anyway, since
+    // up_token is already updated: this is just explicit.)
+    config._retriedAfterRefresh = true;
+    if (config.headers) config.headers.Authorization = `Bearer ${newToken}`;
+    return api(config);
   }
 );
 

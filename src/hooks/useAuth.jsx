@@ -26,6 +26,18 @@ export function AuthProvider({ children }) {
     // Re-fetch /auth/me → refresh the resolved per-section permission levels on the
     // user so the UI can gate controls (e.g. Option B: hide the source picker when
     // jobs != full). /auth/me is the source; login fills it immediately.
+    //
+    // P0 (2026-08-14): this function had BOTH halves of the prod logout bug:
+    //  1. Its catch cleared the session on ANY failure. A 429, a 500, a dropped
+    //     wifi connection all read as "you are logged out". Prod logs show the
+    //     429 at 02:43:02 doing exactly that.
+    //  2. It was wired to visibilitychange AND focus, which both fire on a single
+    //     tab switch: the logs show /auth/me arriving in pairs on the same second.
+    //     At two calls per tab-switch it burned the auth rate-limit budget in
+    //     minutes, which is what produced the 429 in the first place.
+    // Now: only a genuine auth failure ends the session, and the foreground
+    // re-fetch is deduped and throttled. This is a permission-freshness refresh,
+    // not a heartbeat; it does not need to run on every glance at the tab.
     const refreshMe = async () => {
       try {
         const res = await api.get('/auth/me');
@@ -35,12 +47,19 @@ export function AuthProvider({ children }) {
         setCompany(c);
         setStoredUser(up);
         setStoredCompany(c);
-      } catch {
-        clearToken();
-        localStorage.removeItem('up_user');
-        localStorage.removeItem('up_company');
-        setUser(null);
-        setCompany(null);
+      } catch (err) {
+        // A 401 here has ALREADY been through the interceptor's refresh-and-retry,
+        // so reaching this branch with a 401 means the session is truly dead and
+        // the interceptor is redirecting. Anything else (429, 5xx, offline) is a
+        // transient server/network condition: keep the session and the cached user,
+        // and let the next foreground attempt pick up fresh permissions.
+        if (err?.response?.status === 401) {
+          clearToken();
+          localStorage.removeItem('up_user');
+          localStorage.removeItem('up_company');
+          setUser(null);
+          setCompany(null);
+        }
       }
     };
 
@@ -48,8 +67,16 @@ export function AuthProvider({ children }) {
 
     // P3.7: refresh permissions when the tab/window regains focus, so an owner's
     // permission change reaches a logged-in user on next foreground — no re-login.
+    // Throttled (P0): visibilitychange and focus both fire on one tab switch, so
+    // without this the endpoint gets hit twice per glance.
+    const FOREGROUND_MIN_INTERVAL_MS = 60_000;
+    let lastForegroundFetch = 0;
     const onForeground = () => {
-      if (document.visibilityState === 'visible' && getToken()) refreshMe();
+      if (document.visibilityState !== 'visible' || !getToken()) return;
+      const now = Date.now();
+      if (now - lastForegroundFetch < FOREGROUND_MIN_INTERVAL_MS) return;
+      lastForegroundFetch = now;
+      refreshMe();
     };
     document.addEventListener('visibilitychange', onForeground);
     window.addEventListener('focus', onForeground);
