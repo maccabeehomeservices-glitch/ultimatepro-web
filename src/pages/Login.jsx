@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
+import { loginErrorMessage } from '../lib/auth';
 import { Button, Input, Card } from '../components/ui';
 
 export default function Login() {
@@ -19,7 +20,7 @@ export default function Login() {
       await login(email, password);
       navigate('/dashboard');
     } catch (err) {
-      setError(err?.response?.data?.message || 'Invalid email or password. Please try again.');
+      setError(loginErrorMessage(err));
     } finally {
       setLoading(false);
     }
