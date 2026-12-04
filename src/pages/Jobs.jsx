@@ -2,14 +2,18 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Search, X, Filter, Inbox } from 'lucide-react';
 import { UpNewJob, UpPin, UpCalendar } from '../components/ui/icons';
-import { jobsApi, usersApi, companyApi, statusColor } from '../lib/api';
+import { jobsApi, usersApi, companyApi, rosterTechsApi, statusColor } from '../lib/api';
 import { Card, Badge, Button, LoadingSpinner, EmptyState } from '../components/ui';
 import { useSnackbar } from '../components/ui/Snackbar';
+import { useAuth } from '../hooks/useAuth';
 import { dateBoundsFor, sortFor, humanizeScheduled, DATE_CHIPS, STATUS_OPTIONS } from '../lib/dateRanges';
 
 const LIMIT = 20;
 
 export default function Jobs() {
+  // QA#40: "received from a partner" = sent_to is MY company (sent_by is the sender itself).
+  const { user } = useAuth();
+  const myCompanyId = user?.company_id;
   const navigate = useNavigate();
   const { showSnack } = useSnackbar();
   const [search, setSearch] = useState('');
@@ -48,7 +52,14 @@ export default function Jobs() {
         params.status = [...selectedStatuses].join(',');
         if (selectedStatuses.has('deleted')) params.include_all_statuses = true;
       }
-      if (selectedTechIds.size > 0) params.assigned_to = [...selectedTechIds].join(',');
+      if (selectedTechIds.size > 0) {
+        // QA#20: roster techs are keyed 'r:<id>' in the same set; the server ORs the two lists.
+        const ids = [...selectedTechIds];
+        const users = ids.filter(id => !String(id).startsWith('r:'));
+        const roster = ids.filter(id => String(id).startsWith('r:')).map(id => id.slice(2));
+        if (users.length) params.assigned_to = users.join(',');
+        if (roster.length) params.assigned_roster_tech_id = roster.join(',');
+      }
       if (selectedTypes.size > 0) params.type = [...selectedTypes].join(',');
       // All date chips use activity_from / activity_to.
       // Backend's activity_date CASE pivots per status:
@@ -75,9 +86,14 @@ export default function Jobs() {
   }, [dateRange, customFrom, customTo, selectedStatuses, selectedTechIds, selectedTypes, partnerView, search, showSnack]);
 
   useEffect(() => {
-    usersApi.getTechnicians()
-      .then(r => setTechs(r.data?.technicians || r.data || []))
-      .catch(() => {});
+    // QA#20: the tech filter lists app-user techs AND roster techs (Android matches).
+    Promise.all([
+      usersApi.getTechnicians().then(r => r.data?.technicians || r.data || []).catch(() => []),
+      rosterTechsApi.list().then(r => (Array.isArray(r.data) ? r.data : [])).catch(() => []),
+    ]).then(([users, roster]) => setTechs([
+      ...users,
+      ...roster.map(rt => ({ id: `r:${rt.id}`, first_name: rt.name, last_name: '', roster: true })),
+    ]));
     // P3.8: job-type filter options from the company's set.
     companyApi.getJobTypes()
       .then(r => setJobTypes(Array.isArray(r.data) ? r.data : []))
@@ -266,7 +282,7 @@ export default function Jobs() {
                       <td className="px-4 py-3 text-sm font-medium text-ink">
                         {[job.cust_first, job.cust_last].filter(Boolean).join(' ') || '—'}
                         {job.membership_id && <span className="ml-1 text-amber-500">⭐</span>}
-                        {job.sent_by_company_id && <span className="ml-1 text-xs text-green-600">📥</span>}
+                        {job.sent_to_company_id && job.sent_to_company_id === myCompanyId && <span className="ml-1 text-xs text-green-600">📥</span>}
                       </td>
                       <td className="px-4 py-3 text-sm text-ink">{(job.type || 'service').replace(/^\w/, c => c.toUpperCase())}</td>
                       <td className="px-4 py-3"><Badge status={job.status} label={job.status?.replace(/_/g, ' ')} /></td>
@@ -431,6 +447,10 @@ export default function Jobs() {
 }
 
 function JobCard({ job, onClick }) {
+  const { user } = useAuth();
+  const myCompanyId = user?.company_id;
+  const isReceived = !!job.sent_to_company_id && job.sent_to_company_id === myCompanyId;  // QA#40
+  const isSent = !!job.sent_to_company_id && !!myCompanyId && job.sent_to_company_id !== myCompanyId;
   const isDeleted = job.status === 'deleted';
   const accentColor = isDeleted ? '#DC2626' : statusColor(job.status);
   const customer = [job.cust_first, job.cust_last].filter(Boolean).join(' ') || job.customer_name || '—';
@@ -446,13 +466,13 @@ function JobCard({ job, onClick }) {
       <div className="flex">
         <div style={{ background: accentColor, width: 4 }} className="flex-shrink-0" />
         <div className="flex-1 p-3.5 space-y-1">
-          {job.sent_by_company_name && (
+          {isReceived && (
             <div className="inline-flex items-center gap-1 bg-green-100 text-green-700 px-2 py-0.5 rounded-full text-xs font-medium">
               <Inbox size={10} />
               From {job.sent_by_company_name}
             </div>
           )}
-          {!job.sent_by_company_name && job.sent_to_company_name && (
+          {isSent && (
             <div className="inline-flex items-center gap-1 bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full text-xs font-medium">
               Sent to {job.sent_to_company_name}
             </div>

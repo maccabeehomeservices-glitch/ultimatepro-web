@@ -8,7 +8,7 @@ import {
 import { UpBack, UpSend, UpPin, UpChevronDown } from '../components/ui/icons';
 import { useGet, useMutation } from '../hooks/useApi';
 import { useAuth } from '../hooks/useAuth';
-import api, { formatDate, formatTime, jobsApi } from '../lib/api';
+import api, { formatDate, formatTime, formatPhone, jobsApi } from '../lib/api';
 import { Card, Badge, Button, Modal, LoadingSpinner, Tabs, Input, Select, Toggle, StepperInput } from '../components/ui';
 import { useSnackbar } from '../components/ui/Snackbar';
 import { formatInJobZone } from '../lib/timezone';
@@ -695,6 +695,10 @@ export default function JobDetail() {
   const isOverrideConflict = profitOverrideEnabled && overrideSum > 100;
 
   const isDeletedOrCancelled = ['deleted','cancelled'].includes(jobData.status);
+  // QA#40: partner roles (see the banner comment below).
+  const myCompanyId = user?.company_id;
+  const isPartnerReceiver = !!jobData.sent_to_company_id && jobData.sent_to_company_id === myCompanyId;
+  const isPartnerSender = !!jobData.sent_to_company_id && !!myCompanyId && jobData.sent_to_company_id !== myCompanyId;
   const hasDeposit   = jobData.deposit_required && !jobData.deposit_collected;
   const address      = jobData.address || jobData.service_address || '';
   const lineItems    = jobData.line_items || jobData.charges || [];
@@ -804,8 +808,12 @@ export default function JobDetail() {
         </div>
       )}
 
-      {/* Partner banners */}
-      {jobData.sent_to_company_id && (
+      {/* Partner banners.
+          QA#40: the server sets sent_by_company_id to the SENDER itself, so both banners
+          showed for the sender and the receiver got Confirm/Dispute buttons that 404 (only the
+          sender may confirm). Same test as Android: receiver = sent_to is my company; sender =
+          the job went to a partner that isn't me. */}
+      {isPartnerSender && (
         <div className="mb-3 bg-blue-50 border border-blue-200 rounded-xl px-4 py-3">
           <p className="text-sm font-semibold text-blue-800">Sent to: {jobData.sent_to_company_name || 'Partner Company'}</p>
           <p className="text-xs text-blue-600">This job was forwarded to a network partner</p>
@@ -823,7 +831,7 @@ export default function JobDetail() {
           )}
         </div>
       )}
-      {jobData.sent_by_company_id && (
+      {isPartnerReceiver && (
         <div className="mb-3 bg-green-50 border border-green-200 rounded-xl px-4 py-3">
           <p className="text-sm font-semibold text-green-800">Received from: {jobData.sent_by_company_name || 'Partner Company'}</p>
           <p className="text-xs text-green-600">This job was sent by a network partner</p>
@@ -921,7 +929,7 @@ export default function JobDetail() {
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <span className="text-muted text-sm">📱</span>
-                        <span className="text-sm text-ink">{jobData.cust_phone}</span>
+                        <span className="text-sm text-ink">{formatPhone(jobData.cust_phone)}</span>
                       </div>
                       <a href={`tel:${jobData.cust_phone}`} className="text-blue text-lg min-h-[36px] flex items-center">📞</a>
                     </div>
@@ -1183,7 +1191,7 @@ export default function JobDetail() {
 
             {/* Partner Permissions — mirror Android (JobScreens.kt:1870): editable when YOU sent
                 this job to a partner (sent_to set, you're the sender). Toggles → PUT /jobs/:id. */}
-            {jobData.sent_to_company_id && !jobData.sent_by_company_id && (
+            {isPartnerSender && (
               <Card className="mt-3">
                 <h3 className="text-sm font-semibold text-ink">Partner Permissions</h3>
                 <p className="text-xs text-muted mb-2">Control what the partner company can do with this job.</p>
@@ -1244,25 +1252,30 @@ export default function JobDetail() {
               </div>
             </div>
 
-            {/* Section 13: Bottom action row */}
+            {/* Section 13: Bottom action row.
+                QA#43: Send Receipt / Cancel / Completed only while the job is still open, same as
+                Android (hidden for completed, cancelled, deleted). Re-completing a finished job re-ran
+                earnings + the job_completed automation; Cancel could revive nothing useful. */}
             <div className="flex gap-2">
-              <Button variant="outlined" onClick={handleSendReceipt} className="flex-1 text-sm min-h-[48px]">
-                📧 Send Receipt
-              </Button>
-              {!isDeletedOrCancelled && (
-                <Button variant="danger" onClick={handleCancelJob} className="flex-1 text-sm min-h-[48px]">
-                  Cancel Job
-                </Button>
+              {!isDeletedOrCancelled && jobData.status !== 'completed' && (
+                <>
+                  <Button variant="outlined" onClick={handleSendReceipt} className="flex-1 text-sm min-h-[48px]">
+                    📧 Send Receipt
+                  </Button>
+                  <Button variant="danger" onClick={handleCancelJob} className="flex-1 text-sm min-h-[48px]">
+                    Cancel Job
+                  </Button>
+                  <Button variant="success" onClick={() => setShowComplete(true)}
+                    className="flex-1 text-sm min-h-[48px]">
+                    ✅ Completed
+                  </Button>
+                </>
               )}
               {jobData.status === 'deleted' && (
                 <Button variant="warning" onClick={handleRestoreJob} className="flex-1 text-sm min-h-[48px]">
                   ♻️ Restore
                 </Button>
               )}
-              <Button variant="success" onClick={() => setShowComplete(true)}
-                className="flex-1 text-sm min-h-[48px]">
-                ✅ Completed
-              </Button>
             </div>
           </>
         )}
