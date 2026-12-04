@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { Edit, Briefcase, FileText, Receipt, Phone, Mail, Copy, X } from 'lucide-react';
 import { UpBack, UpPin, UpMessage, UpSend, UpCheck, UpPlus } from '../components/ui/icons';
 import { useGet } from '../hooks/useApi';
-import api, { customersApi, formatMoney } from '../lib/api';
+import api, { customersApi, formatMoney, formatPhone } from '../lib/api';
 import { Card, Badge, Button, LoadingSpinner, Tabs, EmptyState, Modal, Input, Select } from '../components/ui';
 import { useSnackbar } from '../components/ui/Snackbar';
 import { format } from 'date-fns';
@@ -231,7 +231,7 @@ export default function CustomerDetail() {
             <div className="text-xs text-muted">Total Jobs</div>
           </div>
           <div className="bg-card rounded-xl p-3 border border-hairline shadow-sm text-center">
-            <div className="text-2xl font-bold text-green-600">{formatMoney(stats.total_revenue || 0)}</div>
+            <div className="text-2xl font-bold text-green-600">{formatMoney(stats.total_spent || 0)}</div>
             <div className="text-xs text-muted">Total Revenue</div>
           </div>
           <div className="bg-card rounded-xl p-3 border border-hairline shadow-sm text-center">
@@ -239,7 +239,7 @@ export default function CustomerDetail() {
             <div className="text-xs text-muted">Open Estimates</div>
           </div>
           <div className="bg-card rounded-xl p-3 border border-hairline shadow-sm text-center">
-            <div className="text-2xl font-bold text-red-600">{formatMoney(stats.outstanding_balance || 0)}</div>
+            <div className="text-2xl font-bold text-red-600">{formatMoney(stats.outstanding || 0)}</div>
             <div className="text-xs text-muted">Outstanding</div>
           </div>
         </div>
@@ -254,7 +254,7 @@ export default function CustomerDetail() {
           {customer.phone && (
             <div className="flex items-center gap-2 text-sm text-ink">
               <Phone size={14} className="text-muted" />
-              {customer.phone}
+              {formatPhone(customer.phone)}
             </div>
           )}
           {(customer.extra_phones || []).map((ph, i) => ph ? (

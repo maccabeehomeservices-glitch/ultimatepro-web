@@ -29,6 +29,7 @@ export default function CustomerForm() {
   });
   const [extraPhones, setExtraPhones] = useState([]);
   const [extraEmails, setExtraEmails] = useState([]);
+  const savedExtras = useRef({ phones: [], emails: [] }); // QA#34: extras already on file (edit)
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState({});
   const streetInputRef = useRef(null);
@@ -47,11 +48,17 @@ export default function CustomerForm() {
         city: c.city || '',
         state: c.state || '',
         zip: c.zip || '',
-        customer_type: c.customer_type || 'Residential',
+        // QA#34: the server's column is `type` ('residential' | 'commercial').
+        customer_type: c.type === 'commercial' ? 'Commercial' : 'Residential',
         notes: c.notes || '',
       });
-      setExtraPhones(c.extra_phones || []);
-      setExtraEmails(c.extra_emails || []);
+      // QA#34: GET /customers/:id returns merged `phones` / `emails` (primary + phone2 +
+      // customer_contacts). The extras are everything except the primary fields.
+      const extraP = (c.phones || []).filter(p => p && p !== c.phone && p !== c.phone2);
+      const extraE = (c.emails || []).filter(e => e && e !== c.email);
+      setExtraPhones(extraP);
+      setExtraEmails(extraE);
+      savedExtras.current = { phones: extraP, emails: extraE };
     }
   }, [isEdit, data]);
 
@@ -107,17 +114,31 @@ export default function CustomerForm() {
         city: form.city.trim() || null,
         state: form.state.trim() || null,
         zip: form.zip.trim() || null,
-        customer_type: form.customer_type || null,
+        // QA#34: send `type` (lowercase), the field the server stores. Extra phones/emails
+        // are customer_contacts rows, added after save (same flow as Android saveWithContacts).
+        type: (form.customer_type || 'Residential').toLowerCase(),
         notes: form.notes.trim() || null,
-        extra_phones: extraPhones.filter(p => p.trim()),
-        extra_emails: extraEmails.filter(e => e.trim()),
+      };
+      const addNewExtras = async (customerId) => {
+        const known = savedExtras.current;
+        const phones = extraPhones.map(v => v.trim()).filter(v => v && !known.phones.includes(v));
+        const emails = extraEmails.map(v => v.trim()).filter(v => v && !known.emails.includes(v));
+        // A failed extra must not fail the save (the customer already exists; a retry
+        // would create a duplicate). Same as Android saveWithContacts: keep going, then warn.
+        let failed = 0;
+        for (const v of phones) { try { await customersApi.addContact(customerId, 'phone', v, 'mobile'); } catch { failed++; } }
+        for (const v of emails) { try { await customersApi.addContact(customerId, 'email', v, 'personal'); } catch { failed++; } }
+        if (failed) showSnack(`Saved, but ${failed} extra phone/email could not be added`, 'error');
       };
       if (isEdit) {
         await customersApi.update(id, payload);
+        await addNewExtras(id);
         showSnack('Customer updated', 'success');
         navigate(`/customers/${id}`);
       } else {
         const res = await customersApi.create(payload);
+        const newId = res.data?.customer?.id || res.data?.id;
+        if (newId) await addNewExtras(newId);
         showSnack('Customer created', 'success');
         navigate(`/customers/${res.data?.customer?.id || res.data?.id}`);
       }

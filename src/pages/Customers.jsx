@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Search, Users, Upload, X } from 'lucide-react';
 import { UpPlus } from '../components/ui/icons';
-import { customersApi } from '../lib/api';
+import { customersApi, formatPhone } from '../lib/api';
 import { Card, Button, LoadingSpinner, EmptyState } from '../components/ui';
 import { useSnackbar } from '../components/ui/Snackbar';
 import { useAuth } from '../hooks/useAuth';
@@ -170,7 +170,7 @@ export default function Customers() {
                         <span className="text-xs bg-blue-50 text-blue px-1.5 py-0.5 rounded-full font-medium">↩ Returning</span>
                       )}
                     </div>
-                    {c.phone && <p className="text-sm text-muted">📱 {c.phone}</p>}
+                    {c.phone && <p className="text-sm text-muted">📱 {formatPhone(c.phone)}</p>}
                     {(c.address || c.city) && (
                       <p className="text-xs text-muted truncate">
                         📍 {[c.address, c.city, c.state].filter(Boolean).join(', ')}
