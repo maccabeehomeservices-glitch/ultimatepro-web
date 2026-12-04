@@ -16,10 +16,10 @@
 | `route_web` | `/phone/thread/:id` → `SmsThread` (SmsThread.jsx, 92 lines). **Also** registered at `/phone/sms/:id` (App.jsx:111) — both work (alias param fixed 2026-06-07). |
 | `primary_actors` | office (CSR), owner |
 | `purpose` | A one-to-one SMS thread with a customer: read the message history, send a reply via Twilio, and clear the unread badge. Reached by tapping a conversation row in the Phone → Messages list. |
-| `last_verified` | 2026-06-07 · SMS thread fixes: **alias param** `/phone/sms/:conversationId` → `:id` (matches the component, was → `undefined` 404); **header name** — `GET /sms/conversations/:id/messages` now envelopes `{ conversation: {customer_name, phone_number}, messages }` so the header shows the contact name (web was forward-compatible; Android parser unwraps `.messages`, keeps its cached-name fallback). Embedded `/sms/job/:id` + `/sms/customer/:id` left as bare arrays (their callers handle it). Prior: 2026-05-31 Stage-1 audit, 6147cd1. |
+| `last_verified` | 2026-12-04 · re-verified vs staging code (QA pass). Header name is FIXED on web only: Android still shows 'Messages' (QA#80, read from code on disk, not on a device). Android message times are UTC (QA#79). Opening a thread marks it read on GET and neither app refreshes unread badges (QA#83). Alias route now App.jsx:115. Prior: 2026-06-07 · SMS thread fixes: **alias param** `/phone/sms/:conversationId` → `:id` (matches the component, was → `undefined` 404); **header name** — `GET /sms/conversations/:id/messages` now envelopes `{ conversation: {customer_name, phone_number}, messages }` so the header shows the contact name (web was forward-compatible; Android parser unwraps `.messages`, keeps its cached-name fallback). Embedded `/sms/job/:id` + `/sms/customer/:id` left as bare arrays (their callers handle it). Prior: 2026-05-31 Stage-1 audit, 6147cd1. |
 
 ### load_sequence
-Both surfaces: `GET /sms/conversations/:id/messages` with the `conversation_id` taken from the route/selection, **not** re-derived, so this screen avoids the bare-array `conversation_id`-is-null bug that breaks send on the Job-Detail and Customer-Detail message tabs. The backend returns a **bare array** of messages (`res.json(messages)`) and, as a side effect, sets `unread_count = 0` on the conversation.
+Both surfaces: `GET /sms/conversations/:id/messages` with the `conversation_id` taken from the route/selection, **not** re-derived, so this screen avoids the bare-array `conversation_id`-is-null bug that breaks send on the Job-Detail and Customer-Detail message tabs. The backend returns a **bare array** of messages (`res.json(messages)`) and, as a side effect, sets `unread_count = 0` on the conversation. _(2026-12-04: out of date. Since 2026-06-07 it returns `{ conversation, messages }` (sms.js:144-172); the unread reset is unchanged.)_
 
 ### entry_points
 - Web: Phone → Messages tab, conversation row → `navigate('/phone/thread/' + id)` (Phone.jsx:67).
@@ -45,8 +45,9 @@ Both surfaces: `GET /sms/conversations/:id/messages` with the `conversation_id` 
 - **end_state:** Bubbles rendered (outbound right / inbound left); auto-scrolled to newest.
 - **failure_modes:** 404 if the conversation isn't found / not in the company.
 - **parity:** MATCH, web `useGet('/sms/conversations/'+id+'/messages')`; Android `repo.getConversationMessages(id)`. Same endpoint, same bare-array shape.
-- **status:** OK
+- **status:** PARTIAL
 - **status_note:** The id comes from the route param (web) or the tapped list row (Android), this screen is the one place SMS send is wired correctly, because the conversation_id is real here.
+- **qa_2026-12-04:** Shape is now `{ conversation, messages }` (sms.js:169-172), not a bare array; web reads `data.messages` (SmsThread.jsx:19), Android unwraps `.messages` (CrmRepository.kt:1234-1238). QA#79 OPEN: Android prints `msg.createdAt.take(16).replace('T',' ')` (PhoneScreens.kt:830), the raw UTC timestamp. Web formats local time (SmsThread.jsx:38-41). Std: W.
 
 ### `sms-thread.send`
 - **label:** Send reply
@@ -64,6 +65,7 @@ Both surfaces: `GET /sms/conversations/:id/messages` with the `conversation_id` 
 - **parity:** MATCH, identical endpoint and body key on both surfaces.
 - **status:** OK
 - **status_note:** Body key `message` matches the backend (`const { message } = req.body`) on both surfaces.
+- **qa_2026-12-04:** spot-check: still OK, body `{ message }` on both. Note: B gates send with `requirePermission('jobs','full')` (sms.js:180), so a CSR without jobs:full can't reply. Not a QA item; flagged for the lead.
 
 ### `sms-thread.mark-read`
 - **label:** Mark conversation read
@@ -79,8 +81,10 @@ Both surfaces: `GET /sms/conversations/:id/messages` with the `conversation_id` 
 - **end_state:** Conversation shows as read in the list on next load.
 - **failure_modes:** none beyond the load itself.
 - **parity:** MATCH, server-side; both surfaces trigger it by loading the thread.
-- **status:** OK
+- **status:** PARTIAL
 - **status_note:** n/a
+- **qa_2026-12-04:** QA#83 OPEN: the read reset is a side effect of the GET (sms.js:160-163), so any fetch (prefetch, refetch after send) marks the thread read; Badge refresh, re-checked: Android loads the Messages list only when the tab is selected (`LaunchedEffect(tab)`, PhoneScreens.kt:203-206), so after Back the thread's unread count stays stale. Web's Phone list re-fetches when it mounts (Phone.jsx:18-20), so it does refresh on return; the QA claim holds for Android, not for web on return. Fix in B: a separate mark-read call.
+
 ### `sms-thread.autoscroll`
 - **label:** Auto-scroll to newest
 - **section:** thread
@@ -111,8 +115,9 @@ Both surfaces: `GET /sms/conversations/:id/messages` with the `conversation_id` 
 - **end_state:** Name + phone, or a generic fallback.
 - **failure_modes:** falls back to a placeholder when the conversation object is absent.
 - **parity:** MATCH _(fixed 2026-06-07)_ — `GET /sms/conversations/:id/messages` now returns `{ conversation: {customer_name, phone_number, …}, messages }`. Web reads `data.conversation.customer_name` (it was already forward-compatible) → header shows the name. Android unwraps `.messages` and still shows the name from its cached conversation list. Pre-fix: the endpoint returned a bare array, so web always fell back to "Conversation".
-- **status:** OK _(FIXED 2026-06-07)_
+- **status:** PARTIAL
 - **status_note:** Backend now envelopes the conversation with the messages; no client-side workaround needed.
+- **qa_2026-12-04:** QA#80 OPEN on Android, so this is PARTLY FIXED, not fixed. Web: FIXED (B envelope sms.js:169-172, web header SmsThread.jsx:51). Android: still shows 'Messages'. The thread is its own nav destination (Navigation.kt:687-690) with its own `hiltViewModel()` (PhoneScreens.kt:688), whose `init` only loads calls, second-chance and numbers (PhoneScreens.kt:58-76), never conversations. So `loadThread` finds no cached conversation (:145-146) and the header falls back to 'Messages' (:704). The repo also drops the response's `conversation` (CrmRepository.kt:1234-1238), so the 2026-06-07 'cached-name fallback' does not work. Read from code on disk, not checked on a device. Fix: use `r.data.conversation` in the repo/VM. Std: W.
 
 ### `sms-thread.back`
 - **label:** Back
@@ -146,6 +151,7 @@ Both surfaces: `GET /sms/conversations/:id/messages` with the `conversation_id` 
 - **parity:** MATCH _(both alias + canonical `/phone/thread/:id` work)_.
 - **status:** OK _(FIXED 2026-06-07)_
 - **status_note:** Dead alias. Fix = read `useParams().id ?? useParams().conversationId`, or change the route to `:id`. Nothing in the app links to this alias today, so it's latent.
+- **qa_2026-12-04:** spot-check: still OK, route is now App.jsx:115 `/phone/sms/:id`. The status_note above ('Dead alias...') is pre-fix history.
 
 ---
 
@@ -155,3 +161,6 @@ Both surfaces: `GET /sms/conversations/:id/messages` with the `conversation_id` 
 - **Broken alias route `/phone/sms/:conversationId`** (App.jsx:111): the param is `conversationId` but the component reads `useParams().id` → `undefined` → `GET /sms/conversations/undefined/messages` 404. The live path `/phone/thread/:id` works. Latent (nothing links to it).
 - **This is the correct SMS-send surface.** Unlike the Job-Detail / Customer-Detail message tabs (which read bare-array endpoints where `conversation_id` is never populated, breaking their inline send), the dedicated thread carries a real `conversation_id`, so `POST /sms/conversations/:id/send` succeeds here.
 - **UNVERIFIED:** Twilio delivery status callbacks (the insert hard-codes `status:'delivered'`); whether inbound messages arrive via webhook into the same `sms_messages` table (not audited this pass).
+- **QA pass 2026-12-04:** the first two flags above (web header, alias route) are history: both fixed 2026-06-07 on web. But the Android header is still 'Messages' (QA#80): fresh view model with no conversation list, and the repo drops the envelope's `conversation`. The page's 'MATCH / FIXED' claim was too broad.
+- **QA pass 2026-12-04:** Android message times are raw UTC (QA#79, PhoneScreens.kt:830). Mark-read on GET; Android unread count stale after Back (QA#83).
+- **QA pass 2026-12-04:** send is gated `jobs:full` in B (sms.js:180); not a QA item, worth a look for CSR roles.

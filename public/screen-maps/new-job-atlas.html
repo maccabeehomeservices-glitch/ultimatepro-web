@@ -122,7 +122,7 @@
   <header class="mast">
     <div class="eyebrow">UltimatePro · Screen Atlas · Action-Map Schema v1</div>
     <h1>New Job<span class="sub">The front door, turn a call, booking, or pasted ticket into a job, then Save.</span></h1>
-    <div class="stamp">VERIFIED<br><b>2026-06-01</b><br>TZ complete + <b>all 3 job_assigned SMS</b><br><b>dead Status field removed</b></div>
+    <div class="stamp">VERIFIED<br><b>2026-12-04</b><br>re-verified vs staging code (QA pass)<br>QA#39 · 67 · 68 · 100 · 101<br><b>QA#1-57 fixes in code (not deployed)</b></div>
   </header>
 
   <div class="crumb"><a href="index.html">all maps</a> · <a href="job-detail-atlas.html">job detail</a> › new job</div>
@@ -157,7 +157,8 @@
       <tr><td>Address / City / State / ZIP</td><td><code>address</code> <code>city</code> <code>state</code> <code>zip</code></td><td class="note">Google Places autocomplete both sides</td></tr>
       <tr><td>Job Notes</td><td><code>notes</code> (web also <code>description</code>)</td><td class="note"></td></tr>
       <tr><td>Date / Time</td><td>part of <code>scheduled_start</code></td><td class="note">see the scheduled-start row above, timezone drift</td></tr>
-      <tr><td>Status (edit only)</td><td>not sent</td><td class="note">web-only, dead on save</td></tr>
+      <tr><td>Arrival window end</td><td><code>scheduled_end_local</code></td><td class="note">QA#39: web never sends it (api.js drops it); Android does</td></tr>
+      <tr><td>Status (edit only)</td><td>n/a</td><td class="note">REMOVED from web 2026-06-01 (was dead on save)</td></tr>
     </table>
   </div>
 
@@ -168,8 +169,10 @@
       <li><b>Status auto-flip on edit (Phase 1 F2b):</b> PUT /jobs/:id now promotes <code>unscheduled→scheduled</code> when a date is added on edit. Reverse (date-clear) not reachable through PUT (COALESCE), deferred.</li>
       <li><b>Customer required vs auto-create:</b> web blocks save without a customer; Android silently creates one from the typed name.</li>
       <li><b>"Save &amp; Send" RESOLVED (Phase 1 F3):</b> both surfaces now notify the assigned <b>tech</b> via <code>/roster-techs/notify-tech</code>; the premature customer "on the way" dispatch at creation was removed.</li>
-      <li><b>Web Status field is dead on save</b>, collected but never sent. Status only changes from Job Detail.</li>
-      <li><code>notify_sms/email/push</code> sent by both but ignored by <code>POST /jobs</code> (not columns).</li>
+      <li><b>Web Status field: RESOLVED (2026-06-01)</b>, the dead edit-mode select was removed. Status only changes from Job Detail.</li>
+      <li><b>QA#1-57 fix pass 2026-12-04 (in code on staging working trees, NOT committed or deployed yet):</b> fixed: QA#39 (not tested: needs a save on staging). Older "OPEN" notes on this page are kept as history.</li>
+      <li><code>notify_sms/email/push</code> sent by both but ignored by <code>POST /jobs</code> (not columns). Still true 2026-12-04 (QA#101).</li>
+      <li><b>QA pass 2026-12-04 (all OPEN):</b> QA#39 web drops the arrival-window end; QA#67 Android Save &amp; Send often does not notify the tech; QA#68 web creates the customer at parse time and its Create New drops phone2/email/address; QA#100 web SMS+Email sends SMS only (backend now supports 'both'); QA#101 notify_* ignored by POST /jobs and web edit overwrites description with notes.</li>
       <li><b>Android-only carried fields:</b> <code>source</code> label + ticket #, <code>linked_job_id</code>, <code>skip_duplicate_check</code>, richer 4-option duplicate sheet.</li>
     </ul>
   </div>
@@ -179,7 +182,7 @@
       <li>Android <code>vm.parseTicket</code> exact request body.</li>
       <li>Android <code>vm.checkDuplicateByPhone</code>, which endpoint it calls.</li>
       <li>Extra phones/emails, confirm they actually persist to the customer record.</li>
-      <li>Deep-link <code>jobs/new?ticket=</code>, confirm the VM reads the ticket arg.</li>
+      <li>Deep-link <code>jobs/new?ticket=</code>: RESOLVED 2026-12-04, the VM reads it (JobScreens.kt:168 savedStateHandle "ticket" → parseTicket).</li>
     </ul>
   </div>
 
@@ -192,22 +195,24 @@
 <script>
 const SECTIONS=[
  {idx:"01",title:"Paste Ticket & Customer",items:["paste-ticket","customer-resolution"]},
- {idx:"02",title:"What Save Does",items:["save","scheduled-start","assign","send-via"]},
+ {idx:"02",title:"What Save Does",items:["save","scheduled-start","qa39-arrival-end","assign","send-via"]},
  {idx:"03",title:"Navigation",items:["cancel"]},
 ];
 const A={
-"paste-ticket":{label:"Paste Ticket",status:"partial",route:"POST /jobs/parse-ticket",fires:"AI parses text",result:"form pre-filled",caveat:"web = review modal · Android = instant parse",
- d:{purpose:"Turn raw pasted notes into a pre-filled job in one tap, the platform's signature time-saver.",actors:["office","owner"],vis:"always (top of form)",chain:[["POST","/jobs/parse-ticket"]],parity:"PARTIAL, web opens a modal with editable textarea + 'Parse with AI'; Android reads clipboard and parses immediately. Same endpoint (Anthropic claude-opus-4-5)."}},
-"customer-resolution":{label:"Customer match/create",status:"partial",route:"GET /customers · POST /customers",fires:"link or create",result:"customer attached",caveat:"web requires a customer · Android auto-creates",
- d:{purpose:"Attach the right customer, link an existing returning customer or create a new record, without manual searching.",actors:["office","owner"],vis:"runs on parse (both) and at save when none linked",chain:[["GET","/customers?search="],["POST","/customers"]],parity:"DIVERGENT, web requires a resolved customer_id before save (3-option duplicate modal, parsed tickets only); Android auto-creates from the typed name and shows a richer 4-option sheet (adds Go-Back & Follow-Up with prior-job linking) for parsed + manual entry. Android save-time also calls vm.checkDuplicateByPhone (endpoint unverified)."}},
-"save":{label:"Save Job",status:"partial",route:"POST /jobs  ·  edit: PUT /jobs/:id",fires:"create job",result:"job created",caveat:"payload differs web vs Android",
- d:{purpose:"Create the job (or save edits). The core action.",actors:["office","owner"],vis:"always",chain:[["POST","/jobs"],["PUT","/jobs/:id"]],parity:"PARTIAL, web sends description(=notes), omits source label / linked_job_id / skip_duplicate_check. Android sends source label + linked_job_id + skip_duplicate_check, omits description, sends notify_* always. Both functional. Backend sets status scheduled if assigned else unscheduled; fires job_assigned Joby rule, push, socket, geocode."}},
+"paste-ticket":{label:"Paste Ticket",status:"partial",route:"POST /jobs/parse-ticket",fires:"AI parses text",result:"form pre-filled",caveat:"web = review modal · Android = instant parse (OPEN, by design)",
+ d:{purpose:"Turn raw pasted notes into a pre-filled job in one tap, the platform's signature time-saver.",actors:["office","owner"],vis:"always (top of form)",chain:[["POST","/jobs/parse-ticket"]],parity:"PARTIAL, web opens a modal with editable textarea + 'Parse with AI'; Android reads clipboard and parses immediately. Same endpoint (Anthropic claude-opus-4-5). 2026-12-04 re-check: still OPEN (JobForm.jsx:502 modal vs Android instant). Old unknown RESOLVED: Android VM does read the deep-link ticket arg (JobScreens.kt:168 savedStateHandle 'ticket' → parseTicket)."}},
+"customer-resolution":{label:"Customer match/create",status:"partial",route:"GET /customers · POST /customers",fires:"link or create",result:"customer attached",caveat:"QA#68: W creates the customer at parse time (orphans if abandoned); Create New drops phone2/email/address",
+ d:{purpose:"Attach the right customer, link an existing returning customer or create a new record, without manual searching.",actors:["office","owner"],vis:"runs on parse (both) and at save when none linked",chain:[["GET","/customers?search="],["POST","/customers"]],parity:"Old divergence (name match silently attaching) FIXED by P2.1l: both platforms gate auto-attach on backend match_type (phone → attach, name → choice defaulting to Create New); Android sheet has an explicit Create New Customer button (P2.21). QA#68 (OPEN, 2026-12-04): web resolveCustomer calls POST /customers during the parse itself (JobForm.jsx:409,424), so an abandoned form leaves an orphan customer; web 'Create New' from the duplicate modal sends only first/last/phone and drops phone2/email/address (JobForm.jsx:486-491). Std: A, which creates the customer only at save with phone2/email/address (JobScreens.kt:3458-3468)."}},
+"save":{label:"Save Job",status:"partial",route:"POST /jobs  ·  edit: PUT /jobs/:id",fires:"create job",result:"job created",caveat:"payload differs web vs Android · QA#101 notify_* ignored, W edit overwrites description",
+ d:{purpose:"Create the job (or save edits). The core action.",actors:["office","owner"],vis:"always",chain:[["POST","/jobs"],["PUT","/jobs/:id"]],parity:"PARTIAL (OPEN, re-checked 2026-12-04), web sends description(=notes), omits source label / linked_job_id / skip_duplicate_check (JobForm.jsx:559-582). Android sends linked_job_id + skip_duplicate_check, omits description, sends notify_* always. Both functional. Backend sets status scheduled if assigned else unscheduled; fires job_assigned Joby rule, push, socket, geocode. QA#101 (OPEN): POST /jobs never reads notify_sms/email/push (not in the jobs.js:373 destructure); web edit sends description = notes (JobForm.jsx:563), so every edit overwrites the job description with the notes text."}},
 "scheduled-start":{label:"Date + Time",status:"ok",route:"part of POST /jobs",fires:"set schedule",result:"scheduled_start saved (UTC)",
  d:{purpose:"Set when the job is scheduled.",actors:["office","owner"],vis:"always",chain:[["POST","/jobs"]],parity:"MATCH, TZ feature complete (1/3+2/3+3/3 + display follow-up). Both web and Android send {scheduled_local, lat, lng}; the backend (Path B) resolves the zone, converts wall-clock→UTC (luxon), stores job_timezone. ALL FOUR read surfaces display in effective_timezone with a zone label, list, calendar, detail, edit (the LIST rows were a missed surface in 2/3/3/3, fixed in the device-testing follow-up: web humanizeScheduled was browser-local, Android humanizeScheduled mis-parsed .000Z to device-local). All three Joby job_assigned messages now show job-zone time: tech New Job Alert + customer Booking Confirmation got {{job_time}} added (seed + migration, 14 rows); the 24h Reminder already had {{job_time}} and renders in the job's zone via the shared buildVars change (no migration). 2pm stays 2pm end-to-end AND cross-platform. Backfills: backfill-job-timezones.js (63 jobs), backfill-joby-jobtime.js (templates)."}},
 "assign":{label:"Assign",status:"ok",route:"part of POST /jobs",fires:"set assignee",result:"scheduled / unscheduled",caveat:"partner → assign later via Job Detail 'Send To'",
  d:{purpose:"Choose who does the job: self, team member, roster tech, or partner.",actors:["office","owner"],vis:"always",chain:[["POST","/jobs"]],parity:"PARTIAL, web inline tabs+dropdown; Android button→dialog. Partner sends no field on either surface; both defer partner-forwarding to Job Detail. Backend sets status scheduled when assigned."}},
-"send-via":{label:"Save & Send",status:"ok",route:"both: /roster-techs/notify-tech",fires:"notify tech",result:"assigned tech notified",
- d:{purpose:"Notify the assigned tech when saving (SMS / Email).",actors:["office","owner"],vis:"only when assignment is not self",chain:[["POST","/roster-techs/notify-tech"]],parity:"MATCH (Phase 1 F3), both surfaces notify the assigned TECH via /roster-techs/notify-tech. Web no longer fires the premature customer 'on the way' dispatch at creation (that stays at Job Detail dispatch/arrived). Backend notify-tech has no 'both' branch, so web prefers SMS; push-only sends nothing (matches Android). The web notify_method→method body-key bug was fixed."}},
+"qa39-arrival-end":{label:"Arrival window end (W)",status:"ok",route:"part of POST/PUT /jobs",fires:"(W) end time dropped",result:"window end saved",caveat:"QA#39 fixed in code 2026-12-04 (not yet deployed), not tested: needs a save on staging · was: QA#39: api.js never forwards scheduled_end_local",
+ d:{purpose:"Save the optional 'to' time of the arrival window (P2.19).",actors:["office","owner"],vis:"schedule row, enabled once a start time is set",chain:[["POST","/jobs"],["PUT","/jobs/:id"]],parity:"UPDATE 2026-12-04: QA#39 fixed in code 2026-12-04 (not yet deployed): web api.js forwards scheduled_end_local; not tested: needs a save on staging. Earlier: QA#39 (OPEN, verified 2026-12-04). Web builds scheduled_end_local (JobForm.jsx:535,569) but jobsApi.create/update in api.js:166-225 pass only scheduled_end, never scheduled_end_local, so the backend (jobs.js:432,811) never sees it and the window end is lost on create and edit. Android sends scheduled_end_local on create and edit (JobScreens.kt:3409,3442). Std: A."}},
+"send-via":{label:"Save & Send",status:"broken",route:"both: /roster-techs/notify-tech",fires:"notify tech",result:"tech often not notified",caveat:"QA#67 A skips notify in many paths · QA#100 W SMS+Email sends SMS only",
+ d:{purpose:"Notify the assigned tech when saving (SMS / Email).",actors:["office","owner"],vis:"only when assignment is not self",chain:[["POST","/roster-techs/notify-tech"]],parity:"Phase 1 F3 still holds: both notify the TECH via /roster-techs/notify-tech, not the customer. CORRECTION 2026-12-04: the backend now accepts method 'both' and honors tech_id/tech_type (roster-techs.js:76,128-131, P2.36); the old 'no both branch' note is out of date. QA#100 (OPEN): web still sends only one method, SMS wins when both boxes are ticked (JobForm.jsx:592), so SMS+Email sends SMS only. Std: A (sends 'both'). QA#67 (OPEN): Android notifies only when a ROSTER tech is assigned (team members never), never in edit mode, and the save that runs after the duplicate phone check calls doSaveNow() without sendToTech (JobScreens.kt:3475-3484,3393-3418,3512). Std: W."}},
 "cancel":{label:"Cancel / Back",status:"ok",route:"navigate",fires:"leave form",result:"previous screen",
  d:{purpose:"Leave without saving.",actors:["office","owner"],vis:"always",chain:[],parity:"PARTIAL, web has top Back + footer Cancel; Android has top-bar back only (plus an extra top-bar Save)."}},
 };

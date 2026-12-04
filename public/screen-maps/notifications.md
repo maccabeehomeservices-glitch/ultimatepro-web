@@ -18,7 +18,7 @@
 | `manages_table` | **none**, web persists to `localStorage` (`up_notification_prefs`); Android persists to local `NotificationPreferences`. No server table. |
 | `primary_actors` | owner, admin, office |
 | `purpose` | Toggle which app notifications you want: New Jobs, Job Status Updates, Partner Jobs, New Bookings, Estimate Signed. **Entirely device-local on both surfaces, nothing is server-synced, and on web nothing actually reads the saved value.** |
-| `last_verified` | 2026-05-31 · Stage-1 read-only audit · commit: 6147cd1 |
+| `last_verified` | 2026-12-04 · re-verified vs staging code (QA pass). Preferences still device-local on both, B endpoints still stubs (QA#118, settings.js:233-255). Feed differences (QA#114) recorded as a cross-reference row, since the feed is a separate screen with no Atlas page. Prior: 2026-05-31 · Stage-1 read-only audit · commit: 6147cd1 |
 
 ### persistence (the whole story)
 - **Web:** the page reads/writes `localStorage['up_notification_prefs']` directly. It **never calls the API**. The footer even says "Preferences are saved on this device."
@@ -66,6 +66,7 @@
 - **parity:** DIVERGENT, web writes `up_notification_prefs` (localStorage); Android writes its local `NotificationPreferences`. Neither is server-synced; the web value has no consumer at all.
 - **status:** PARTIAL
 - **status_note:** The toggle saves locally (so it "works" mechanically) but achieves nothing functional, write-only preference, no server effect, no client consumer on web.
+- **qa_2026-12-04:** QA#118 OPEN: unchanged. Web still writes only `localStorage['up_notification_prefs']` (settings/Notifications.jsx:28,43) and nothing else reads it; Android keeps its device-local `NotificationPreferences`. Std: a real B store, then both clients.
 
 ### `notifications.server-endpoints`
 - **label:** Backend notif-prefs endpoints (stub)
@@ -81,6 +82,7 @@
 - **parity:** dead, the web page never calls them; Android uses device-local `NotificationPreferences`. No audited client uses these routes, and they don't persist.
 - **status:** DEAD
 - **status_note:** Stub endpoints (no table). UNVERIFIED whether any unaudited caller hits them, but neither this web page nor the Android landing does.
+- **qa_2026-12-04:** QA#118 OPEN: still stubs. `GET /settings/notifications` returns a constant all-true object and `PUT` echoes the body (settings.js:233-255).
 
 ### `notifications.back`
 - **label:** Back
@@ -96,6 +98,20 @@
 - **parity:** WEB-ONLY (as a back action), Android has no sub-page to back out of.
 - **status:** OK
 - **status_note:** n/a
+### `notifications.qa114-feed-parity`
+- **label:** Notification feed differences (QA#114, cross-reference)
+- **section:** feed (separate screen)
+- **actors:** owner, admin, office, technician
+- **purpose:** Record QA#114. It is about the in-app feed (`/notifications`, `NotificationsPage`), which has no Atlas page; it is listed here so it is not lost.
+- **visibility:** feed screen on both apps.
+- **route_chain:** `GET /notifications`, `PUT .../read`, `DELETE /notifications/:id` (web only)
+- **side_effects:** mark read / delete.
+- **end_state:** platforms behave differently.
+- **failure_modes:** (a) web has a per-item delete (Notifications.jsx:70-76), Android has none. (b) Android opens customer links (NotificationsScreen.kt:211); web `entityLink` handles only job/invoice/estimate (Notifications.jsx:22-28). (c) Android cards with no link are not clickable (NotificationsScreen.kt:230,239), so they can't be marked read one by one; web marks any tapped item read (:60-68). (d) "W clock in/out has no confirm" lives on the web Dashboard (Dashboard.jsx:221), not on this page.
+- **parity:** DIVERGENT.
+- **status:** PARTIAL
+- **status_note:** QA#114 OPEN (2026-12-04).
+
 ---
 
 ## SCREEN-LEVEL DRIFT FLAGS
@@ -105,3 +121,5 @@
 - **The backend endpoints are no-op stubs.** `GET /settings/notifications` returns a constant all-true object; `PUT` echoes the body without writing. There is no `notification_preferences` table. Any future client that trusts these will silently lose its settings.
 - **Surface mismatch (matches the Batch-D finding).** Web has a dedicated sub-page; Android has no sub-page and instead shows the same five toggles inline on the Settings landing. Both are device-local.
 - **Five keys, consistent labels:** `new_jobs` (New Jobs), `job_status` (Job Status Updates), `partner_jobs` (Partner Jobs), `new_bookings` (New Bookings), `estimate_signed` (Estimate Signed), the same set the Android landing toggles use.
+- **QA pass 2026-12-04:** QA#118 confirmed still true: preferences are device-only on both apps and the B endpoints are stubs (settings.js:233-255).
+- **QA pass 2026-12-04:** QA#114 (feed differences) recorded here as `notifications.qa114-feed-parity`; the feed at `/notifications` has no Atlas page of its own.

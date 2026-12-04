@@ -17,7 +17,7 @@
 | `manages_table` | `users` (app accounts: owner/admin/manager/technician/dispatcher) |
 | `primary_actors` | owner, admin |
 | `purpose` | Manage the company's app users, list, invite/create, edit role+contact, deactivate, reactivate. **Web fixed (Tier 2.1, 2026-06-06): web now sends `first_name`/`last_name` + the valid role enum, renders split names + an Inactive badge, and has reactivate, matching Android.** |
-| `last_verified` | 2026-06-07 · Granular permissions PHASE 1 (FOUNDATION, NO ENFORCEMENT): `users.permissions` JSONB added (null = role template); `backend/utils/permissions.js` source of truth (9 sections × 4 levels + role templates + `hasPermission`/`resolvePermissions`/`validatePermissions`); `GET /users/permission-schema`; permission grid on Add/Edit (both platforms); "Add/Edit Team Member" rename. **Phases 2a/2b/2c (DONE): `requirePermission` + own-scope middleware enforce all 9 sections server-side; the seam (`canApproveEarnings`) delegates to `hasPermission`. Phase 3a-0: login/register + /me return `permissions_resolved`; web `can()` + android `canPermission()` helpers. Phase 3a (web + android, DONE): controls + nav hidden client-side per permission to mirror the server. Web Sidebar (Payments/Reports/Payroll) + Android "More"/Settings entries (Reports/Payroll/Payments/Job Sources/Review Platforms/Team Members/Integrations/Technicians) hidden when the section level is below `view`. Write controls gated both platforms: Add Team Member = team_settings:full; Add Customer / Charge Payment / Collect Deposit = customers/payments edit_self; Add pricebook item = pricebook:edit_self, edit/delete = full; payroll Mark-Paid = accounting_earnings:full; source/review writes = respective full; Delete job/estimate = jobs/est_inv:full. Creates (New Job, estimate/invoice) NOT hidden (all roles ≥ edit_self). Driven by `permissions_resolved` (login/register/me) via web `can()` / android `canPermission()`.** Prior: 2026-06-06 Tier 2.1 web fix. |
+| `last_verified` | 2026-12-04 · QA#1-57 fixes in code (not deployed): partly fixed: QA#44 (still open: phone2, address, emergency contact, preferred pay and internal notes still have no server storage), QA#45 (still open: gear only shows for techs with earnings in the range). Prior: 2026-12-04 · re-verified vs staging code (QA pass): QA#95 (Android can't reset permission overrides) on edit + permissions-grid, now PARTIAL; QA#45 (no tech pay on web) added as `team-members.qa45-tech-pay`. Web Tier 2.1 fixes confirmed in code. Prior: 2026-06-07 · Granular permissions PHASE 1 (FOUNDATION, NO ENFORCEMENT): `users.permissions` JSONB added (null = role template); `backend/utils/permissions.js` source of truth (9 sections × 4 levels + role templates + `hasPermission`/`resolvePermissions`/`validatePermissions`); `GET /users/permission-schema`; permission grid on Add/Edit (both platforms); "Add/Edit Team Member" rename. **Phases 2a/2b/2c (DONE): `requirePermission` + own-scope middleware enforce all 9 sections server-side; the seam (`canApproveEarnings`) delegates to `hasPermission`. Phase 3a-0: login/register + /me return `permissions_resolved`; web `can()` + android `canPermission()` helpers. Phase 3a (web + android, DONE): controls + nav hidden client-side per permission to mirror the server. Web Sidebar (Payments/Reports/Payroll) + Android "More"/Settings entries (Reports/Payroll/Payments/Job Sources/Review Platforms/Team Members/Integrations/Technicians) hidden when the section level is below `view`. Write controls gated both platforms: Add Team Member = team_settings:full; Add Customer / Charge Payment / Collect Deposit = customers/payments edit_self; Add pricebook item = pricebook:edit_self, edit/delete = full; payroll Mark-Paid = accounting_earnings:full; source/review writes = respective full; Delete job/estimate = jobs/est_inv:full. Creates (New Job, estimate/invoice) NOT hidden (all roles ≥ edit_self). Driven by `permissions_resolved` (login/register/me) via web `can()` / android `canPermission()`.** Prior: 2026-06-06 Tier 2.1 web fix. |
 
 ### load_sequence
 Both: `GET /users` → `SELECT id, first_name, last_name, email, phone, role, …, is_active, hourly_rate, commission_pct, permissions, … ` (Phase 1 added `permissions`). **No `name` column is returned** (only `first_name`/`last_name`). The Add/Edit forms also `GET /users/permission-schema` → `{ sections, levels, role_templates }` to render the permission grid from one backend authority. `users.permissions` is JSONB, nullable (`null` = use the role template); it stores only OVERRIDES (sections that differ from the role default). Returned in `safeUser` + both GET selects.
@@ -84,7 +84,8 @@ Single source of truth: `backend/utils/permissions.js`. **9 sections** (`jobs, c
 - **end_state:** Updated card.
 - **failure_modes:** 404 if not found; editing an `owner` row requires being the owner (users.js:102); **invalid permission section/level → 400**.
 - **parity:** MATCH, both edit all fields + the permission grid; web's password is optional on edit (blank = keep current).
-- **status:** OK
+- **status:** PARTIAL
+- **qa:** QA#95 (OPEN, 2026-12-04): Android sends `permissions: null` to reset (TeamMembersScreen.kt:137,157) but Gson drops nulls (NetworkClient.kt:47), so COALESCE keeps old overrides (users.js:129). Web's null is stored as JSON null and resets. Std: web.
 - **status_note:** Phase 1 (2026-06-07): edit form seeds the grid from existing overrides ?? role template; saves the delta. Stored only; nothing enforces it yet.
 
 ### `team-members.permissions-grid`
@@ -100,9 +101,23 @@ Single source of truth: `backend/utils/permissions.js`. **9 sections** (`jobs, c
 - **side_effects:** none until saved (then stored as `users.permissions` JSONB).
 - **end_state:** Overrides persisted; `resolvePermissions` returns template-merged-with-overrides.
 - **failure_modes:** bad section/level → 400 (`validatePermissions`).
-- **parity:** MATCH — web renders a 4-button row per section; Android renders `FilterChip`s in a scrollable AlertDialog. Selecting a role re-seeds the grid to that template and clears overrides (with a "Reset to [role] defaults" note) on both.
-- **status:** OK
+- **parity:** MATCH, web renders a 4-button row per section; Android renders `FilterChip`s in a scrollable AlertDialog. Selecting a role re-seeds the grid to that template and clears overrides (with a "Reset to [role] defaults" note) on both.
+- **status:** PARTIAL
+- **qa:** QA#95 (OPEN, 2026-12-04): on Android the reset is not saved (null dropped by Gson), old overrides stay. Std: web.
 - **status_note:** Phase 1 foundation (2026-06-07). `hasPermission` exists in `backend/utils/permissions.js` but is wired to NO route — zero behavior change.
+
+### `team-members.qa45-tech-pay`
+- **label:** Set tech pay (rate, commission, worker type)
+- **section:** write
+- **actors:** owner, admin
+- **purpose:** Set a technician's hourly rate, commission %, worker type and material policy.
+- **visibility:** web: nowhere; Android: Payroll tech card gear (Pay Settings).
+- **route_chain:** web none. Intended `PUT /payroll/tech-settings/:userId`.
+- **side_effects:** none on web.
+- **end_state:** web can't set tech pay.
+- **parity:** Web form sends only name, email, phone, role, password, permissions (UserManagement.jsx:114-131). Android has Pay Settings in Payroll, but it is broken (QA#44).
+- **status:** PARTIAL
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#44 partly fixed in code 2026-12-04 (not yet deployed): Android pay fields load and save via /payroll/tech-settings; still open: phone2, address, emergency contact, preferred pay and internal notes still have no server storage; not tested: needs a save on staging. QA#45 partly fixed in code 2026-12-04 (not yet deployed): web Payroll gear opens TechPaySettingsModal (/payroll/tech-settings); still open: gear only shows for techs with earnings in the range; tested on web. QA#45 (OPEN, 2026-12-04). Std: the Android screen once QA#44 is fixed.
 
 ### `team-members.delete`
 - **label:** Remove (deactivate) user
@@ -158,8 +173,11 @@ Single source of truth: `backend/utils/permissions.js`. **9 sections** (`jobs, c
 
 - **RESOLVED (Tier 2.1, 2026-06-06) — `name` vs `first_name`/`last_name`.** Web now sends and renders the split fields, so list names render, create works, and edit persists name changes. (Was: single `name` key broke all three.)
 - **RESOLVED (Tier 2.1) — web role `<select>`.** Now exactly `technician / dispatcher / manager / admin` (default `technician`), matching the API enum; `tech`/`owner` removed. Owner is intentionally excluded (owners are not created/edited here).
-- **`commission_pct` / `hourly_rate` have no input on EITHER surface.** The API accepts them on create/update, but neither screen sends them (so they stay at the `0` default). **Deferred:** editable pay fields ship with the granular permission system, not Tier 2.1.
+- **Still OPEN, now QA#45 (2026-12-04):** web has no pay input anywhere; Android has Payroll Pay Settings but it is broken (QA#44). Original: **`commission_pct` / `hourly_rate` have no input on EITHER surface.** The API accepts them on create/update, but neither screen sends them (so they stay at the `0` default). **Deferred:** editable pay fields ship with the granular permission system, not Tier 2.1.
 - **`worker_type` & `material_policy` are `users` columns** (added by `migrate_materials.sql`) but `users.js` never reads or writes them, they're managed elsewhere, not on this screen. **`pay_model` does not exist** as a column anywhere (the task's guess).
 - **RESOLVED (Tier 2.1) — soft-delete semantics.** `DELETE /users/:id` only sets `is_active=false`. Web copy now reads "Deactivate … You can reactivate them later", web shows an Inactive badge, and web has a reactivate control, matching Android.
 - **Granular permissions PHASE 1 (FOUNDATION, 2026-06-07) — NO ENFORCEMENT.** Added `users.permissions` JSONB (null = role template), `backend/utils/permissions.js` (single source of truth), `GET /users/permission-schema`, and the permission grid on Add/Edit (both platforms). `hasPermission` is defined + exported but **wired to zero routes** (grep-verified) — the app behaves exactly as before; permissions are stored + editable + displayed only. Renamed "Add/Edit User" → "Add/Edit Team Member" (web). Enforcement = Phase 2; the `canApproveEarnings` migration = Phase 3 (seam untouched).
+- **Update 2026-12-04:** the "NO ENFORCEMENT / wired to zero routes" notes above are history; permissions are now enforced server-side via `requirePermission` (e.g. users.js:55, roster-techs.js:17, sources.js:29, payroll.js:132).
+- **QA#1-57 fix pass 2026-12-04 (in code, NOT committed or deployed):** partly fixed: QA#44 (still open: phone2, address, emergency contact, preferred pay and internal notes still have no server storage), QA#45 (still open: gear only shows for techs with earnings in the range).
+- **QA pass 2026-12-04:** QA#95 open (Android can't null a value; permission reset ignored). QA#45 open.
 - **`commission_pct`/`hourly_rate` still not editable here** (unchanged) — separate from the permission system; not added in Phase 1.

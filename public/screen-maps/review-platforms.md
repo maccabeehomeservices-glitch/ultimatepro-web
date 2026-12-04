@@ -17,7 +17,7 @@
 | `manages_table` | `review_platforms`, columns: `platform_name` (NOT `name`), `url`, `is_default`, `is_active`, `created_at` |
 | `primary_actors` | owner, admin |
 | `purpose` | Manage the review-link platforms (Google, Yelp, Facebook, etc.). The **default active** platform's URL is appended to payment receipts ("Leave a review"). CRUD + toggle-active + set-default, well-matched across web and Android. |
-| `last_verified` | 2026-06-06 · Tier 2.2 gating: write routes now `ownerOrAdmin`, GET stays `auth`. Prior: 2026-05-31 Stage-1 audit, commit 6147cd1. |
+| `last_verified` | 2026-12-04 · re-verified vs staging code (QA pass). QA item added: #87 (OPEN). Gating still in place (now `team_settings:view/full`). Prior: 2026-06-06 · Tier 2.2 gating: write routes now `ownerOrAdmin`, GET stays `auth`. Prior: 2026-05-31 Stage-1 audit, commit 6147cd1. |
 
 ### load_sequence
 Both: `GET /settings/review-platforms` → `SELECT * FROM review_platforms WHERE company_id ORDER BY is_default DESC, created_at ASC`. The `review_platforms` table is created by a **startup migration** at the top of `routes/settings.js` (lines 11–20).
@@ -52,9 +52,9 @@ The request body key is **`name`** but the DB column is **`platform_name`**, the
 - **side_effects:** read-only.
 - **end_state:** Platform cards (name, url, Default badge, active toggle).
 - **failure_modes:** none.
-- **parity:** MATCH, web `settingsApi.getReviewPlatforms()`; Android `repo.getReviewPlatforms()`. Both order default-first.
-- **status:** OK
-- **status_note:** n/a
+- **parity:** DIVERGENT, web `settingsApi.getReviewPlatforms()`; Android `repo.getReviewPlatforms()`. Both order default-first.
+- **status:** PARTIAL (QA#87, 2026-12-04, OPEN)
+- **status_note:** Android maps `name = m["name"]` (CrmRepository.kt:772); B returns `platform_name` only (settings.js:28-35), so Android shows blank names. The Android edit sheet also opens with a blank name and Save stays disabled until retyped (ReviewPlatformsScreen.kt:256,295-297). Std: W.
 ### `review-platforms.quick-add`
 - **label:** Quick-add template
 - **section:** list
@@ -166,8 +166,8 @@ The request body key is **`name`** but the DB column is **`platform_name`**, the
 ## SCREEN-LEVEL DRIFT FLAGS
 
 - **`display_order` does not exist.** The Batch-F task hypothesised a `display_order` column, but the `review_platforms` DDL (settings.js:11–20) has only `platform_name, url, is_default, is_active, created_at`. Ordering is `is_default DESC, created_at ASC`, there is no per-row sort field and no UI for one.
-- **Column is `platform_name`, request key is `name`.** Handlers map `name → platform_name`; both clients read `platform_name` back. Not a bug, but the asymmetry is worth knowing (web's `getPlatformName` defends against either).
-- **Receipt link confirmed.** The default active platform's URL is what Send Receipt appends (`invoices.js:645`, fallback `:650` = first active); the tech-notify message uses the same (`roster-techs.js:116`). Deleting/deactivating the default silently changes which link receipts use.
-- **RESOLVED (Tier 2.2, 2026-06-06) — owner/admin gating.** `POST/PUT/DELETE /settings/review-platforms` are now `ownerOrAdmin` (settings.js:40,62,94); `GET` stays `auth`. Non-admins can no longer change the receipt review link.
+- **Column is `platform_name`, request key is `name`.** Handlers map `name → platform_name`; ~~both clients read `platform_name` back~~ _2026-12-04: only web does (`getPlatformName`); Android reads `name` and shows blanks (QA#87, OPEN)._ Not a bug, but the asymmetry is worth knowing (web's `getPlatformName` defends against either).
+- **Receipt link confirmed.** The default active platform's URL is what Send Receipt appends (`invoices.js:645`, fallback `:650` = first active); the tech-notify message uses the same (`roster-techs.js:116`). _2026-12-04: refs now `invoices.js:771,776`; roster-techs.js no longer reads review_platforms._ Deleting/deactivating the default silently changes which link receipts use.
+- **RESOLVED (Tier 2.2, 2026-06-06; re-checked 2026-12-04, now `team_settings:view/full`, settings.js:28,40,62,94) — owner/admin gating.** `POST/PUT/DELETE /settings/review-platforms` are now `ownerOrAdmin` (settings.js:40,62,94); `GET` stays `auth`. Non-admins can no longer change the receipt review link.
 - **Table created by startup migration**, not in `schema.sql`. It's an `IF NOT EXISTS` block that runs on boot of `routes/settings.js`; the column set is authoritative there.
 - **Set-default affordance differs** (web per-card button vs Android sheet checkbox), see the `set-default` action.

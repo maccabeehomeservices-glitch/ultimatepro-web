@@ -17,7 +17,7 @@
 | `route_web` | `/settings` → `Settings` (Settings.jsx, 114 lines) |
 | `primary_actors` | owner, office |
 | `purpose` | The settings menu: a list of rows that navigate to configuration sub-pages, plus an inline dark-mode toggle and a version stamp. On Android the same screen ("More") doubles as the navigation hub for screens the web app keeps in its bottom nav. |
-| `last_verified` | 2026-07-06 · P2.1h/F9: web `/settings` (landing + all `/settings/*` sub-pages) now route-gated by `RequirePermission section=team_settings level=view` — technician/dispatcher/manager (`team_settings:none` by role template) get a clean "Access denied" instead of the admin menu; owner/admin (`full`) reach it. Sidebar + mobile BottomNav hide the Settings item via `can(team_settings,view)`. JUDGMENT: gated the whole area at `team_settings` (its defining section — every actionable control needs `team_settings:full` or `job_sources_commissions:full`) rather than per-endpoint, so nav+routes align with the permission model; the manager→Job-Sources discoverability consequence is flagged for P2.3. Prior: 2026-05-31 · Stage-1 read-only audit · commit: 6147cd1 |
+| `last_verified` | 2026-12-04 · QA#1-57 fixes in code (not deployed): fixed: QA#16 (not tested on Android yet (emulator sign-in pending)). Prior: 2026-12-04 · re-verified vs staging code (QA pass): QA#16 (Android "MY ULTRAPRO ID" typo) on `settings.android-ucm-id`, QA#118 (prefs device-only on both) on `settings.notifications`, both PARTIAL. 12 sub-page routes now (Job Types). Prior: 2026-07-06 · P2.1h/F9: web `/settings` (landing + all `/settings/*` sub-pages) now route-gated by `RequirePermission section=team_settings level=view` — technician/dispatcher/manager (`team_settings:none` by role template) get a clean "Access denied" instead of the admin menu; owner/admin (`full`) reach it. Sidebar + mobile BottomNav hide the Settings item via `can(team_settings,view)`. JUDGMENT: gated the whole area at `team_settings` (its defining section — every actionable control needs `team_settings:full` or `job_sources_commissions:full`) rather than per-endpoint, so nav+routes align with the permission model; the manager→Job-Sources discoverability consequence is flagged for P2.3. Prior: 2026-05-31 · Stage-1 read-only audit · commit: 6147cd1 |
 
 ### load_sequence
 **Web:** no fetch on load, it's a static list of `NavLink`s plus a dark-mode toggle (reads `localStorage.up_dark_mode`). **Android:** `networkIdVm.load()` → `GET` network id for the "My UltimatePro ID" card; notification toggle states come from local `NotificationPreferences`.
@@ -176,8 +176,8 @@
 - **side_effects:** navigation (web) / inline toggles (Android).
 - **end_state:** Notifications sub-page (web).
 - **parity:** DIVERGENT, **web navigates to a Notifications sub-page**; **Android has no sub-page**, it shows inline toggles right on the "More" screen (New Jobs, Job Status Updates, Partner Jobs, New Bookings, Estimate Signed) writing to device-local `NotificationPreferences` via `notifPrefs.setX(...)`. So the web sub-page and the Android inline toggles are different surfaces for the same concept.
-- **status:** OK
-- **status_note:** Web nav resolves (route registered). Android prefs are device-local, not server-synced.
+- **status:** PARTIAL
+- **status_note:** Web nav resolves (route registered). Android prefs are device-local, not server-synced. QA#118 (OPEN, 2026-12-04): web prefs are localStorage only too (Notifications.jsx:28,43); per the QA list the backend endpoint is a stub (not re-checked here). Detail on the Notifications map.
 
 ### `settings.dark-mode`
 - **label:** Appearance, Dark Mode
@@ -225,7 +225,8 @@
 - **side_effects:** clipboard / share intent.
 - **end_state:** ID copied or shared.
 - **parity:** ANDROID-ONLY, the web Settings landing has no UCM-ID card.
-- **status:** OK
+- **status:** OK (QA#16 fixed in code 2026-12-04, not yet deployed; was PARTIAL). Earlier: PARTIAL
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#16 fixed in code 2026-12-04 (not yet deployed): Android label now reads "ULTIMATEPRO ID"; not tested on Android yet (emulator sign-in pending). QA#16 (OPEN, 2026-12-04): heading reads "MY ULTRAPRO ID" (SettingsScreen.kt:194), should be "MY ULTIMATEPRO ID".
 
 ### `settings.android-sign-out`
 - **label:** Sign Out
@@ -245,5 +246,5 @@
 
 - **Android "More" ≠ web "Settings".** Android's screen is a combined nav hub + settings menu: it adds Views (Calendar / Live Map / Reports), Finance (Estimates / Invoices / Payments), Payroll, Price Book, My Network, Inventory, a "My UltimatePro ID" card, and Sign-Out, none of which are on the web Settings landing (web reaches those via its own nav). Same destinations, different placement.
 - **Notifications is a sub-page on web but inline toggles on Android.** Web `/settings/notifications` is a dedicated screen; Android shows 5 inline toggles writing **device-local** `NotificationPreferences` (not server-synced). The two are not the same surface.
-- **All 11 web sub-page routes are registered** (App.jsx:121–131), every Settings landing link resolves; no 404s. The 11 sub-pages are the remaining unmapped screens tracked in the index.
+- **Updated 2026-12-04: 12 web sub-page routes registered** (App.jsx:130-141, Job Types added). Originally: **All 11 web sub-page routes are registered** (App.jsx:121–131), every Settings landing link resolves; no 404s. The 11 sub-pages are the remaining unmapped screens tracked in the index.
 - **UNVERIFIED:** whether the web app exposes the Android-only items (UCM-ID card, inline notification prefs, in-settings logout) anywhere else; the sub-page internals (deliberately out of scope for this landing map).

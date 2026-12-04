@@ -16,7 +16,7 @@
 | `route_web` | `/map` (or dashboard map tile) → `LiveMap` (LiveMap.jsx, 232 lines) |
 | `primary_actors` | office, owner |
 | `purpose` | A Google-Maps view of the day: active **job pins** (status-colored) and live **technician pins** (blue), each tappable for detail and a jump to the Job Detail. Polls so positions stay current. |
-| `last_verified` | 2026-05-31 · Stage-1 read-only audit · commit: 6147cd1 |
+| `last_verified` | 2026-12-04 · re-verified vs staging code (QA pass). Added QA#115 (OPEN). Corrected: `GET /gps/live` now returns every active technician (null coords when offline), not only those who pinged in 5 min. Prior: 2026-05-31 · Stage-1 read-only audit · commit: 6147cd1 |
 
 ### load_sequence
 Both surfaces load two feeds: **jobs** `GET /jobs?status=scheduled,en_route,in_progress,unscheduled` (web `limit=200`; Android `page=1`) and **techs** `GET /gps/live` (a **bare array** of technicians who pinged within the last 5 min, role `technician`, `is_active`, each joined to their current `in_progress` job). Pins with stored `lat/lng` are placed directly; otherwise the client geocodes the full address. **Poll intervals differ: web reloads both feeds every 30 s; Android polls techs every 15 s and loads jobs once (re-loads on resume / manual refresh).**
@@ -62,8 +62,8 @@ Both surfaces load two feeds: **jobs** `GET /jobs?status=scheduled,en_route,in_p
 - **end_state:** Blue pins (web labels with initial); tap shows tech detail.
 - **failure_modes:** techs not pinging within 5 min disappear from the feed.
 - **parity:** PARTIAL (timing), **web polls every 30 s, Android every 15 s.** Same endpoint/shape. Web tolerates the bare array via `gpsRes.data?.techs || gpsRes.data`.
-- **status:** OK
-- **status_note:** Depends on the tech app sending `POST /gps/ping`; the ping sender is a field-app concern (UNVERIFIED here).
+- **status:** PARTIAL (timing + QA#115)
+- **status_note:** Depends on the tech app sending `POST /gps/ping`; the ping sender is a field-app concern (UNVERIFIED here). **2026-12-04 QA pass:** **Corrected:** `GET /gps/live` now returns every active technician; the 5-min window only limits the `tech_locations` join, so offline techs come back with null lat/lng (gps.js:38-67). Both apps skip null-coord pins (LiveMap.jsx:137, LiveMapScreen.kt:233), but web "Techs (N)" counts every row (LiveMap.jsx:210), so offline techs count as active (**QA#115**, OPEN). Poll timing still differs (OPEN).
 
 ### `live-map.job-pin-open`
 - **label:** Open Job from pin
@@ -79,8 +79,8 @@ Both surfaces load two feeds: **jobs** `GET /jobs?status=scheduled,en_route,in_p
 - **end_state:** Job Detail screen.
 - **failure_modes:** none.
 - **parity:** MATCH, both pin → detail → Job Detail. Web InfoWindow shows job_number / title / customer / status / schedule + an address-mismatch warning when `address_verified === false`; Android shows a bottom card with the same essentials.
-- **status:** OK
-- **status_note:** n/a
+- **status:** PARTIAL (QA#115)
+- **status_note:** **2026-12-04 QA pass:** **QA#115 (OPEN, low):** web InfoWindow prints `job.customer_name` (LiveMap.jsx:98); `GET /jobs` sends `cust_first`/`cust_last`, so it always shows "No customer".
 ### `live-map.tech-pin-open`
 - **label:** Open tech (and their job) from pin
 - **section:** map
@@ -96,7 +96,7 @@ Both surfaces load two feeds: **jobs** `GET /jobs?status=scheduled,en_route,in_p
 - **failure_modes:** none.
 - **parity:** DIVERGENT, **Web tech pin is info-only** (name + `current_job_title` or "Available", no navigation). **Android** shows a bottom card with name / current job / address and an Open-in-new button → `onJob(current_job_id)` that opens the tech's active job. Android can also show `job_address`; web cannot navigate from a tech pin.
 - **status:** PARTIAL
-- **status_note:** The tech→job jump exists only on Android.
+- **status_note:** The tech→job jump exists only on Android. **2026-12-04 QA pass:** Still OPEN (web info-only, LiveMap.jsx:160-170; Android LiveMapScreen.kt:283).
 
 ### `live-map.geocode-fallback`
 - **label:** Geocode address when no coords
@@ -169,5 +169,6 @@ Both surfaces load two feeds: **jobs** `GET /jobs?status=scheduled,en_route,in_p
 - **Poll cadence differs:** web reloads jobs+techs together every **30 s**; Android polls techs every **15 s** and loads jobs once (on open / resume / manual refresh). Tech positions are fresher on Android; web jobs re-fetch more often.
 - **Tech pin navigation is Android-only.** Web tech pins are display-only; Android tech pins can open the tech's `in_progress` job. Web users must find the job another way.
 - **Two different hardcoded Google Maps API keys live in client source**, web JS SDK key (`…kJiNQ`, LiveMap.jsx:5) and Android geocoding key (`…vQjyk`, LiveMapScreen.kt:118). Both are committed in plaintext; rotating/​restricting them is a security follow-up (out of scope for this map, but flagged).
-- **`GET /gps/live` is a bare array** filtered to techs that pinged within 5 min. Both clients tolerate the shape. Depends on the field app sending `POST /gps/ping`, **UNVERIFIED** here whether/how often the tech app pings.
+- **`GET /gps/live` is a bare array** filtered to techs that pinged within 5 min. **(Out of date 2026-12-04:** it now returns every active technician, with null coords when offline; gps.js:38-67.) Both clients tolerate the shape. Depends on the field app sending `POST /gps/ping`, **UNVERIFIED** here whether/how often the tech app pings.
 - **Silent pin drops:** jobs with neither coords nor a geocodable address, and failed geocodes, are dropped without a user-visible message on both surfaces.
+- **QA pass 2026-12-04 (OPEN):** QA#115 web job InfoWindow shows "No customer" and the web tech count includes offline techs.

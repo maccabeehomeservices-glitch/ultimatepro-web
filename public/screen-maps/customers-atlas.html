@@ -113,8 +113,8 @@
 
   <header class="mast">
     <div class="eyebrow">UltimatePro · Screen Atlas · Action-Map Schema v1</div>
-    <h1>Customers<span class="sub">Find a customer and act, search, filter, open, add, import, bulk-delete.</span></h1>
-    <div class="stamp">VERIFIED<br><b>2026-05-31</b><br>commit · <b>9366abe</b></div>
+    <h1>Customers<span class="sub">Find a customer and act: search, filter, open, add, import. Bulk delete removed (customers are permanent).</span></h1>
+    <div class="stamp">VERIFIED<br><b>2026-12-04</b><br>re-verified vs staging code <b>(QA pass)</b><br><b>QA#1-57 fixes in code (not deployed)</b></div>
   </header>
 
   <div class="crumb"><a href="index.html">all maps</a> · <a href="customer-detail-atlas.html">customer detail</a> · <a href="dashboard-atlas.html">dashboard</a> › customers</div>
@@ -129,7 +129,7 @@
       <button class="fbtn" data-f="broken">Broken</button>
       <button class="fbtn" data-f="dead">Dead-code</button>
     </div>
-    <div class="hint">click any row to open full detail · a clean list screen, find + navigate + bulk-delete</div>
+    <div class="hint">click any row to open full detail · find + navigate + add · QA pass 2026-12-04: tags QA#n</div>
   </div>
 
   <div class="colhead"><span>action</span><span class="c-route">route it calls</span><span class="c-fire">what fires</span><span class="c-res">result</span></div>
@@ -141,8 +141,11 @@
     <ul>
       <li><b>Type filter is web-only</b>, Android shows a type badge per row but offers no residential/commercial filter (search only).</li>
       <li><b>Pagination differs</b>, web has an explicit "Load more" (page++); Android's in-<code>vm.load</code> paging is UNVERIFIED (no visible control).</li>
-      <li><b>Refresh + selection entry differ</b>, web Refresh button + "Select" button; Android pull-to-refresh + ON_RESUME + long-press to select. Both bulk-delete via repeated <code>DELETE /customers/:id</code>.</li>
+      <li><b>Refresh + selection entry differ</b>, web Refresh button + "Select" button; Android pull-to-refresh + ON_RESUME + long-press to select. Both bulk-delete via repeated <code>DELETE /customers/:id</code>. <b>(History: selection mode and bulk delete were removed on both, P2.1l / P2.21. Refresh difference remains.)</b></li>
       <li><b>UNVERIFIED:</b> Android CustomerViewModel.load pagination; the exact response fields behind Member/Returning badges (<code>job_count</code>/<code>has_membership</code> web vs <code>has_active_membership</code> Android).</li>
+      <li><b>QA#1-57 fix pass 2026-12-04 (in code on staging working trees, NOT committed or deployed yet):</b> fixed: QA#18 (tested on web; Android not tested yet (emulator sign-in pending)), QA#24 (web build OK, not click-tested yet), QA#34 (not tested: needs a save on staging). Older "OPEN" notes on this page are kept as history.</li>
+      <li><b>QA pass 2026-12-04:</b> Android pagination is settled: one page of 50, no load-more (<b>QA#74</b>, CustomerScreens.kt:89-99). Member badge: B sends <code>has_active_membership</code>; web reads <code>has_membership</code>, so it never shows (<b>QA#112</b>, Customers.jsx:150).</li>
+      <li><b>QA pass 2026-12-04:</b> web create form drops Commercial type and extra phones/emails (<b>QA#34</b>, api.js:301-315); web '+' FAB not permission-gated and needs phone or email (<b>QA#117</b>); phone numbers not formatted consistently (<b>QA#18</b>).</li>
     </ul>
   </div>
 
@@ -156,6 +159,7 @@
 const SECTIONS=[
  {idx:"01",title:"Find",items:["search","type-filter","refresh","pagination"]},
  {idx:"02",title:"Act",items:["customer-open","new-customer","import","bulk-delete"]},
+ {idx:"03",title:"QA pass 2026-12-04",items:["qa112-member-badge","qa18-phone-format"]},
 ];
 const A={
 "search":{label:"Search box",status:"ok",route:"GET /customers?search",fires:"filter list",result:"filtered list",
@@ -164,16 +168,20 @@ const A={
  d:{purpose:"Filter the list by customer type (residential/commercial).",actors:["office","owner"],vis:"web only",chain:[["GET","/customers?type="]],parity:"WEB-ONLY, Android shows a type badge per row but has no type filter (search only)."}},
 "refresh":{label:"Refresh",status:"ok",route:"GET /customers",fires:"reload",result:"fresh list",caveat:"web button · Android pull-to-refresh + ON_RESUME",
  d:{purpose:"Reload the list.",actors:["office","owner"],vis:"always",chain:[["GET","/customers"]],parity:"PARTIAL, web Refresh button; Android pull-to-refresh + an ON_RESUME reload."}},
-"pagination":{label:"Load more",status:"ok",route:"GET /customers?page=N&limit=50",fires:"append rows",result:"more rows",caveat:"web Load-more · Android paging unverified",
- d:{purpose:"Page through results beyond the first 50.",actors:["office","owner"],vis:"web: 'Load more' when a full page returned; Android: scroll",chain:[["GET","/customers?page=N&limit=50"]],parity:"DIVERGENT, web is explicit page-increment Load-more; Android's pagination inside vm.load is UNVERIFIED (no visible control)."}},
-"customer-open":{label:"Customer row",status:"ok",route:"navigate /customers/:id",fires:"navigate",result:"customer detail",
- d:{purpose:"Open a customer's detail.",actors:["office","owner"],vis:"when not in selection mode",chain:[],parity:"MATCH, both open Customer Detail (Android long-press enters selection mode instead). Rows show Member/Returning badges (web) and type/Member (Android)."}},
-"new-customer":{label:"+ New",status:"ok",route:"navigate /customers/new",fires:"navigate",result:"new customer form",
- d:{purpose:"Create a new customer.",actors:["office","owner"],vis:"always (FAB + header icon; web empty-state too)",chain:[["POST","/customers"]],parity:"MATCH, both have a FAB/header 'New'; the form posts /customers on save."}},
+"pagination":{label:"Load more",status:"partial",route:"GET /customers?page=N&limit=50",fires:"append rows",result:"Android stops at 50",caveat:"QA#74 OPEN · Android has no paging",
+ d:{purpose:"Page through results beyond the first 50.",actors:["office","owner"],vis:"web: 'Load more' when a full page returned; Android: none",chain:[["GET","/customers?page=N&limit=50"]],parity:"DIVERGENT. QA#74 OPEN (2026-12-04): the old UNVERIFIED is settled. Android CustomerViewModel.load calls repo.getCustomers(search, type) once and keeps page 1 only (CustomerScreens.kt:89-99), so the list stops at 50 (production has about 700). Web Load-more works (Customers.jsx:44,185-193). Std: W."}},
+"customer-open":{label:"Customer row",status:"ok",route:"navigate /customers/:id",fires:"navigate",result:"customer detail",caveat:"badges: see QA#112",
+ d:{purpose:"Open a customer's detail.",actors:["office","owner"],vis:"always (P2.21: no selection mode anymore)",chain:[],parity:"MATCH, both open Customer Detail on a plain tap. (P2.21: Android long-press multi-select removed.) Rows show Member/Returning badges (web) and type/Member (Android); the web Member badge never shows, see QA#112."}},
+"new-customer":{label:"+ New",status:"broken",route:"navigate /customers/new",fires:"navigate · POST /customers",result:"type + extra contacts lost",caveat:"QA#34 OPEN · QA#117 OPEN · QA#34 fixed in code 2026-12-04 (not yet deployed), not tested: needs a save on staging",
+ d:{purpose:"Create a new customer.",actors:["office","owner"],vis:"always (FAB + header icon; web empty-state too)",chain:[["POST","/customers"]],parity:"QA#34 OPEN (Verified): the web form sends customer_type / extra_phones / extra_emails (CustomerForm.jsx:110-113) but customersApi.create maps type: data.type (undefined) and drops the extras (api.js:301-315); B POST reads type only (customers.js:175-200). A Commercial customer made on web saves as residential and extra phones/emails are lost. Std: A. QA#117 OPEN: the web FAB (Customers.jsx:198) is not permission-gated (only the empty-state button checks can('customers','edit_self')); web needs phone or email (CustomerForm.jsx:96), Android only a name. UPDATE 2026-12-04: QA#34 fixed in code 2026-12-04 (not yet deployed): web customer form sends type; extra phones/emails saved as contacts; not tested: needs a save on staging."}},
 "import":{label:"Import",status:"ok",route:"navigate /import?type=customers",fires:"navigate",result:"import wizard",
  d:{purpose:"Bulk-import customers from a file.",actors:["office","owner"],vis:"always",chain:[["POST","/import/preview"],["POST","/import/execute"]],parity:"MATCH, both link to the customers import wizard."}},
-"bulk-delete":{label:"Select → Delete",status:"ok",route:"DELETE /customers/:id (loop)",fires:"delete each",result:"customers removed",caveat:"web Select btn · Android long-press",
- d:{purpose:"Delete several customers at once.",actors:["office","owner"],vis:"web Select → checkboxes; Android long-press → selection",chain:[["DELETE","/customers/:id"]],parity:"MATCH, both bulk-delete via repeated DELETE /customers/:id behind a confirm. Web confirm() / Android AlertDialog."}},
+"bulk-delete":{label:"Bulk delete (removed)",status:"ok",route:"DELETE /customers/:id = 403",fires:"none (no UI)",result:"customers are permanent",caveat:"removed P2.1l / P2.21 · QA#24 fixed in code 2026-12-04 (not yet deployed), web build OK, not click-tested yet",
+ d:{purpose:"Bulk delete is gone. Selection mode existed only to delete, so the whole feature is retired (P2.1l Part A, P2.21).",actors:["office","owner"],vis:"none, tapping a row opens Customer Detail on both",chain:[["DELETE","/customers/:id"]],parity:"MATCH, no delete control on either platform. DELETE /customers/:id returns 403 as a backstop (customers.js:469-473). History: was web Select + checkboxes and Android long-press, both looping DELETE. The leftover web customersApi.delete wrapper is tracked on Customer Detail as QA#24. UPDATE 2026-12-04: QA#24 fixed in code 2026-12-04 (not yet deployed): dead customersApi.delete removed from web api.js; web build OK, not click-tested yet."}},
+"qa112-member-badge":{label:"Member badge (QA#112)",status:"partial",route:"GET /customers",fires:"read has_membership",result:"web badge never shows",caveat:"QA#112 OPEN · Std: A",
+ d:{purpose:"Show which customers have an active membership.",actors:["office","owner"],vis:"per row",chain:[["GET","/customers"]],parity:"DIVERGENT. B sends has_active_membership (customers.js:79). Web reads has_membership || membership_id || active_membership (Customers.jsx:150), none of which exist, so the Member badge never shows. Android reads has_active_membership (CustomerScreens.kt:291). Std: A."}},
+"qa18-phone-format":{label:"Phone format (QA#18)",status:"ok",route:", display only",fires:"print raw phone",result:"formatted on both apps",caveat:"QA#18 fixed in code 2026-12-04 (not yet deployed), tested on web; Android not tested yet (emulator sign-in pending) · was: QA#18 OPEN",
+ d:{purpose:"Show phone numbers in one consistent format.",actors:["office","owner"],vis:"per row and across screens",chain:[],parity:"UPDATE 2026-12-04: QA#18 fixed in code 2026-12-04 (not yet deployed): phone numbers formatted on both apps (display only); tested on web; Android not tested yet (emulator sign-in pending). Earlier: DIVERGENT on both. Web prints c.phone raw (Customers.jsx:173); there is no shared formatter, so the same number looks different across lists and platforms. Earlier-list item, not re-checked on every screen."}},
 };
 const atlas=document.getElementById('atlas');
 const counts={ok:0,partial:0,broken:0,dead:0};

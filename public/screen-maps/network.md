@@ -16,7 +16,7 @@
 | `route_web` | `/network` → `Network` (Network.jsx, 599 lines; detail is an in-page modal) |
 | `primary_actors` | owner, admin |
 | `purpose` | The contractor-network hub: share your UCM ID, find/invite partners, accept/decline invites, negotiate a bilateral revenue-split agreement (`sender_keeps_pct` + `receiver_keeps_pct` = 100), pause partnerships, and run/send a per-partner revenue report. |
-| `last_verified` | 2026-06-07 · Tier 3 Batch 1: web connection accept/decline wired (Network detail modal, recipient-only) → `networkApi.respond` → `PUT /network/connections/:id/respond`; mirrors Android. Agreement respond was already working. Prior: 2026-05-31 Stage-1 audit, 79940c8. |
+| `last_verified` | 2026-12-04 · QA#1-57 fixes in code (not deployed): fixed: QA#9 (not tested on Android yet (emulator sign-in pending)), QA#10 (not tested on Android yet (emulator sign-in pending)), QA#11 (not tested on Android yet (emulator sign-in pending)), QA#26 (not tested: needs deploy), QA#53 (tested on web (web panel); Android not tested yet (emulator sign-in pending)), QA#54 (tested on web; server half needs deploy). Prior: 2026-12-04 · re-verified vs staging code (QA pass). QA items added: #9, #10, #26, #53, #54, #92, #96 (all OPEN). Prior: 2026-06-07 · Tier 3 Batch 1: web connection accept/decline wired (Network detail modal, recipient-only) → `networkApi.respond` → `PUT /network/connections/:id/respond`; mirrors Android. Agreement respond was already working. Prior: 2026-05-31 Stage-1 audit, 79940c8. |
 
 ### load_sequence
 `GET /network/my-id` (your UCM id) + `GET /network/connections` (list). Detail: `GET /network/connections/:id` + `GET /network/agreements/:connection_id`.
@@ -75,9 +75,9 @@
 - **side_effects:** status → `active` (accept) or `declined` (decline); 403 if the inviting party tries to respond.
 - **end_state:** Connection active/declined.
 - **failure_modes:** `403` inviter responding to own invite; `400` not pending.
-- **parity:** ANDROID-ONLY, the endpoint exists, but the web Network screen never calls it (only responds to *agreements*, not *connections*). A web-only company can't accept an incoming invite from this screen.
+- **parity:** MATCH (fixed 2026-06-07). _Old text: ANDROID-ONLY, web never called it._ Re-checked 2026-12-04: web Accept/Decline is wired for the recipient (Network.jsx:373).
 - **status:** OK
-- **status_note:** Real web gap, see drift flags.
+- **status_note:** Web gap closed 2026-06-07, still in place 2026-12-04.
 
 ### `network.pause`
 - **label:** Pause / Resume Partnership
@@ -109,8 +109,8 @@
 - **end_state:** Agreement proposed.
 - **failure_modes:** `400` pct sum ≠ 100; `400` connection not active.
 - **parity:** MATCH, both propose with a bilateral split + `review_goes_to` ∈ sender|receiver|both.
-- **status:** OK
-- **status_note:** n/a
+- **status:** OK (QA#54 fixed in code 2026-12-04, not yet deployed; was BROKEN). Earlier: BROKEN (QA#54, 2026-12-04, OPEN)
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#54 fixed in code 2026-12-04 (not yet deployed): B buildReport and web Network read "accepted"; tested on web; server half needs deploy. QA#54: web looks for an agreement with status `active` (Network.jsx:221), but B sets `accepted` (network.js:298). Web never shows the accepted split and keeps offering "Propose Agreement". B `buildReport` has the same filter (network.js:400), so the report/PDF says no active agreement. Std: A.
 ### `network.agreement-respond`
 - **label:** Accept / Decline an agreement
 - **section:** agreement
@@ -124,9 +124,23 @@
 - **side_effects:** sets the agreement `accepted`/`declined`; an accepted agreement becomes the active split used on partner-job completion.
 - **end_state:** Agreement accepted/declined.
 - **failure_modes:** none observed.
-- **parity:** MATCH, both accept/decline; Android additionally can counter.
-- **status:** OK
-- **status_note:** n/a
+- **parity:** PARTIAL, both accept/decline; Android additionally can counter (`{action:"counter", counter_sender_pct, counter_receiver_pct, counter_notes}`, NetworkScreens.kt:195-214).
+- **status:** PARTIAL (QA#92, 2026-12-04, OPEN)
+- **status_note:** QA#92: web Network has no Counter control. Std: A.
+
+### `network.qa9-agreement-pct-android`
+- **label:** Agreement % shown (Android)
+- **section:** agreement
+- **actors:** owner, admin
+- **purpose:** Show the agreed split on the connection list and detail.
+- **visibility:** Android NetworkListScreen + NetworkDetailScreen.
+- **route_chain:** `GET /network/connections` · `GET /network/agreements/:connection_id`
+- **side_effects:** read-only.
+- **end_state:** Android shows 0% / 0% (web shows 60/40).
+- **failure_modes:** B returns pct columns as numeric strings; Android reads `(x as? Number) ?: 0.0` (NetworkScreens.kt:235-236,257-258). A Counter form also pre-fills from 0.
+- **parity:** DIVERGENT, Std: W. Same root cause as QA#11.
+- **status:** OK (QA#9, QA#11 fixed in code 2026-12-04, not yet deployed; was BROKEN). Earlier: BROKEN (QA#9, 2026-12-04, OPEN)
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#9 fixed in code 2026-12-04 (not yet deployed): Android reads agreement % with util/Num.kt asDouble; not tested on Android yet (emulator sign-in pending). QA#11 fixed in code 2026-12-04 (not yet deployed): util/Num.kt asDouble/asInt replaces as? Number (about 41 sites) and 12 as? Double sites; not tested on Android yet (emulator sign-in pending). QA#9.
 ### `network.partner-report-view`
 - **label:** View Report (run partner report)
 - **section:** report
@@ -140,9 +154,9 @@
 - **side_effects:** read-only (jobs + sender/receiver earnings + totals).
 - **end_state:** Report shown.
 - **failure_modes:** none.
-- **parity:** MATCH, both run the connection report.
-- **status:** OK
-- **status_note:** n/a
+- **parity:** DIVERGENT, both call the legacy connection report, and both misread it.
+- **status:** BROKEN (QA#10, QA#53, QA#96, 2026-12-04, OPEN)
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#10 fixed in code 2026-12-04 (not yet deployed): Android partner report calls /reports/partner and normalizes the fields; not tested on Android yet (emulator sign-in pending). QA#53 fixed in code 2026-12-04 (not yet deployed): Android and the web Network panel use /reports/partner; tested on web (web panel); Android not tested yet (emulator sign-in pending). QA#96: B returns `{connection, period, jobs, summary}`; the web panel reads `total_jobs`/`sender_earnings`/`receiver_earnings`/`total_revenue` off the top level (Network.jsx:211-213,609-635), so it always shows "Total Jobs 0" and no money. QA#10: Android reads `summary.total_invoiced/your_total/their_total` and job `invoice_total/your_split` (NetworkScreens.kt:1102-1106,1174); B sends `total_gross/our_total_earnings/their_total_earnings` and `job_total/our_earnings`. QA#53: Network (both) uses legacy `/network/connections/:id/report`; web Reports uses `/reports/partner`, so totals differ. Std: `/reports/partner` on both.
 ### `network.partner-report-send`
 - **label:** Send Partner Report
 - **section:** report
@@ -157,8 +171,22 @@
 - **end_state:** Report sent.
 - **failure_modes:** none observed.
 - **parity:** ANDROID-ONLY (on this screen), web's Network detail only has "View Report"; web sends partner reports from `/reports` (Partners tab).
-- **status:** OK
-- **status_note:** n/a
+- **status:** OK (QA#53, QA#54 fixed in code 2026-12-04, not yet deployed; was PARTIAL). Earlier: PARTIAL (QA#53, QA#54, 2026-12-04, OPEN)
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#53 fixed in code 2026-12-04 (not yet deployed): Android and the web Network panel use /reports/partner; tested on web (web panel); Android not tested yet (emulator sign-in pending). QA#54 fixed in code 2026-12-04 (not yet deployed): B buildReport and web Network read "accepted"; tested on web; server half needs deploy. This legacy PDF comes from `buildReport`, which filters agreements by `status='active'` (network.js:400), so it prints no split (QA#54), and it is not the `/reports/partner` settlement (QA#53). Std: `POST /reports/partner/:id/send`.
+
+### `network.qa26-self-connection`
+- **label:** Own company listed as a connection
+- **section:** connect
+- **actors:** owner, admin
+- **purpose:** The connection list and the Send-To partner picker should only list other companies.
+- **visibility:** Network list; Job Detail Send-To picker (`active-simple`).
+- **route_chain:** `GET /network/connections` · `GET /network/connections/active-simple`
+- **side_effects:** read-only.
+- **end_state:** the company appears as its own partner.
+- **failure_modes:** invite blocks self (network.js:133), but neither list query excludes `company_a_id = company_b_id` (network.js:26-58,62-80).
+- **parity:** both surfaces.
+- **status:** OK (QA#26 fixed in code 2026-12-04, not yet deployed; was PARTIAL). Earlier: PARTIAL (QA#26, 2026-12-04, OPEN)
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#26 fixed in code 2026-12-04 (not yet deployed): B network lists exclude the self-connection; not tested: needs deploy. Seen on Android ("Demo Door Co" as its own Active connection). Root cause not confirmed from code: the DDL has `UNIQUE(company_a_id, company_b_id)` but no CHECK that they differ (db/migrate_network.sql:17-26), so a seed/test self row is possible. Fix: filter in B (and add a CHECK).
 ---
 
 ## SCREEN-LEVEL DRIFT FLAGS
@@ -167,7 +195,9 @@
 - **Partner-report send is split by surface**, Android sends from the Network screen (`PartnerReportScreen`); web sends from the Reports module's Partners tab (same `POST /network/connections/:id/report/send`).
 - **Bilateral split is enforced server-side**, `sender_keeps_pct + receiver_keeps_pct` must equal 100; proposing auto-declines the prior pending agreement; the accepted split is the one Job-Complete applies to partner `net`.
 - **Web detail is a modal; Android uses dedicated screens** (NetworkDetailScreen + PartnerReportScreen).
-- **UNVERIFIED:** Android counter-offer body shape on `agreement-respond`; whether any web notification path lets a web user accept a connection invite outside this screen.
+- **UNVERIFIED:** Android counter-offer body shape on `agreement-respond`; whether any web notification path lets a web user accept a connection invite outside this screen. _2026-12-04: counter body confirmed (NetworkScreens.kt:195-214 matches network.js:278)._
+- **QA#1-57 fix pass 2026-12-04 (in code, NOT committed or deployed):** fixed: QA#9 (not tested on Android yet (emulator sign-in pending)), QA#10 (not tested on Android yet (emulator sign-in pending)), QA#11 (not tested on Android yet (emulator sign-in pending)), QA#26 (not tested: needs deploy), QA#53 (tested on web (web panel); Android not tested yet (emulator sign-in pending)), QA#54 (tested on web; server half needs deploy).
+- **2026-12-04 QA pass (all OPEN):** QA#54 (web + B buildReport look for agreement `active`, B sets `accepted`), QA#9 (Android 0%/0%), QA#10 (Android report field names), QA#96 (web report panel always 0), QA#53 (legacy report endpoint vs `/reports/partner`), QA#92 (web has no Counter), QA#26 (own company listed).
 
 ### P2.31a — Update A receiver-side (built 2026-07-09; spec: backend/specs/P2.31a-update-a.md)
 The partner RECEIVER-side flow now functions end-to-end (was largely unbuilt/broken):

@@ -17,7 +17,7 @@
 | `manages_table` | `joby_rules` (the "Joby"/Ailot automation engine rules) |
 | `primary_actors` | owner, admin |
 | `purpose` | View the automation rules ("Ailot") that fire when workflow events happen (job completed, invoice sent, etc.) and toggle each on/off. **Both surfaces are view + toggle only, neither can create, edit, or delete a rule** (the backend CRUD endpoints exist but no UI wires them; rules are seeded server-side). |
-| `last_verified` | 2026-06-07 · Re-verified vs live code (Tier-4 audit): the rule **ENGINE is fully wired + firing** — `fireJobyRules` called on real events (jobs.js job_assigned/status-map/holding→completed, estimates.js estimate_approved, invoices.js invoice_sent/invoice_paid), immediate + cron-delayed, real Twilio/SendGrid. **Correction:** the fix-list previously implied "dead" — only the **CRUD/authoring is client-unreachable** (no create/edit/delete UI on either platform; rules seeded server-side). Engine = OK; authoring-UI = the only gap. Prior: 2026-05-31 Stage-1 audit, 6147cd1. |
+| `last_verified` | 2026-12-04 · QA#1-57 fixes in code (not deployed): fixed: QA#1 (not tested: needs deploy); still open: QA#22 (feature build not done). Prior: 2026-12-04 · re-verified vs staging code (QA pass). QA items added: #1 (BROKEN, OPEN), #22 (partly true, OPEN). Fire-site line numbers refreshed. Prior: 2026-06-07 · Re-verified vs live code (Tier-4 audit): the rule **ENGINE is fully wired + firing** — `fireJobyRules` called on real events (jobs.js job_assigned/status-map/holding→completed, estimates.js estimate_approved, invoices.js invoice_sent/invoice_paid), immediate + cron-delayed, real Twilio/SendGrid. **Correction:** the fix-list previously implied "dead" — only the **CRUD/authoring is client-unreachable** (no create/edit/delete UI on either platform; rules seeded server-side). Engine = OK; authoring-UI = the only gap. Prior: 2026-05-31 Stage-1 audit, 6147cd1. |
 
 ### schema (confirmed, schema.sql:359–378)
 `joby_rules(id, company_id, name, type CHECK('auto_dispatch','alert','reminder','cancel_flow'), trigger_event TEXT, delay_minutes, notify_customer, notify_tech, notify_owner, sms_template, email_subject, email_template, dispatch_logic CHECK('nearest','round_robin','manual','least_busy'), active, created_at)`.
@@ -29,7 +29,7 @@ Both: `GET /company/joby-rules` → `SELECT * FROM joby_rules WHERE company_id O
 `GET /company/joby-rules` = any authenticated user. **POST / PUT / DELETE are `ownerOrAdmin`** (company.js), but only the `active`-toggle PUT is reached from any UI.
 
 ### trigger events (confirmed fire sites)
-`fireJobyRules(trigger, …)` is called with: **`estimate_approved`** (estimates.js:612), **`job_assigned`** (jobs.js:430, 767), **`job_completed`** (jobs.js:1282), and via the status map (jobs.js:833) **`job_en_route` / `job_started` / `job_completed` / `job_cancelled`**, plus **`invoice_sent`** (invoices.js:463) and **`invoice_paid`** (invoices.js:593). `trigger_event` is a free-text column matched by exact string.
+_2026-12-04 line refs: estimates.js:723; jobs.js:516, 924, 1011 (status map), 1475; invoices.js:530, 701._ Older refs: `fireJobyRules(trigger, …)` is called with: **`estimate_approved`** (estimates.js:612), **`job_assigned`** (jobs.js:430, 767), **`job_completed`** (jobs.js:1282), and via the status map (jobs.js:833) **`job_en_route` / `job_started` / `job_completed` / `job_cancelled`**, plus **`invoice_sent`** (invoices.js:463) and **`invoice_paid`** (invoices.js:593). `trigger_event` is a free-text column matched by exact string.
 
 ### entry_points
 - Web: Settings → "⚡ Ailot" (`/settings/automation`).
@@ -68,8 +68,9 @@ Both: `GET /company/joby-rules` → `SELECT * FROM joby_rules WHERE company_id O
 - **end_state:** Detail shown.
 - **failure_modes:** none.
 - **parity:** PARTIAL, **web's expandable panel shows the most:** delay, notify_customer/tech/owner, dispatch_logic, and the full SMS + email templates. **Android shows only a summary** (trigger label, action label, delay), no notify flags, no dispatch logic, no templates.
-- **status:** OK
-- **status_note:** Both read-only; web exposes more of the rule than Android.
+- **status:** PARTIAL (QA#22, 2026-12-04, OPEN)
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#22 still OPEN: feature build not done (rule authoring UI on both apps). QA#22 "A Ailot is view-only" is true for authoring and detail, but Android does have the on/off switch (AilotScreen.kt:80-87,237).
+- **status_note (prior):** Both read-only; web exposes more of the rule than Android.
 
 ### `automation.toggle-active`
 - **label:** Toggle rule on/off
@@ -99,8 +100,9 @@ Both: `GET /company/joby-rules` → `SELECT * FROM joby_rules WHERE company_id O
 - **end_state:** Notifications sent (or queued).
 - **failure_modes:** errors are caught/logged, not surfaced; `Promise.allSettled` prevents one send from blocking others.
 - **parity:** MATCH (server, surface-agnostic).
-- **status:** OK
-- **status_note:** **`executeRule` ignores `rule.type`**, it only acts on the `notify_*` flags + templates. So a `type:'auto_dispatch'` rule fired through here just sends notifications; the real `autoDispatch()` is a separate function invoked elsewhere, not by `executeRule`. `dispatch_logic` is likewise unused by this path.
+- **status:** OK (QA#1 fixed in code 2026-12-04, not yet deployed; was BROKEN). Earlier: BROKEN (QA#1, 2026-12-04, OPEN)
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#1 fixed in code 2026-12-04 (not yet deployed): joby.js skips negative-delay rules at the trigger, so only the cron sends the reminder; not tested: needs deploy. QA#1: the seeded "24-Hour Reminder to Customer" rule is `trigger_event=job_assigned`, `delay_minutes=-1440` (db/setup.js:41-45). `fireJobyRules` only queues when `delay_minutes > 0` (joby.js:120-145), so the rule fires right away at assignment instead of 24h before the visit. The cron reminder (cron.js:142-238, on when `booking_settings.reminder_enabled`, see online-booking) also sends one, so the customer gets two reminders per job.
+- **status_note (prior):** **`executeRule` ignores `rule.type`**, it only acts on the `notify_*` flags + templates. So a `type:'auto_dispatch'` rule fired through here just sends notifications; the real `autoDispatch()` is a separate function invoked elsewhere, not by `executeRule`. `dispatch_logic` is likewise unused by this path.
 
 ### `automation.manage-crud`
 - **label:** Add / edit / delete rule
@@ -116,8 +118,8 @@ Both: `GET /company/joby-rules` → `SELECT * FROM joby_rules WHERE company_id O
 - **end_state:** n/a
 - **failure_modes:** **unreachable from the app**, neither web nor Android renders an add/edit/delete control; only the `active` toggle is wired.
 - **parity:** dead, the CRUD endpoints are functional but **no audited client calls them**. Rules are seeded server-side (`db/setup.js`); users can only toggle them. Android's empty-state hint "Configure rules on the web app" is misleading, the web page can't create rules either.
-- **status:** DEAD
-- **status_note:** Backend CRUD present but UI-orphaned on both surfaces. (UNVERIFIED whether an unaudited admin tool/seed path creates them beyond `setup.js`.)
+- **status:** DEAD (QA#22, re-checked 2026-12-04, OPEN)
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#22 still OPEN: feature build not done (rule authoring UI on both apps). Backend CRUD present but UI-orphaned on both surfaces. (UNVERIFIED whether an unaudited admin tool/seed path creates them beyond `setup.js`.)
 
 ### `automation.back`
 - **label:** Back
@@ -141,4 +143,6 @@ Both: `GET /company/joby-rules` → `SELECT * FROM joby_rules WHERE company_id O
 - **Trigger-label maps are cosmetic and partly wrong.** The actually-fired events are `estimate_approved, job_assigned, job_en_route, job_started, job_completed, job_cancelled, invoice_sent, invoice_paid`. **Web's `TRIGGER_LABELS` uses `estimate_signed`** (never fired; the real event is `estimate_approved`) and `invoice_overdue`/`booking_received`/`job_status_changed` (not fired by any audited route), and it has no label for `job_started`/`job_en_route`/`estimate_approved`/`invoice_paid` → those render as raw strings. **Android's labels align better** (correct `estimate_approved`, `invoice_paid`, `job_cancelled`) but lack `job_assigned`/`job_en_route`/`job_started`. Labels don't affect firing, rules match on the stored `trigger_event` string.
 - **`executeRule` ignores `type` and `dispatch_logic`.** Firing a rule only sends notifications per the `notify_*` flags + templates. A `type:'auto_dispatch'` rule does **not** auto-dispatch through `fireJobyRules`; `autoDispatch()` is a separate engine function called from the jobs route, not by `executeRule`.
 - **Web's `ACTION_LABELS` don't match the `type` enum.** Web maps `create_invoice/notify_office/notify_team/schedule_followup/send_email/send_sms/auto_dispatch/notification`, but `joby_rules.type` is CHECK-constrained to `auto_dispatch/alert/reminder/cancel_flow`. Only `auto_dispatch` overlaps, so most rules show their raw `type` string. (Android's `ACTION_LABELS` are a different non-matching set too.)
+- **QA#1 duplicate reminder (2026-12-04, OPEN).** Default 24h rule (job_assigned, -1440) fires at assignment because only positive delays are queued (joby.js:120-145); the cron reminder from Online Booking settings (cron.js:142-238) also sends. Two texts per job.
+- **2026-12-04 re-check:** CRUD UI still absent (QA#22); web label maps still wrong (AutomationRules.jsx:11 `estimate_signed`, :20 `create_invoice`); `executeRule` still ignores `type`. All OPEN.
 - **Delayed rules depend on cron.** `delay_minutes>0` writes a `joby_pending` notification row to be processed later (`utils/cron.js`); immediate rules fire inline. The toggle/list screens don't surface pending/queued state.

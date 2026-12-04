@@ -16,13 +16,13 @@
 | `route_web` | `/jobs/new` (and `/jobs/:id/edit`) → `JobForm` (JobForm.jsx, 1015 lines) |
 | `primary_actors` | office, owner |
 | `purpose` | The front door of the whole system. Office/owner turn an incoming call, online booking, or pasted ticket into a job: pick or create the customer, set source/type/assignment/schedule, then Save (or Save & Send to notify the assignee). The Paste Ticket AI feature is the headline, it parses raw notes into a pre-filled form and looks up the customer. |
-| `last_verified` | 2026-07-07 · P2.16: (F1) backend PUT /jobs/:id can now switch source to My Company (explicit-null clears job_source_id/ad_channel_id, mirrors the assignment pattern); (F2) Android edit-form Job Source dropdown prefills the real source name (job_source_name→ad_channel_name→My Company) instead of always "My Company". Prior: P2.1l Part B: paste-ticket `match_type` gates auto-attach (phone→auto, name→surface choice default Create New) on both platforms. Prior: 2026-07-06 · P2.1: Android edit unified into `JobFormScreen` (`editJobId` → prefill + `PUT /jobs/:id`; create-only Paste/SEND-VIA/Save&Send hidden, customer read-only). Locked by Maestro `regression_job_form_create/edit`. Prior: 2026-06-01 · Dead-code removal: edit-mode Status `<select>` + `form.status` seeds deleted from JobForm.jsx (never sent on save). Prior: Phase 1 F2/F2b/F3; TZ feature COMPLETE (1/3 backend, 2/3 web, 3/3 Android) + display follow-up: Jobs LIST rows on both platforms + both Joby job_assigned auto-messages now render job-zone time. |
+| `last_verified` | 2026-12-04 · QA#1-57 fixes in code (not deployed): fixed: QA#39 (not tested: needs a save on staging). Prior: 2026-12-04 · re-verified vs staging code (QA pass). Added QA#39, QA#67, QA#68, QA#100, QA#101 (all OPEN). Corrected the stale notify-tech note (backend now supports 'both' and honors tech_id, P2.36). Android deep-link ticket arg confirmed read by the VM (JobScreens.kt:168). Prior: 2026-07-07 · P2.16: (F1) backend PUT /jobs/:id can now switch source to My Company (explicit-null clears job_source_id/ad_channel_id, mirrors the assignment pattern); (F2) Android edit-form Job Source dropdown prefills the real source name (job_source_name→ad_channel_name→My Company) instead of always "My Company". Prior: P2.1l Part B: paste-ticket `match_type` gates auto-attach (phone→auto, name→surface choice default Create New) on both platforms. Prior: 2026-07-06 · P2.1: Android edit unified into `JobFormScreen` (`editJobId` → prefill + `PUT /jobs/:id`; create-only Paste/SEND-VIA/Save&Send hidden, customer read-only). Locked by Maestro `regression_job_form_create/edit`. Prior: 2026-06-01 · Dead-code removal: edit-mode Status `<select>` + `form.status` seeds deleted from JobForm.jsx (never sent on save). Prior: Phase 1 F2/F2b/F3; TZ feature COMPLETE (1/3 backend, 2/3 web, 3/3 Android) + display follow-up: Jobs LIST rows on both platforms + both Joby job_assigned auto-messages now render job-zone time. |
 
 ### load_sequence
 Form loads local state; pulls dropdown data: users (team), roster techs, job sources, ad channels, network connections. In edit mode (`/jobs/:id/edit`) it first loads the job via `GET /jobs/:id`.
 
 ### entry_points
-- **Android:** Jobs list "+", Dashboard (incl. `jobs/new?ticket={text}` deep link, note: the composable signature doesn't consume the ticket arg; whether VM reads it via SavedStateHandle is UNVERIFIED).
+- **Android:** Jobs list "+", Dashboard (incl. `jobs/new?ticket={text}` deep link; the VM reads it via SavedStateHandle and parses it, JobScreens.kt:168, confirmed 2026-12-04).
 - **Web:** Jobs list "+ New Job" → `/jobs/new`; Job Detail edit pencil → `/jobs/:id/edit`.
 
 ---
@@ -48,7 +48,7 @@ The form's **fields** are inventoried at the bottom (they don't each call a rout
 - **failure_modes:** none fatal, web maps `p.type||p.job_type` for the type chip but parse returns neither → type stays default (dead mapping, harmless).
 - **parity:** PARTIAL, Web opens a modal with an editable textarea + "Parse with AI" button. Android reads the clipboard and parses **immediately**, no modal.
 - **status:** PARTIAL
-- **status_note:** Web = review-before-parse modal; Android = instant parse. Both call the same endpoint. Android deep-link ticket arg (`jobs/new?ticket=`) consumption is UNVERIFIED.
+- **status_note:** Web = review-before-parse modal; Android = instant parse. Both call the same endpoint. 2026-12-04: still OPEN (by design). Android deep-link ticket arg IS consumed (JobScreens.kt:168).
 
 ### `new-job.customer-resolution`
 - **label:** Customer match / create (auto, during parse or at save)
@@ -63,8 +63,8 @@ The form's **fields** are inventoried at the bottom (they don't each call a rout
 - **side_effects:** `create-record` (customer), sets `linked_job_id` on Go-Back/Follow-Up (Android)
 - **end_state:** Job linked to the right customer — auto-attached on a phone match, or explicitly chosen (default Create New) on a name match.
 - **parity:** Both platforms now gate auto-attach on the backend `match_type` (no client-side re-derivation). Web shows a 3-option modal (Create New [default] / Use This Customer) for name matches; Android shows its 5-option sheet (Returning / Go-Back-Warranty / Follow-Up / **Create New Customer** / Cancel) with `customerId` pre-set only on a phone match. **P2.21:** the Android sheet now has an explicit "Create New Customer" button (green) that creates a brand-new customer from the PARSED name/phone (not the matched duplicate) via `doSaveNow(forceNewCustomer=true)` and saves the job immediately — mirroring web's primary Create-New action; swipe-dismiss still keeps the parsed fields (customerId null → Save creates new), while "Cancel — Clear All Fields" wipes them. JUDGMENT: the sheet still auto-opens for phone matches too (preserving Go-Back/Follow-Up for repeat customers) — the difference is only whether `customerId` is pre-attached.
-- **status:** OK (P2.1l)
-- **status_note:** Name-only matches no longer silently attach on either platform. Client paste→duplicate flow verified by backend match_type contract test + code review (full UI E2E blocked by clipboard-on-headless + live-AI, per P2.1d).
+- **status:** PARTIAL (2026-12-04, QA#68; was OK after P2.1l)
+- **status_note:** **QA#68 (OPEN):** web creates the customer during the parse itself (`resolveCustomer` → `POST /customers`, JobForm.jsx:409,424), so an abandoned form leaves an orphan customer; web "Create New" from the duplicate modal sends only first/last/phone and drops phone2/email/address (JobForm.jsx:486-491). Std: A (creates at save with phone2/email/address, JobScreens.kt:3458-3468). Prior (still true): name-only matches no longer silently attach on either platform. Client paste→duplicate flow verified by backend match_type contract test + code review (full UI E2E blocked by clipboard-on-headless + live-AI, per P2.1d).
 
 ### `new-job.save`
 - **label:** Save Job / Save Changes
@@ -81,7 +81,7 @@ The form's **fields** are inventoried at the bottom (they don't each call a rout
 - **failure_modes:** `field-mismatch`/schema-noise, `notify_sms/email/push` are sent but are NOT jobs columns; `POST /jobs` never reads them → silently ignored (notification is driven separately by dispatch/notify-tech).
 - **parity:** PARTIAL, Web sends `description` + omits `source` label / `linked_job_id` / `skip_duplicate_check`. Android sends `source` label + `linked_job_id` + `skip_duplicate_check`, omits `description`, sends `notify_*` always.
 - **status:** PARTIAL
-- **status_note:** Functional both sides; payload differs. Web loses the human "Source / Ticket #" label; Android carries it into `jobs.source`.
+- **status_note:** Functional both sides; payload differs (OPEN, re-checked 2026-12-04, JobForm.jsx:559-582). **QA#101 (OPEN):** `POST /jobs` never reads `notify_*` (jobs.js:371-380 destructure); web edit sends `description = notes` (JobForm.jsx:563), so each edit overwrites the job description with the notes text.
 
 ### `new-job.scheduled-start`
 - **label:** Date + Time → scheduled_start
@@ -129,10 +129,27 @@ The form's **fields** are inventoried at the bottom (they don't each call a rout
 - **request_body:** `{job_id, tech_id, method}`, `method` is `'sms'` or `'email'` (`tech_id` ignored; backend derives the tech from the job).
 - **side_effects:** `sms-tech`/`email-tech` (the assigned technician is notified). The customer en-route SMS is no longer fired here; it lives at Job Detail's dispatch/arrived actions.
 - **end_state:** Assigned tech notified about the new job.
-- **failure_modes:** none for the common case. Edge: backend `notify-tech` has no `'both'` branch, so selecting both SMS + email sends SMS only (web prefers SMS); a push-only selection sends nothing (matches Android, whose send path also fires only on sms||email).
-- **parity:** MATCH, both surfaces notify the assigned tech via `/roster-techs/notify-tech`; web no longer fires the premature customer dispatch at creation.
-- **status:** OK
+- **failure_modes:** **CORRECTED 2026-12-04:** backend `notify-tech` now accepts `'sms' | 'email' | 'both'` and honors `tech_id`/`tech_type` (roster-techs.js:76,128-131, P2.36). The old "no 'both' branch" note was out of date. **QA#100 (OPEN):** web still sends one method and prefers SMS (JobForm.jsx:592), so SMS+Email sends SMS only; Android sends `'both'`. **QA#67 (OPEN):** Android notifies only for a ROSTER tech (never a team member), never in edit mode, and not on the save that runs after the duplicate phone check (`doSaveNow()` without `sendToTech`, JobScreens.kt:3475,3512). A push-only selection sends nothing on either.
+- **parity:** PARTIAL, both use `/roster-techs/notify-tech` (tech, not customer), but Android often skips it (QA#67, Std: W) and web cannot send both channels (QA#100, Std: A).
+- **status:** BROKEN (2026-12-04, QA#67 + QA#100)
 - **status_note:** Phase 1 F3 (2026-06-01): web Save & Send now notifies the TECH (mirroring Android), not the customer. The customer "on the way" dispatch SMS stays available at Job Detail (dispatch/arrived), where it belongs. The web `rosterTechsApi.notifyTech` body key was corrected (`notify_method` → `method`).
+
+### `new-job.qa39-arrival-end`
+- **label:** Arrival window end time (web)
+- **section:** schedule
+- **actors:** office, owner
+- **purpose:** Save the optional "to" time of the arrival window (P2.19).
+- **visibility:** schedule row, enabled once a start time is set
+- **precondition:** date + start + end set
+- **confirm:** n/a
+- **route_chain:** part of `POST /jobs` / `PUT /jobs/:id`
+- **request_body:** `scheduled_end_local` (should be)
+- **side_effects:** `update-record` (`scheduled_end`)
+- **end_state:** Web: window end is lost. Android: saved.
+- **failure_modes:** `field-drop`: web builds `scheduled_end_local` (JobForm.jsx:535,569) but `jobsApi.create`/`update` (api.js:166-225) forward only `scheduled_end`, never `scheduled_end_local`, so jobs.js:432,811 never receive it.
+- **parity:** PARTIAL, Android sends it on create and edit (JobScreens.kt:3409,3442). Std: A.
+- **status:** OK (QA#39 fixed in code 2026-12-04, not yet deployed; was BROKEN). Earlier: BROKEN
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#39 fixed in code 2026-12-04 (not yet deployed): web api.js forwards scheduled_end_local; not tested: needs a save on staging. QA#39 (OPEN, verified 2026-12-04).
 
 ### `new-job.cancel`
 - **label:** Cancel / Back
@@ -198,8 +215,11 @@ The form's **fields** are inventoried at the bottom (they don't each call a rout
 - **Web Status field RESOLVED (2026-06-01):** the dead edit-mode Status `<select>` + `form.status` seeds were removed from JobForm.jsx. Status is set only from Job Detail.
 - **notify_sms/email/push** sent by both but ignored by `POST /jobs` (not columns).
 - **Android-only carried fields:** `source` label + ticket #, `linked_job_id`, `skip_duplicate_check`, richer duplicate sheet.
-- **Web notify email-only path** is a no-op; unused `calls` array.
-- **UNVERIFIED (needs Stage-2 read of JobViewModel/CrmRepository):** Android `vm.parseTicket` body, `vm.checkDuplicateByPhone` endpoint, extra-phones/emails persistence path, deep-link `ticket` arg consumption.
+- **Web notify email-only path** is a no-op; unused `calls` array. (2026-12-04: email-only now sends email; the SMS+Email case still sends SMS only, QA#100.)
+- **UNVERIFIED (needs Stage-2 read of JobViewModel/CrmRepository):** Android `vm.parseTicket` body, `vm.checkDuplicateByPhone` endpoint, extra-phones/emails persistence path. (Deep-link `ticket` arg: RESOLVED 2026-12-04, read at JobScreens.kt:168.)
+
+- **QA#1-57 fix pass 2026-12-04 (in code, NOT committed or deployed):** fixed: QA#39 (not tested: needs a save on staging).
+- **QA pass 2026-12-04 (all OPEN):** QA#39 web drops the arrival-window end (`new-job.qa39-arrival-end`); QA#67 Android Save & Send often skips the tech notify and QA#100 web SMS+Email sends SMS only (`new-job.send-via`); QA#68 web creates the customer at parse time and Create New drops phone2/email/address (`new-job.customer-resolution`); QA#101 `notify_*` ignored by `POST /jobs` and web edit overwrites description (`new-job.save`).
 
 - **P2.18 — address autocomplete keyboard fix (2026-07-07, Android).** The Android `PlacesAddressField` (JobScreens.kt, both New-Job usages) surfaced Google Places suggestions in a Material `DropdownMenu` — a focusable popup that stole focus and dismissed the keyboard on every keystroke, and it called Places per letter. Fixed: suggestions now render in a **`Popup(focusable=false)` anchored under the field** (keyboard stays up), and the Places request is **debounced ~300ms** (one call after typing settles, not per letter), with a `suppressQuery` guard so selecting/clearing doesn't reopen the dropdown. WEB: no bug — JobForm + CustomerForm use the **native `google.maps.places.Autocomplete` widget** (`.pac-container` dropdown does not blur the input), verified by code. Automated char-by-char Maestro/Playwright assertion deferred (Places-network + IME-state not deterministically assertable without a live Maps key + network) → on-device / nightly, per the device-test pattern.
 

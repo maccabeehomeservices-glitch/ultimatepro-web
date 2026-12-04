@@ -113,8 +113,8 @@
 
   <header class="mast">
     <div class="eyebrow">UltimatePro · Screen Atlas · Action-Map Schema v1</div>
-    <h1>Company Profile<span class="sub">Edit the tenant's identity, name, tagline, contact, address, logo. One PUT /company; logo to Cloudinary. Web ≈ Android.</span></h1>
-    <div class="stamp">VERIFIED<br><b>2026-05-31</b><br>commit · <b>41d0a83</b></div>
+    <h1>Company Profile<span class="sub">Edit the tenant's identity, name, tagline, contact, address, logo. One PUT /company; logo to Cloudinary; branded email + dedicated phone number blocks. Web ≈ Android.</span></h1>
+    <div class="stamp">VERIFIED<br><b>2026-12-04</b><br>re-verified vs staging code (QA pass)<br>prior: 2026-05-31 · 41d0a83</div>
   </header>
 
   <div class="crumb"><a href="index.html">all maps</a> · <a href="settings-atlas.html">settings</a> › company profile</div>
@@ -140,10 +140,12 @@
     <h2>⚠ Screen-level drift flags</h2>
     <ul>
       <li><b><code>tagline</code> &amp; <code>website</code> exist in production (no Save-500 risk).</b> <code>PUT /company</code> writes <code>tagline = COALESCE($14, tagline)</code> / <code>website = COALESCE($15, website)</code> and both clients send them. These columns are <b>not</b> in <code>schema.sql</code> companies or any <code>db/migrate_*.sql</code>, but are <b>confirmed present in the production DB via live schema introspection</b>, the committed-SQL absence is a schema-scatter artifact (added out-of-band), not a runtime risk. Save works; the action was never broken on this basis.</li>
-      <li><b>Backend columns with no input on either surface:</b> <code>PUT /company</code> also accepts <code>country</code>, <code>timezone</code>, <code>currency</code>, <code>tax_rate</code>, <code>settings</code> (JSONB), no field captures them. The hypothesised <code>tax_label</code> / <code>terms</code> / <code>default_tax_rate</code> / <code>profile_mode</code> <b>do not exist</b> as columns (schema has <code>tax_rate</code>, not <code>default_tax_rate</code>).</li>
+      <li><b>Default Terms &amp; Conditions (P2.17, from the .md):</b> <code>companies.default_terms</code> is captured on both and auto-fills new estimates/invoices.</li>
+      <li><b>Still OPEN (2026-12-04): backend columns with no input on either surface:</b> <code>PUT /company</code> also accepts <code>country</code>, <code>timezone</code>, <code>currency</code>, <code>tax_rate</code>, <code>settings</code> (JSONB), no field captures them. The hypothesised <code>tax_label</code> / <code>terms</code> / <code>default_tax_rate</code> / <code>profile_mode</code> <b>do not exist</b> as columns (schema has <code>tax_rate</code>, not <code>default_tax_rate</code>).</li>
       <li><b>Logo upload &amp; removal persist immediately</b>, independent of the Save button (each is its own server write). Removing a logo clears <code>logo_url</code> but does <b>not</b> delete the Cloudinary asset.</li>
-      <li><b>Gating asymmetry:</b> the page loads for any authenticated user (<code>GET</code> is auth only), but Save + logo upload are <code>ownerOrAdmin</code>, a non-admin edits the form and only hits the 403 on Save.</li>
-      <li><b>Cloudinary credentials hard-coded as fallbacks</b> in company.js:8–12 (cloud_name / api_key / api_secret literals). Security follow-up, flagged.</li>
+      <li><b>PARTLY FIXED (2026-12-04):</b> web /settings/* is now route-gated at team_settings:view, and PUT /company + POST /company/logo use requirePermission('team_settings','full') (company.js:42,73), so only a custom view-only override would still hit the 403. Original note: <b>Gating asymmetry:</b> the page loads for any authenticated user (<code>GET</code> is auth only), but Save + logo upload are <code>ownerOrAdmin</code>, a non-admin edits the form and only hits the 403 on Save.</li>
+      <li><b>Still OPEN (2026-12-04):</b> <b>Cloudinary credentials hard-coded as fallbacks</b>, now company.js:12-15 (cloud_name / api_key / api_secret literals). Security follow-up, flagged.</li>
+      <li><b>QA pass 2026-12-04.</b> No QA item lands on this screen. QA#16 ("MY ULTRAPRO ID" typo) is on the Android Settings/More card, not here: this page's label is correct (CompanyProfileScreen.kt:612, CompanyProfile.jsx:408). This page was missing the 10 Branded Email and Phone Number actions that the .md already had; added.</li>
     </ul>
   </div>
 
@@ -157,7 +159,9 @@
 const SECTIONS=[
  {idx:"01",title:"Load & Identity",items:["load","ucm-id-copy"]},
  {idx:"02",title:"Edit",items:["edit-fields","logo-upload","logo-remove"]},
- {idx:"03",title:"Persist & Nav",items:["save","back"]},
+ {idx:"03",title:"Branded Email",items:["email-alias-check","email-alias-claim","email-alias-remove","sender-email-verify","sender-email-refresh","sender-email-remove"]},
+ {idx:"04",title:"Phone Number",items:["phone-search","phone-select","phone-reset","phone-usage"]},
+ {idx:"05",title:"Persist & Nav",items:["save","back"]},
 ];
 const A={
 "load":{label:"Load company",status:"ok",route:"GET /company",fires:"SELECT companies row",result:"form populated",
@@ -172,6 +176,26 @@ const A={
  d:{purpose:"Clear the company logo.",actors:["owner","admin"],vis:"only when a logo is set",chain:[["PUT","/company"]],parity:"MATCH, web companyApi.update({logo_url:''}); Android repo.updateCompany(mapOf('logo_url' to '')). Sets logo_url='' (empty overwrites; COALESCE keeps '' since not null). Cloudinary asset itself is NOT deleted. 403 if not owner/admin."}},
 "save":{label:"Save profile",status:"ok",route:"PUT /company",fires:"UPDATE companies (COALESCE)",result:"saved",caveat:"ownerOrAdmin · see drift",
  d:{purpose:"Persist all edited fields.",actors:["owner","admin"],vis:"always (bottom button)",chain:[["PUT","/company"]],parity:"MATCH, same endpoint + body keys on both. Body {name,phone,email,address,city,state,zip,website,tagline,logo_url}. UPDATE … COALESCE(...) WHERE id; updated_at=NOW(). 403 if not owner/admin. tagline/website columns confirmed present in production (live schema introspection), no Save-500 risk; the wiring is correct."}},
+"email-alias-check":{label:"Branded email: availability check",status:"ok",route:"GET /company/email-alias/check?slug=",fires:"debounced check",result:"available / reason shown",caveat:"Android has no own-slug shortcut",
+ d:{purpose:"Live check that a slug@ultimatepro.pro is free (P3.10 Tier 1).",actors:["owner","admin"],vis:"both, while the claim/edit input is open",chain:[["GET","/company/email-alias/check"]],parity:"Added to this page 2026-12-04 from company-profile.md (the page had fallen behind the .md). MATCH (core flow): both debounce ~400 ms, lowercase, map the same reason codes and gate the button on available. Small gap: web skips the call for your own current slug; Android always calls."}},
+"email-alias-claim":{label:"Claim / change branded email",status:"ok",route:"PUT /company/email-alias",fires:"set slug",result:"slug@ultimatepro.pro saved",caveat:"team_settings:full",
+ d:{purpose:"Claim or change the company's branded email alias.",actors:["owner","admin"],vis:"both; controls hidden below team_settings:full",chain:[["PUT","/company/email-alias"]],parity:"Added to this page 2026-12-04 from company-profile.md (the page had fallen behind the .md). MATCH. 400/409 return {error, reason}; Android shows the error string on a PUT 4xx (reason mapping runs on the check)."}},
+"email-alias-remove":{label:"Remove branded email",status:"ok",route:"DELETE /company/email-alias",fires:"clear alias",result:"back to claim state",caveat:"confirm on Android",
+ d:{purpose:"Release the branded email alias.",actors:["owner","admin"],vis:"both, Remove in the read view",chain:[["DELETE","/company/email-alias"]],parity:"Added to this page 2026-12-04 from company-profile.md (the page had fallen behind the .md). MATCH. Android confirms with an AlertDialog."}},
+"sender-email-verify":{label:"Use your own email: verify",status:"ok",route:"POST /company/sender-email",fires:"SendGrid single-sender verify",result:"pending state",caveat:"now on both",
+ d:{purpose:"Start verifying a company-owned sending address (P3.10 Tier 2).",actors:["owner","admin"],vis:"both, status none",chain:[["POST","/company/sender-email"]],parity:"Added to this page 2026-12-04 from company-profile.md (the page had fallen behind the .md). The .md said WEB ONLY; re-checked 2026-12-04, Android now has it too (CompanyProfileScreen.kt:337, repo.setSenderEmail). FIXED parity."}},
+"sender-email-refresh":{label:"Use your own email: refresh status",status:"ok",route:"GET /company/sender-email/status",fires:"poll status",result:"verified / still pending",caveat:"now on both",
+ d:{purpose:"Check whether the emailed verification link was clicked.",actors:["owner","admin"],vis:"both, pending state",chain:[["GET","/company/sender-email/status"]],parity:"Added to this page 2026-12-04 from company-profile.md (the page had fallen behind the .md). Android added (CompanyProfileScreen.kt:357). FIXED parity (was web only)."}},
+"sender-email-remove":{label:"Use your own email: remove",status:"ok",route:"DELETE /company/sender-email",fires:"clear sender",result:"back to alias/default",caveat:"now on both",
+ d:{purpose:"Stop sending from the company-owned address.",actors:["owner","admin"],vis:"both, pending or verified state",chain:[["DELETE","/company/sender-email"]],parity:"Added to this page 2026-12-04 from company-profile.md (the page had fallen behind the .md). Android added (CompanyProfileScreen.kt:375). FIXED parity (was web only)."}},
+"phone-search":{label:"Phone number: search by area code",status:"ok",route:"GET /provisioning/phone/search?area_code=",fires:"search numbers",result:"result rows + $/mo",caveat:"hidden if not configured",
+ d:{purpose:"Find a dedicated calls+texts number (P3.5).",actors:["owner","admin"],vis:"both, status none/subaccount",chain:[["GET","/provisioning/phone/search"]],parity:"Added to this page 2026-12-04 from company-profile.md (the page had fallen behind the .md). MATCH (Android added 2026-07-14). 3-digit area code required on both."}},
+"phone-select":{label:"Phone number: request this number",status:"ok",route:"POST /provisioning/phone/subaccount → /select",fires:"ensure subaccount + reserve",result:"Requested, pending activation",caveat:"no money spent here",
+ d:{purpose:"Reserve a number; the purchase is approved outside this UI.",actors:["owner","admin"],vis:"both, per result row",chain:[["POST","/provisioning/phone/subaccount"],["POST","/provisioning/phone/select"]],parity:"Added to this page 2026-12-04 from company-profile.md (the page had fallen behind the .md). MATCH. Android updates from the response instead of refetching GET /provisioning/phone."}},
+"phone-reset":{label:"Phone number: choose a different number",status:"ok",route:"DELETE /provisioning/phone/select",fires:"clear selection",result:"search again",
+ d:{purpose:"Drop a pending number request.",actors:["owner","admin"],vis:"both, number_selected state",chain:[["DELETE","/provisioning/phone/select"]],parity:"Added to this page 2026-12-04 from company-profile.md (the page had fallen behind the .md). MATCH. Android sets status to subaccount locally, no refetch."}},
+"phone-usage":{label:"Phone number: usage line",status:"ok",route:"GET /provisioning/phone/usage",fires:"read usage",result:"texts · calls · cost this month",
+ d:{purpose:"Show this month's usage for an active number.",actors:["owner","admin"],vis:"both, active state",chain:[["GET","/provisioning/phone/usage"]],parity:"Added to this page 2026-12-04 from company-profile.md (the page had fallen behind the .md). MATCH. Best-effort, omitted on error."}},
 "back":{label:"Back",status:"ok",route:"web /settings / Android onBack",fires:"navigate",result:"Settings landing",
  d:{purpose:"Return to Settings.",actors:["owner","admin"],vis:"top-left",chain:[],parity:"MATCH, web navigate('/settings'); Android onBack. Unsaved edits discarded."}},
 };

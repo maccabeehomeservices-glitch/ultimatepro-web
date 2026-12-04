@@ -73,12 +73,12 @@
   <header class="mast">
     <div class="eyebrow">UltimatePro · Screen Atlas · 29 screens mapped</div>
     <h1>Atlas Overview<span class="sub">The 29 mapped screens, grouped by the four spines their actions touch. A screen appears under every spine it acts on.</span></h1>
-    <div class="stamp">ATLAS<br><b>2026-06-07</b><br>Post permission-system + Tier-3 sync</div>
+    <div class="stamp">ATLAS<br><b>2026-12-04</b> · QA#1-57 fixes in code (not deployed)<br>Re-verified vs staging · QA#1-120 mapped</div>
   </header>
 
   <div class="crumb"><a href="index.html">all maps</a> · <a href="fix-list.html">fix list</a> › overview by spine</div>
 
-  <p class="intro">Spine membership is read from each map's <code>side_effects</code> / action data, which of the four cross-cutting concerns a screen's buttons actually move. The badge on each row is that screen's <b>worst</b> action status (ok → partial → broken → dead). Click any screen to open its atlas. <b>2026-06-07:</b> the <b>Identity</b> spine now carries an enforced granular permission system (Phases 1–3) — 9 sections, server-side <code>requirePermission</code>/own-scope on every route + 3a UI control/nav hiding on both platforms, with an owner/admin backstop. Tier-3 also flipped Inventory (transfer) and Payroll (Option-1) to OK on the Money spine.</p>
+  <p class="intro">Spine membership is read from each map's <code>side_effects</code> / action data, which of the four cross-cutting concerns a screen's buttons actually move. The badge on each row is that screen's <b>worst</b> action status (ok → partial → broken → dead). Click any screen to open its atlas. <b>2026-12-04:</b> every map was re-checked against staging code and the 120 QA findings were added as <code>QA#n</code> rows, so most badges now show the real worst status (many screens dropped from ok to partial or broken). <b>Later on 2026-12-04:</b> QA#1-57 fixes are in code on the staging working trees (not committed or deployed), and the badges now count those rows as fixed, so several screens moved up (for example Job Sources, Roster Techs and Membership Plans are now ok). See the <a href="fix-list.html" style="color:var(--cyan)">fix list</a> for each item. <b>2026-06-07:</b> the <b>Identity</b> spine now carries an enforced granular permission system (Phases 1–3) — 9 sections, server-side <code>requirePermission</code>/own-scope on every route + 3a UI control/nav hiding on both platforms, with an owner/admin backstop. Tier-3 also flipped Inventory (transfer) and Payroll (Option-1) to OK on the Money spine.</p>
 
   <div class="stats" id="stats"></div>
 
@@ -96,56 +96,56 @@ const SPINES=[
   screens:[
    {nm:"New Job",id:"new-job",note:"Creates the job record, schedule, customer, assignment.",status:"broken"},
    {nm:"Job Detail",id:"job-detail",note:"The status engine: dispatch → arrived → complete, plus delete & restore.",status:"broken"},
-   {nm:"Complete Job",id:"complete-job",note:"Flips the job to completed and writes earnings.",status:"partial"},
-   {nm:"Calendar",id:"calendar",note:"Date-filtered view of scheduled jobs.",status:"ok"},
-   {nm:"Customers",id:"customers",note:"Create, import, and bulk-delete customer records.",status:"ok"},
+   {nm:"Complete Job",id:"complete-job",note:"Flips the job to completed and writes earnings.",status:"broken"},
+   {nm:"Calendar",id:"calendar",note:"Date-filtered view of scheduled jobs.",status:"partial"},
+   {nm:"Customers",id:"customers",note:"Create, import, and bulk-delete customer records.",status:"broken"},
    {nm:"Customer Detail",id:"customer-detail",note:"Browse a customer's jobs / estimates / invoices.",status:"broken"},
    {nm:"Dashboard",id:"dashboard",note:"Paste-ticket parses pasted text into a new job.",status:"broken"},
-   {nm:"Estimate Builder",id:"estimate-builder",note:"Author → send → sign → convert an estimate into a job/invoice.",status:"broken"},
-   {nm:"Inventory",id:"inventory",note:"Part records across warehouse + trucks, transfer, restock, auto-deduct. Transfer→truck fixed (send-items).",status:"ok"},
-   {nm:"Membership Plans",id:"membership-plans",note:"Plan templates; enrolling a customer schedules recurring jobs.",status:"partial"},
-   {nm:"Custom Fields",id:"custom-fields",note:"Defines extra fields stored on job/customer/estimate/invoice records.",status:"partial"},
-   {nm:"Online Booking",id:"online-booking",note:"Public booking page turns a request into a booking → job.",status:"broken"},
+   {nm:"Estimate Builder",id:"estimate-builder",note:"Author → send → sign → convert an estimate into a job/invoice.",status:"dead"},
+   {nm:"Inventory",id:"inventory",note:"Part records across warehouse + trucks, transfer, restock, auto-deduct. Transfer→truck fixed (send-items).",status:"broken"},
+   {nm:"Membership Plans",id:"membership-plans",note:"Plan templates; enrolling a customer schedules recurring jobs.",status:"ok"},
+   {nm:"Custom Fields",id:"custom-fields",note:"Defines extra fields stored on job/customer/estimate/invoice records.",status:"broken"},
+   {nm:"Online Booking",id:"online-booking",note:"Public booking page turns a request into a booking → job.",status:"ok"},
    {nm:"Live Map",id:"live-map",note:"Status-colored job pins; tap → Job Detail.",status:"partial"},
-   {nm:"Automation (Ailot)",id:"automation",note:"Rule ENGINE is wired + firing on job/estimate/invoice events (immediate + cron-delayed). Gap: no client rule-authoring UI (view+toggle only). Not dead.",status:"partial"},
+   {nm:"Automation (Ailot)",id:"automation",note:"Rule ENGINE is wired + firing on job/estimate/invoice events (immediate + cron-delayed). Gap: no client rule-authoring UI (view+toggle only). Not dead.",status:"dead"},
   ]},
  {key:"money",title:"Money",color:"var(--money)",desc:"earnings · profit · payments · deposits · commissions · invoices · payroll",
   screens:[
-   {nm:"Complete Job",id:"complete-job",note:"Writes the three-slice profit split + earnings; web now captures parts/CC for partner jobs (Phase 1).",status:"partial"},
+   {nm:"Complete Job",id:"complete-job",note:"Writes the three-slice profit split + earnings; web now captures parts/CC for partner jobs (Phase 1).",status:"broken"},
    {nm:"Job Detail",id:"job-detail",note:"Charge-payment, complete → profit/earnings, line-item totals.",status:"broken"},
    {nm:"Invoice Detail",id:"invoice-detail",note:"Collect on an invoice, send, charge, ScanPay, receipt, deposit.",status:"broken"},
-   {nm:"Estimate Builder",id:"estimate-builder",note:"Deposit + convert to invoice, front of the money spine.",status:"broken"},
+   {nm:"Estimate Builder",id:"estimate-builder",note:"Deposit + convert to invoice, front of the money spine.",status:"dead"},
    {nm:"Payments",id:"payments",note:"Record / charge a payment, ScanPay, receipt, ledger.",status:"broken"},
-   {nm:"Payroll",id:"payroll",note:"Field-team earnings off the profit engine. Option-1: dead period-lock retired, range mark-paid wired; writes gated accounting_earnings:full.",status:"ok"},
-   {nm:"Reports",id:"reports",note:"Business reporting, revenue, profit, by source.",status:"ok"},
+   {nm:"Payroll",id:"payroll",note:"Field-team earnings off the profit engine. Option-1: dead period-lock retired, range mark-paid wired; writes gated accounting_earnings:full.",status:"dead"},
+   {nm:"Reports",id:"reports",note:"Business reporting, revenue, profit, by source.",status:"partial"},
    {nm:"Dashboard",id:"dashboard",note:"Revenue / KPI tiles, 2nd-chance, memberships.",status:"broken"},
-   {nm:"Membership Plans",id:"membership-plans",note:"Recurring plan price + billing cadence.",status:"partial"},
+   {nm:"Membership Plans",id:"membership-plans",note:"Recurring plan price + billing cadence.",status:"ok"},
    {nm:"Job Sources",id:"job-sources",note:"profit_allocation_pct feeds the profit engine; tech commission rules.",status:"ok"},
    {nm:"Roster Technicians",id:"roster-techs",note:"Per-tech commission % and CC-fee %.",status:"ok"},
-   {nm:"Network",id:"network",note:"Bilateral revenue split with contractor partners.",status:"ok"},
+   {nm:"Network",id:"network",note:"Bilateral revenue split with contractor partners.",status:"broken"},
    {nm:"Integrations (QuickBooks)",id:"integrations",note:"Pushes customers / invoices / payments to QuickBooks Online.",status:"dead"},
   ]},
  {key:"comm",title:"Communication",color:"var(--comm)",desc:"SMS · push · email · receipts · reminders",
   screens:[
-   {nm:"Phone / SMS",id:"phone",note:"Call + SMS hub; second-chance lead recovery (Android).",status:"ok"},
-   {nm:"SMS Thread",id:"sms-thread",note:"One conversation, read history, send via Twilio.",status:"broken"},
+   {nm:"Phone / SMS",id:"phone",note:"Call + SMS hub; second-chance lead recovery (Android).",status:"broken"},
+   {nm:"SMS Thread",id:"sms-thread",note:"One conversation, read history, send via Twilio.",status:"partial"},
    {nm:"Job Detail",id:"job-detail",note:"Messages tab + dispatch/arrived SMS + reminder method (web SMS send broken).",status:"broken"},
    {nm:"Customer Detail",id:"customer-detail",note:"Per-customer SMS thread (web composer hidden, convId null).",status:"broken"},
    {nm:"New Job",id:"new-job",note:"Save & Send texts the customer (web) / the tech (Android).",status:"broken"},
    {nm:"Invoice Detail",id:"invoice-detail",note:"Send the invoice + payment receipt.",status:"broken"},
-   {nm:"Review Platforms",id:"review-platforms",note:"The review link appended to payment receipts.",status:"ok"},
-   {nm:"Automation (Ailot)",id:"automation",note:"Rules send templated SMS/email to customer/tech/owner — engine wired + firing (real Twilio/SendGrid). Gap: no client authoring UI.",status:"partial"},
-   {nm:"Online Booking",id:"online-booking",note:"Appointment + follow-up reminders, confirmation message.",status:"broken"},
+   {nm:"Review Platforms",id:"review-platforms",note:"The review link appended to payment receipts.",status:"partial"},
+   {nm:"Automation (Ailot)",id:"automation",note:"Rules send templated SMS/email to customer/tech/owner — engine wired + firing (real Twilio/SendGrid). Gap: no client authoring UI.",status:"dead"},
+   {nm:"Online Booking",id:"online-booking",note:"Appointment + follow-up reminders, confirmation message.",status:"ok"},
    {nm:"Notifications",id:"notifications",note:"Which app notifications fire (device-local only; inert).",status:"dead"},
   ]},
  {key:"identity",title:"Identity",color:"var(--identity)",desc:"enforced granular permissions (Phases 1–3) · partner visibility · roles · ownership",
   screens:[
-   {nm:"Team Members",id:"team-members",note:"App users + roles + the granular permission grid (per-actor overrides, team_settings:full). Create/edit use first_name/last_name + the valid 4-role enum (verified, from permSchema.role_templates); 409 surfaced. Minor: no commission/hourly input.",status:"ok"},
+   {nm:"Team Members",id:"team-members",note:"App users + roles + the granular permission grid (per-actor overrides, team_settings:full). Create/edit use first_name/last_name + the valid 4-role enum (verified, from permSchema.role_templates); 409 surfaced. Minor: no commission/hourly input.",status:"partial"},
    {nm:"Roster Technicians",id:"roster-techs",note:"Field techs without app logins.",status:"ok"},
    {nm:"Company Profile",id:"company-profile",note:"The tenant's identity, name, logo, contact, UltimatePro network ID.",status:"ok"},
-   {nm:"Network",id:"network",note:"Contractor partners, what a partner can see, invite, pause.",status:"ok"},
+   {nm:"Network",id:"network",note:"Contractor partners, what a partner can see, invite, pause.",status:"broken"},
    {nm:"Job Detail",id:"job-detail",note:"Tech/partner permissions + send-to-partner (web wrong verb → 404).",status:"broken"},
-   {nm:"Settings",id:"settings",note:"Config hub, routes to team, roster, company, integrations.",status:"ok"},
+   {nm:"Settings",id:"settings",note:"Config hub, routes to team, roster, company, integrations.",status:"partial"},
    {nm:"Job Sources",id:"job-sources",note:"Source contacts / referral partners.",status:"ok"},
    {nm:"Integrations (QuickBooks)",id:"integrations",note:"OAuth connection + token ownership per company.",status:"dead"},
   ]},

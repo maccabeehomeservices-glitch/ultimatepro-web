@@ -17,7 +17,7 @@
 | `manages_table` | `roster_techs` (field techs **without** app logins, distinct from `users`) |
 | `primary_actors` | owner, admin |
 | `purpose` | A lightweight CRUD for field technicians who don't have app accounts: name, phone, email, commission %, and CC-fee %. These can be assigned to jobs (`jobs.assigned_roster_tech_id`) and feed the profit/payroll engines. A clean, well-matched screen on both surfaces. |
-| `last_verified` | 2026-05-31 · Stage-1 read-only audit · commit: 6147cd1 |
+| `last_verified` | 2026-12-04 · QA#1-57 fixes in code (not deployed): fixed: QA#47 (not tested: needs a save on staging). Prior: 2026-12-04 · re-verified vs staging code (QA pass): QA#47 added (Android % whole numbers only; edit broken, create + list partial). DDL flag fixed (migrations.js:294); gating now requirePermission + regex. Prior: 2026-05-31 · Stage-1 read-only audit · commit: 6147cd1 |
 
 ### load_sequence
 Both: `GET /roster-techs` → `SELECT * FROM roster_techs WHERE company_id = $1 AND is_active = true ORDER BY name` (bare array).
@@ -47,8 +47,8 @@ Both: `GET /roster-techs` → `SELECT * FROM roster_techs WHERE company_id = $1 
 - **end_state:** Tech cards (name, phone·email, commission% · CC-fee%).
 - **failure_modes:** none.
 - **parity:** MATCH, web `useGet('/roster-techs')` (`data?.techs || data?.technicians || data` → bare array); Android `repo.getRosterTechs()`. Same fields shown.
-- **status:** OK
-- **status_note:** Deactivated techs are excluded server-side (`is_active = true`), so neither surface shows them.
+- **status:** OK (QA#47 fixed in code 2026-12-04, not yet deployed; was PARTIAL). Earlier: PARTIAL
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#47 fixed in code 2026-12-04 (not yet deployed): Android % fields accept decimals; not tested: needs a save on staging. QA#47 (OPEN, 2026-12-04): Android card shows the % with toInt() (RosterTechsScreen.kt:164,166), so 37.5% reads 37%. Columns are NUMERIC(5,2) (migrations.js:303-304). Deactivated techs are excluded server-side (`is_active = true`), so neither surface shows them.
 
 ### `roster-techs.create`
 - **label:** Add technician
@@ -64,8 +64,8 @@ Both: `GET /roster-techs` → `SELECT * FROM roster_techs WHERE company_id = $1 
 - **end_state:** New tech in list.
 - **failure_modes:** 400 if name missing; **403 if not owner/admin**.
 - **parity:** MATCH, same endpoint + same body keys. Validation: both require a name client-side; backend also requires `name`.
-- **status:** OK
-- **status_note:** n/a
+- **status:** OK (QA#47 fixed in code 2026-12-04, not yet deployed; was PARTIAL). Earlier: PARTIAL
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#47 fixed in code 2026-12-04 (not yet deployed): Android % fields accept decimals; not tested: needs a save on staging. QA#47 (OPEN, 2026-12-04): Android % fields are whole-number steppers (RosterTechsScreen.kt:235-236), so a decimal % can't be entered on Android. Std: web.
 ### `roster-techs.edit`
 - **label:** Edit technician
 - **section:** write
@@ -80,8 +80,8 @@ Both: `GET /roster-techs` → `SELECT * FROM roster_techs WHERE company_id = $1 
 - **end_state:** Updated card.
 - **failure_modes:** 403 if not owner/admin; 404 if not found.
 - **parity:** MATCH, same endpoint + body keys on both.
-- **status:** OK
-- **status_note:** n/a
+- **status:** OK (QA#47 fixed in code 2026-12-04, not yet deployed; was BROKEN). Earlier: BROKEN
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#47 fixed in code 2026-12-04 (not yet deployed): Android % fields accept decimals; not tested: needs a save on staging. QA#47 (OPEN, 2026-12-04): Android loads commission_pct/cc_fee_pct with toInt() (RosterTechsScreen.kt:235-236), so editing a 37.5% tech and saving writes 37. Card also shows toInt() (:164,166). Std: web.
 ### `roster-techs.delete`
 - **label:** Delete technician
 - **section:** write
@@ -117,8 +117,8 @@ Both: `GET /roster-techs` → `SELECT * FROM roster_techs WHERE company_id = $1 
 
 ## SCREEN-LEVEL DRIFT FLAGS
 
-- **`roster_techs` table DDL is not in committed SQL.** The table is used across `roster-techs.js`, `jobs.js`, `payroll.js`, `profit.js`, `reports.js`, and `cron.js`, but no `CREATE TABLE roster_techs` exists in `db/schema.sql` or any `db/migrate_*.sql`. **UNVERIFIED** column types/constraints; the columns `name, phone, email, commission_pct, cc_fee_pct, is_active, company_id` are nonetheless used consistently by the handler and both clients.
-- **Input bounds differ.** Android uses steppers clamped to commission 0–100 % and CC-fee 0–10 %; web uses free `type="number"` inputs (no min/max), so web could submit out-of-range or negative percentages (the backend stores whatever is sent).
+- **FIXED (2026-12-04): DDL now in `db/migrations.js:294-309` (0016_roster_techs).** Original: **`roster_techs` table DDL is not in committed SQL.** The table is used across `roster-techs.js`, `jobs.js`, `payroll.js`, `profit.js`, `reports.js`, and `cron.js`, but no `CREATE TABLE roster_techs` exists in `db/schema.sql` or any `db/migrate_*.sql`. **UNVERIFIED** column types/constraints; the columns `name, phone, email, commission_pct, cc_fee_pct, is_active, company_id` are nonetheless used consistently by the handler and both clients.
+- **Still OPEN (2026-12-04): input bounds differ** (web RosterTechs.jsx:107-108 no min/max). QA#47: Android is whole numbers only. Android uses steppers clamped to commission 0–100 % and CC-fee 0–10 %; web uses free `type="number"` inputs (no min/max), so web could submit out-of-range or negative percentages (the backend stores whatever is sent).
 - **CC-fee % is roster-only.** Unlike `users` (which has `commission_pct` but no `cc_fee_pct`), roster techs carry a `cc_fee_pct`, this screen is the only place it's edited.
 - **Title mismatch:** web "Roster Technicians" vs Android "Technicians" (cosmetic). Both manage the same `roster_techs` table.
-- **Gating is inline regex** (`req.userRole.match(/owner|admin/)`), not the shared `ownerOrAdmin` middleware used elsewhere, behaviourally equivalent here, but a different pattern.
+- **PARTLY FIXED (2026-12-04): writes also use `requirePermission('team_settings','full')`** (roster-techs.js:17,32,53); regex check remains. Original: **Gating is inline regex** (`req.userRole.match(/owner|admin/)`), not the shared `ownerOrAdmin` middleware used elsewhere, behaviourally equivalent here, but a different pattern.

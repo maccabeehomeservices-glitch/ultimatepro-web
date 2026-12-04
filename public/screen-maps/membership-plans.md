@@ -17,7 +17,7 @@
 | `manages_table` | **`membership_plans`** (the reusable plan *templates*), NOT `customer_memberships` (a customer's enrollment) |
 | `primary_actors` | owner, admin |
 | `purpose` | CRUD for membership plan templates (name, description, frequency, price). A plan's `frequency` drives the recurring-job cadence when a customer is enrolled. Android additionally lets you assign a plan to a customer from here (creating a `customer_memberships` row + first job); web does not. |
-| `last_verified` | 2026-06-07 · Tier 3 Batch 1: web frequency vocab aligned to `weekly/monthly/quarterly/semi_annually/annually` (was `semi_annual`/`annual` → violated the DB CHECK → create failed). Backend next-job base now reads `jobs.scheduled_start` (was `scheduled_date`, non-existent → today). **Edit now preserves `is_active`** (was omitted → backend re-activated a deactivated plan). Prior: 2026-05-31 Stage-1 audit, 6147cd1. |
+| `last_verified` | 2026-12-04 · QA#1-57 fixes in code (not deployed): fixed: QA#8 (not tested on Android yet (emulator sign-in pending)), QA#11 (not tested on Android yet (emulator sign-in pending)), QA#37 (not tested on Android yet (emulator sign-in pending)). Prior: 2026-12-04 · re-verified vs staging code (QA pass). Web edit is_active reset is FIXED (MembershipPlans.jsx:55-57). Android shows every plan price as $0 (QA#8) and its edit form then saves 0 back; Android assign also creates job(s) (QA#37). Plan writes are now gated `team_settings:full` (memberships.js:38,52,67). Prior: 2026-06-07 · Tier 3 Batch 1: web frequency vocab aligned to `weekly/monthly/quarterly/semi_annually/annually` (was `semi_annual`/`annual` → violated the DB CHECK → create failed). Backend next-job base now reads `jobs.scheduled_start` (was `scheduled_date`, non-existent → today). **Edit now preserves `is_active`** (was omitted → backend re-activated a deactivated plan). Prior: 2026-05-31 Stage-1 audit, 6147cd1. |
 
 ### plans vs enrollments (do not conflate)
 - **`membership_plans`** = templates managed on *this* screen (`/memberships/plans`).
@@ -27,7 +27,7 @@
 Both: `GET /memberships/plans` → `SELECT * FROM membership_plans WHERE company_id ORDER BY name` (bare array). `routes/memberships.js` applies `router.use(auth)` globally (auth on every route).
 
 ### gating
-`auth` only, no owner/admin gate.
+`auth` only, no owner/admin gate. _(2026-12-04: out of date. GET /plans is auth-only, but POST/PUT/DELETE /plans now require `requirePermission('team_settings','full')` (memberships.js:38,52,67). The customer enrollment routes stay auth-only.)_
 
 ### entry_points
 - Web: Settings → "Membership Plans" (`/settings/membership-plans`).
@@ -51,8 +51,9 @@ Both: `GET /memberships/plans` → `SELECT * FROM membership_plans WHERE company
 - **end_state:** Plan cards (name, frequency · price, description).
 - **failure_modes:** none.
 - **parity:** MATCH, web `useGet('/memberships/plans')` (`data?.plans || data` → bare array); Android `vm.loadPlans()`. Android also shows an "Inactive" tag for `is_active=false`; web shows no active state.
-- **status:** OK
-- **status_note:** GET returns all plans (no `is_active` filter) on both.
+- **status:** OK (QA#8, QA#11 fixed in code 2026-12-04, not yet deployed; was BROKEN). Earlier: BROKEN
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#8 fixed in code 2026-12-04 (not yet deployed): Android reads the plan price with util/Num.kt asDouble; not tested on Android yet (emulator sign-in pending). QA#11 fixed in code 2026-12-04 (not yet deployed): util/Num.kt asDouble/asInt replaces as? Number (about 41 sites) and 12 as? Double sites; not tested on Android yet (emulator sign-in pending). GET returns all plans (no `is_active` filter) on both.
+- **qa_2026-12-04:** QA#8 OPEN: Android maps `price = (m["price"] as? Number)` (CrmRepository.kt:1139). B very likely returns price as a string (node-pg numeric; the DDL is not committed, so not proven here), so the cast fails and every plan shows $0.00 on Android (MembershipPlansScreen.kt:196); web shows the real price (MembershipPlans.jsx:100). Same root cause as QA#11. Std: W.
 
 ### `membership-plans.add`
 - **label:** Add plan
@@ -70,6 +71,7 @@ Both: `GET /memberships/plans` → `SELECT * FROM membership_plans WHERE company
 - **parity:** MATCH _(2026-06-07: web frequency vocab aligned to `weekly / monthly / quarterly / semi_annually / annually`, matching the DB CHECK + `calculateNextJobDate` + Android)._ Previously web sent `semi_annual`/`annual`, which **violated the `membership_plans.frequency` CHECK constraint → plan creation failed**; now those values pass and schedule the correct cadence. Also fixed: the next-job base date now reads `jobs.scheduled_start` (was `scheduled_date`, a non-existent column → defaulted to today).
 - **status:** OK
 - **status_note:** n/a
+- **qa_2026-12-04:** spot-check: still OK. Web vocab is `weekly/monthly/quarterly/semi_annually/annually` (MembershipPlans.jsx:11-17). Now gated `team_settings:full` (memberships.js:38).
 
 ### `membership-plans.edit`
 - **label:** Edit plan
@@ -85,8 +87,9 @@ Both: `GET /memberships/plans` → `SELECT * FROM membership_plans WHERE company
 - **end_state:** Updated card.
 - **failure_modes:** 404 if not found.
 - **parity:** DIVERGENT, same frequency-vocab issue as add. Also: web's `<select>` can't represent Android's `annually`/`semi_annually`/`weekly` values (it preserves an unedited value but only offers its own 4 on change); **web edit also re-activates the plan** (sends no `is_active` → backend defaults it to `true`), whereas Android preserves the current `is_active`.
-- **status:** PARTIAL
-- **status_note:** Edits persist, but frequency-vocab + the web is_active-reset are real footguns.
+- **status:** OK (QA#8 fixed in code 2026-12-04, not yet deployed; was BROKEN). Earlier: BROKEN
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#8 fixed in code 2026-12-04 (not yet deployed): Android reads the plan price with util/Num.kt asDouble; not tested on Android yet (emulator sign-in pending). Edits persist, but frequency-vocab + the web is_active-reset are real footguns.
+- **qa_2026-12-04:** FIXED: the web is_active reset. Web now sends `is_active: editItem.is_active !== false` (MembershipPlans.jsx:55-57), so a deactivated plan stays inactive; B sets `is_active = (is_active !== false)` (memberships.js:54-59). Frequency vocab also aligned. NEW from QA#8 (OPEN): the Android edit form pre-fills the price from the mapped value, which is 0 (MembershipPlansScreen.kt:435), and saves it with the plan (:129-130). So editing a plan on Android and not retyping the price writes $0 back. Derived from code, not tried on a device.
 
 ### `membership-plans.delete`
 - **label:** Delete plan
@@ -119,8 +122,9 @@ Both: `GET /memberships/plans` → `SELECT * FROM membership_plans WHERE company
 - **end_state:** Customer enrolled.
 - **failure_modes:** 404 if plan not found; 400 if `plan_id` missing.
 - **parity:** ANDROID-ONLY, **the web Membership Plans page has no assign action** (web enrolls customers from Customer Detail instead). This is where the plan→enrollment bridge lives on Android.
-- **status:** OK
-- **status_note:** Touches `customer_memberships`, not `membership_plans`, included because it's an action on this Android screen.
+- **status:** OK (QA#37 fixed in code 2026-12-04, not yet deployed; was BROKEN). Earlier: BROKEN
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#37 fixed in code 2026-12-04 (not yet deployed): Android enroll no longer auto-creates jobs; not tested on Android yet (emulator sign-in pending). Touches `customer_memberships`, not `membership_plans`, included because it's an action on this Android screen.
+- **qa_2026-12-04:** QA#37 OPEN: Android `addMembership` (called here, MembershipPlansScreen.kt:141) creates the enrollment and then also POSTs a 'scheduled' job (dateless when no start date) and a renewal job when a renewal date is set (MembershipViewModel.kt:93-113). These are extra client-made jobs; web/B use `/memberships/:id/create-next-job`. Std: W/B.
 
 ### `membership-plans.back`
 - **label:** Back
@@ -146,3 +150,8 @@ Both: `GET /memberships/plans` → `SELECT * FROM membership_plans WHERE company
 - **`membership_plans` table DDL is not in committed `db/`** (out-of-band, like roster_techs/job_sources/booking_settings). Column set authoritative from the handler.
 - **Hard delete leaves dangling enrollments.** Deleting a plan doesn't cascade to `customer_memberships`; their `plan_id` becomes orphaned (joins then return a null plan name). Android warns about this; web doesn't.
 - **`is_active` can't be toggled** from either editor (no UI). Web edit forces it back to `true`; Android preserves the existing value. GET lists all plans regardless of `is_active`.
+- **QA#1-57 fix pass 2026-12-04 (in code, NOT committed or deployed):** fixed: QA#8 (not tested on Android yet (emulator sign-in pending)), QA#11 (not tested on Android yet (emulator sign-in pending)), QA#37 (not tested on Android yet (emulator sign-in pending)).
+- **QA pass 2026-12-04:** the frequency vocabulary flag above is history: fixed 2026-06-07 (MembershipPlans.jsx:11-17 now matches the DB CHECK and Android).
+- **QA pass 2026-12-04:** `is_active`: web edit no longer forces it true (FIXED, MembershipPlans.jsx:55-57). Still no toggle in either editor.
+- **QA pass 2026-12-04:** Android shows $0 for every plan price (QA#8, CrmRepository.kt:1139) and its edit form saves that $0 back; Android assign creates extra job(s) (QA#37).
+- **QA pass 2026-12-04:** gating is no longer auth-only: plan POST/PUT/DELETE need `team_settings:full` (memberships.js:38,52,67).

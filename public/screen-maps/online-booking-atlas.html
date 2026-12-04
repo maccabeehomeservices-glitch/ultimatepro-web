@@ -114,7 +114,7 @@
   <header class="mast">
     <div class="eyebrow">UltimatePro · Screen Atlas · Action-Map Schema v1</div>
     <h1>Online Booking<span class="sub">Configure the public /book page. Web is now a full mirror of Android — all sections + the booking-link card (Copy/Share). save + load round-trip.</span></h1>
-    <div class="stamp">VERIFIED<br><b>2026-06-07</b><br>web↔Android PARITY · <b>URL card + all sections</b></div>
+    <div class="stamp">VERIFIED<br><b>2026-12-04</b><br>re-verified vs staging code (QA pass)<br><b>QA#1-57 fixes in code (not deployed)</b></div>
   </header>
 
   <div class="crumb"><a href="index.html">all maps</a> · <a href="settings-atlas.html">settings</a> › online booking</div>
@@ -140,9 +140,11 @@
     <h2>⚠ Screen-level drift flags</h2>
     <ul>
       <li><b>Web payload key mismatch — FIXED 2026-06-07.</b> Web OnlineBooking.jsx was refactored to the backend FLAT schema (mirrors Android): <code>company_display_name</code>/<code>company_tagline</code>, flat <code>reminder_*</code>/<code>followup_*</code>, and <code>service_areas[].{zip_code, radius_miles:Number, label}</code> (with a 5-digit-ZIP guard before the PUT). Save + load now round-trip; uncontrolled fields (working_days/time_windows/services/…) pass through unchanged. <i>Pre-fix:</i> web sent business_name/tagline + nested reminders + {zip,radius} → only <code>enabled</code> persisted and a web-added area 400'd the Save.</li>
-      <li><b>Web is missing entire sections</b> the backend + Android support: working days, time windows, max-per-window, services offered, confirmation message, primary color, and the <b>public booking link</b>. No web UI for any of them.</li>
-      <li><b>The public booking link is Android-only.</b> <code>/book?company=&lt;ultimatecrm_id&gt;</code> is a real public page (server.js:94 → <code>routes/book.js</code>, no auth). Android shows + copies it; web never surfaces it.</li>
-      <li><b><code>booking_settings</code> DDL is not in committed <code>db/</code></b> (created out-of-band). Authoritative column list = the <code>PUT /settings/booking</code> destructure; <b>UNVERIFIED</b> column types. No owner/admin gating; saving service areas geocodes new ZIPs server-side (<code>zip_lat_cache</code>).</li>
+      <li><b>Web is missing entire sections. FIXED 2026-06-07</b> (re-checked 2026-12-04): web now has working days, time windows, max-per-window, services offered, confirmation message and the booking link card. Only <code>primary_color</code> has no control on either platform. <i>Old text: no web UI for any of them.</i></li>
+      <li><b>The public booking link is Android-only. FIXED 2026-06-07</b> (re-checked 2026-12-04): web shows it with Copy + Share (OnlineBooking.jsx:66,95). <i>Old text: web never surfaces it.</i></li>
+      <li><b><code>booking_settings</code> DDL is not in committed <code>db/</code>.</b> <i>2026-12-04: FIXED, now in <code>db/migrations.js</code>.</i> <b>No owner/admin gating</b> <i>(2026-12-04: FIXED, GET needs <code>team_settings:view</code>, PUT needs <code>team_settings:full</code>, settings.js:106,125)</i>. Saving service areas geocodes new ZIPs server-side (<code>zip_lat_cache</code>).</li>
+      <li><b>QA#1-57 fix pass 2026-12-04 (in code on staging working trees, NOT committed or deployed yet):</b> fixed: QA#1 (not tested: needs deploy). Older "OPEN" notes on this page are kept as history.</li>
+      <li><b>2026-12-04 QA pass.</b> No QA-list item belongs to this screen directly. Cross-ref QA#1: the Appointment reminders setting turns on the cron reminder, which adds to the Ailot 24h rule (two texts per job, see Automation).</li>
     </ul>
   </div>
 
@@ -174,8 +176,8 @@ const A={
  d:{purpose:"List bookable service types.",actors:["owner","admin"],vis:"both",chain:[["PUT","/settings/booking"]],parity:"MATCH (web added 2026-06-07). Web has a services list with add/remove, mirroring Android."}},
 "confirmation-message":{label:"Confirmation message",status:"ok",route:"PUT /settings/booking {confirmation_message}",fires:"set confirmation_message",result:"saved",caveat:"both (web added 2026-06-07)",
  d:{purpose:"Message shown after a customer books.",actors:["owner","admin"],vis:"both",chain:[["PUT","/settings/booking"]],parity:"MATCH (web added 2026-06-07). Web has a confirmation-message textarea, mirroring Android."}},
-"appointment-reminders":{label:"Appointment reminders",status:"ok",route:"PUT /settings/booking",fires:"set reminder_*",result:"saved",caveat:"flat reminder_* (fixed 2026-06-07)",
- d:{purpose:"Remind customers N hours before the appointment.",actors:["owner","admin"],vis:"toggle + hours + method",chain:[["PUT","/settings/booking"]],parity:"MATCH (fixed 2026-06-07). Web now sends flat reminder_enabled/reminder_hours_before/reminder_method. Pre-fix: nested appointment_reminders object → all three ignored."}},
+"appointment-reminders":{label:"Appointment reminders",status:"ok",route:"PUT /settings/booking",fires:"set reminder_*",result:"saved",caveat:"flat reminder_* (fixed 2026-06-07) · drives the cron reminder, see QA#1 · QA#1 fixed in code 2026-12-04 (not yet deployed), not tested: needs deploy",
+ d:{purpose:"Remind customers N hours before the appointment.",actors:["owner","admin"],vis:"toggle + hours + method",chain:[["PUT","/settings/booking"]],parity:"MATCH (fixed 2026-06-07). Web now sends flat reminder_enabled/reminder_hours_before/reminder_method. Pre-fix: nested appointment_reminders object → all three ignored. 2026-12-04 cross-ref: these settings drive the cron job reminder (cron.js:142-238 reads booking_settings.reminder_enabled/hours/method). Together with the default Ailot 24h rule that fires at assignment, customers get two reminders per job (QA#1, OPEN, tracked on the Automation page). Saving here works; no status change. UPDATE 2026-12-04: QA#1 fixed in code 2026-12-04 (not yet deployed): joby.js skips negative-delay rules at the trigger, so only the cron sends the reminder; not tested: needs deploy."}},
 "followup-reminders":{label:"Follow-up reminders",status:"ok",route:"PUT /settings/booking",fires:"set followup_*",result:"saved",caveat:"flat followup_* (fixed 2026-06-07)",
  d:{purpose:"Remind customers about unpaid invoices after service.",actors:["owner","admin"],vis:"toggle + days/repeat/max + method",chain:[["PUT","/settings/booking"]],parity:"MATCH (fixed 2026-06-07). Web now sends flat followup_enabled/followup_days_after/followup_repeat_every/followup_max_reminders/followup_method. Pre-fix: nested followup_reminders object → ignored."}},
 "save":{label:"Save settings",status:"ok",route:"PUT /settings/booking (upsert)",fires:"UPSERT COALESCE",result:"full config persists",caveat:"web payload aligned (fixed 2026-06-07)",

@@ -16,7 +16,7 @@
 | `route_web` | `/estimates/:id` → `EstimateDetail` (EstimateDetail.jsx, 758 lines); builder `/estimates/new` & `/estimates/:id/edit` → `EstimateBuilder` |
 | `primary_actors` | office, owner, tech |
 | `purpose` | Author and close an estimate: review line items (or Good/Better/Best tiers), send it for signature, capture a signature, collect a deposit, then convert it to an invoice. Web does the actions inline (modals + a 10s poll while waiting for a remote signature); Android routes sign / send / present-tiers / deposit to dedicated screens. |
-| `last_verified` | 2026-06-07 · Web estimate fixes (2645a04): **Attach Photo** now uses the 2-step (upload to `/uploads` → POST `{url}` to add-photo) — was a raw multipart file → 400; **Present GBB** now presents selectable tiers → `select-tier {tier_id}` (sets the estimate total) → sign — was mis-wired to the signature modal (signed with an unset total). Both mirror the backend contract + Android. Prior: 2026-05-31 Phase 0 [SIG] fix, f942dcf. |
+| `last_verified` | 2026-12-04 · QA#1-57 fixes in code (not deployed): fixed: QA#4 (not tested on Android yet (emulator sign-in pending)), QA#13 (not tested on Android yet (emulator sign-in pending)), QA#28 (tested on web), QA#31 (web build OK, not click-tested yet); still open: QA#6 (awaiting David's decision). Prior: 2026-12-04 · re-verified vs staging code (QA pass). Added QA#4, 6, 13, 28, 31, 58, 59, 60, 61, 63, 107, 110, 111 and QA#KEEPADD (all OPEN). Downgraded send-for-signature, get-signature, present-gbb, convert-to-invoice, collect-deposit, deposit-settings, edit to PARTIAL. Builder save payload now read. Prior: 2026-06-07 · Web estimate fixes (2645a04): **Attach Photo** now uses the 2-step (upload to `/uploads` → POST `{url}` to add-photo): was a raw multipart file → 400; **Present GBB** now presents selectable tiers → `select-tier {tier_id}` (sets the estimate total) → sign: was mis-wired to the signature modal (signed with an unset total). Both mirror the backend contract + Android. Prior: 2026-05-31 Phase 0 [SIG] fix, f942dcf. |
 
 ### load_sequence
 `GET /estimates/:id` returns the estimate + flattened `cust_*`. For GBB estimates the web detail also pulls `GET /estimates/:id/tiers`. While `status === 'sent'`, web polls `refetch()` every **10 s** to catch a remote signature.
@@ -26,6 +26,7 @@
 - **Web:** Estimate list, Job Detail "+ Create Estimate" → `/estimates/new?job_id=&customer_id=`, "Edit Estimate" → `/estimates/:id/edit`.
 
 > **NOTE:** The `EstimateBuilder`/`EstimateBuildScreen` internals (line-item editing, GBB tier authoring, the `POST /estimates` / `PUT /estimates/:id` save payload) were **not deep-read** this pass, marked UNVERIFIED. The actions below are the fully-audited Estimate **Detail** actions.
+> **2026-12-04 update:** the web builder save payload was read (EstimateBuilder.jsx about :396-460): line items carry per-item `taxable`, `tax_rate`, `discount_pct`; the estimate-level tax toggle is not sent (QA#31). GBB tier authoring is still UNVERIFIED.
 
 ---
 
@@ -63,8 +64,8 @@
 - **end_state:** Estimate sent; awaiting signature.
 - **failure_modes:** none observed.
 - **parity:** PARTIAL, same endpoint; web inline modal + 10s poll, Android dedicated `EstimateSendScreen`.
-- **status:** OK
-- **status_note:** Web persists newly-typed recipients to the customer profile after a successful send.
+- **status:** PARTIAL (2026-12-04, QA#6)
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#6 still OPEN, awaiting David's decision. Web persists newly-typed recipients to the customer profile after a successful send. **QA#6 (OPEN, Low):** per David, only "put the company name in the document number". The PDF is still `estimate-NUMBER.pdf` with no company part (backend estimates.js:381).
 
 ### `estimate-builder.get-signature`
 - **label:** "✍️ Get Signature"
@@ -80,8 +81,21 @@
 - **end_state:** web → signature saved, estimate status → `approved`.
 - **failure_modes:** none observed.
 - **parity:** MATCH, web posts `{ signature, signer_name }` inline; Android signs on `EstimateSignScreen` (`signEstimate` → `{ signature, signer_name }`, CrmRepository.kt:334). Same key both surfaces.
-- **status:** OK
-- **status_note:** Phase 0 [SIG] fix (2026-05-31): web now sends `{ signature, signer_name }` matching backend estimates.js:597. Web estimate signing works; on success the backend emails `OFFICE_EMAIL` and pushes to the company.
+- **status:** PARTIAL (2026-12-04, QA#107)
+- **status_note:** Phase 0 [SIG] fix (2026-05-31): web now sends `{ signature, signer_name }` matching backend estimates.js:597. Web estimate signing works; on success the backend emails `OFFICE_EMAIL` and pushes to the company. **QA#107 (OPEN):** web shows Get Signature with no status check, so it appears on already signed estimates and re-signs with no confirm (EstimateDetail.jsx:631-642). Std: Android.
+
+### `estimate-builder.qa59-signature-display`
+- **label:** Show signature (web)
+- **section:** actions
+- **actors:** office, owner, tech
+- **purpose:** Show the captured signature and its date on the estimate detail.
+- **visibility:** web estimate detail after signing.
+- **route_chain:** `GET /estimates/:id`
+- **side_effects:** none (read).
+- **end_state:** signature block never renders.
+- **parity:** DIVERGENT. Web reads `signature` / `signed_at` (EstimateDetail.jsx:417,551-563); B stores `customer_signature` / `customer_signature_date`. Std: Android.
+- **status:** BROKEN (QA#59, OPEN 2026-12-04)
+- **status_note:** isSigned still works via `status === 'approved'`; only the display is lost.
 
 ### `estimate-builder.present-gbb`
 - **label:** "📊 Present GBB Options"
@@ -97,8 +111,8 @@
 - **end_state:** tier chosen, estimate signed at the selected tier's amount.
 - **failure_modes:** signing is blocked until a tier is selected (the money guard).
 - **parity:** MATCH _(web fixed 2026-06-07, 2645a04)_ — present → select-tier → sign, mirroring Android. Pre-fix: web's button opened the signature modal directly, signing with an unset total.
-- **status:** OK _(FIXED 2026-06-07)_
-- **status_note:** Reuses the existing TierCard + signature modal + `estimatesApi.selectTier`. Non-GBB estimates sign unchanged.
+- **status:** PARTIAL (2026-12-04, QA#60, QA#111) _(flow FIXED 2026-06-07)_
+- **status_note:** Reuses the existing TierCard + signature modal + `estimatesApi.selectTier`. Non-GBB estimates sign unchanged. **QA#60 (OPEN):** TierCard shows `tier.name || tier.tier_name` but B sends `tier_label` (estimates.js:354), so titles are blank; it marks the chosen tier from `tier.is_selected`, which B never sends (B has `selected_tier_id`), so the detail and the customer-facing Present view never mark the pick (EstimateDetail.jsx:22-36). Std: Android. **QA#111 (OPEN):** the GBB total before a tier is picked differs (web active tab, Android first tier).
 
 ### `estimate-builder.convert-to-invoice`
 - **label:** Convert to Invoice / "→ Invoice"
@@ -114,8 +128,8 @@
 - **end_state:** Navigate to the new/updated invoice.
 - **failure_modes:** none observed.
 - **parity:** PARTIAL, same endpoint; web adds a keep/replace merge step, Android just converts (`vm.convert`).
-- **status:** OK
-- **status_note:** Web's convert is also auto-offered right after a (would-be) successful signature.
+- **status:** PARTIAL (2026-12-04, QA#63, QA#KEEPADD)
+- **status_note:** Web's convert is also auto-offered right after a (would-be) successful signature. **QA#63 (OPEN, needs a ruling):** web only when signed (`showConvert = isSigned`, EstimateDetail.jsx:424); Android also for unsigned; B allows both. **QA#KEEPADD (OPEN, same on both):** "Keep & Add" copies the job's existing invoice items into the NEW invoice (`PUT /invoices/:newId` with `[...new, ...old]`, EstimateDetail.jsx:348-364; Android EstimateScreens.kt about :1762) and leaves the old invoice open: likely double billing.
 
 ### `estimate-builder.collect-deposit`
 - **label:** Collect Deposit
@@ -131,8 +145,20 @@
 - **end_state:** Deposit recorded (manually or via ScanPay); job → holding.
 - **failure_modes:** ScanPay/SMS/email failures are isolated (never fail signing). Known limitation: multiple live links let a customer pay twice (mirrors invoice ScanPay); CRM records one deposit, no auto-void of the extra ScanPay charge.
 - **parity:** MATCH — both platforms now offer ScanPay QR (customer-present) + Send Link + manual; web inline modal vs Android `DepositCollectionScreen`. [P2.38]
-- **status:** OK
-- **status_note:** This is the *correct* deposit path; contrast the Job-Detail deposit (wrong keys + non-existent estimate_id).
+- **status:** PARTIAL (2026-12-04, QA#61)
+- **status_note:** This is the *correct* deposit path; contrast the Job-Detail deposit (wrong keys + non-existent estimate_id). **QA#61 (OPEN):** web "Record deposit manually" starts with amount `''` (EstimateDetail.jsx:87); the deposit amount is only a placeholder (:811), so an untouched form sends 0 and gets a generic error. Std: Android (pre-fills the computed dollars).
+
+### `estimate-builder.qa28-deposit-pct-display`
+- **label:** Deposit amount display (web)
+- **section:** actions
+- **actors:** office, owner
+- **purpose:** Show the deposit the customer owes.
+- **visibility:** web estimate detail when a deposit is required.
+- **route_chain:** `GET /estimates/:id`
+- **end_state:** a percentage deposit (e.g. 10%) shows as $10.00.
+- **parity:** DIVERGENT. Web formats `deposit_amount` as currency without checking `deposit_type` (EstimateDetail.jsx:571, :766). Android shows the computed amount.
+- **status:** OK (QA#28 fixed in code 2026-12-04, not yet deployed; was BROKEN). Earlier: BROKEN (QA#28, OPEN 2026-12-04)
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#28 fixed in code 2026-12-04 (not yet deployed): web shows a % deposit in dollars plus "% of total"; tested on web. n/a
 
 ### `estimate-builder.deposit-settings`
 - **label:** Deposit settings (require + amount + type)
@@ -149,8 +175,8 @@
 - **failure_modes:** none observed.
 - **P2.38 fix:** web's builder now ACTUALLY persists deposit settings on save (`handleSave` calls `updateDepositSettings`; it previously dropped the fields, so the web deposit path was dead). UI `flat`/`percent` ↔ backend `fixed`/`percentage`.
 - **parity:** MATCH — Android sets deposits via `DepositSettingsDialog`; web configures + now persists them inside the builder.
-- **status:** OK
-- **status_note:** n/a
+- **status:** PARTIAL (2026-12-04, QA#107)
+- **status_note:** QA#107 (OPEN): Android edits the deposit on the detail screen; web only in the builder. Std: Android.
 ### `estimate-builder.edit`
 - **label:** Edit Estimate
 - **section:** actions
@@ -165,8 +191,66 @@
 - **end_state:** Builder open.
 - **failure_modes:** none observed.
 - **parity:** PARTIAL, Android guards a signed estimate with a re-sign warning; web does not.
-- **status:** OK
-- **status_note:** Builder save payload is UNVERIFIED this pass.
+- **status:** PARTIAL (2026-12-04, QA#107)
+- **status_note:** Builder save payload is UNVERIFIED this pass (read 2026-12-04, see QA#31). **QA#107 (OPEN):** web edits a signed estimate with no confirm (EstimateDetail.jsx:653). Std: Android.
+
+### `estimate-builder.qa58-android-edit-no-job`
+- **label:** Edit with no job (Android)
+- **section:** actions
+- **actors:** office, owner
+- **purpose:** Edit an estimate that has no linked job.
+- **visibility:** Android estimate detail, estimate with no job.
+- **route_chain:** none (save returns early)
+- **end_state:** nothing happens, no message.
+- **parity:** DIVERGENT. Edit route passes `jobId = ""` (Navigation.kt:510-518); `save()` does `?: return` when no customer is found (EstimateScreens.kt:317). Std: web.
+- **status:** DEAD (QA#58, OPEN 2026-12-04)
+- **status_note:** per QA; `loadExisting` not re-checked by hand.
+
+### `estimate-builder.qa31-builder-tax`
+- **label:** Builder tax toggle (web)
+- **section:** builder
+- **actors:** office, owner
+- **purpose:** Apply tax to the estimate in the builder.
+- **visibility:** web builder Tax toggle + Tax Rate field.
+- **route_chain:** `POST /estimates` / `PUT /estimates/:id`
+- **end_state:** the builder shows a taxed total that is never saved; the customer total differs.
+- **parity:** DIVERGENT. Total uses `taxEnabled`/`taxRate` (EstimateBuilder.jsx:38-41,348,883-886); `handleSave` sends only per-item `taxable`/`tax_rate`. Std: B per-item tax; Android has no toggle.
+- **status:** OK (QA#31 fixed in code 2026-12-04, not yet deployed; was BROKEN). Earlier: BROKEN (QA#31, OPEN 2026-12-04)
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#31 fixed in code 2026-12-04 (not yet deployed): web builder uses per-item tax; the estimate-level toggle was removed; web build OK, not click-tested yet. n/a
+
+### `estimate-builder.qa4-discount-pct-label`
+- **label:** % discount label (Android)
+- **section:** builder
+- **actors:** office, owner, tech
+- **purpose:** Name a percent discount line with its rate.
+- **visibility:** Android DiscountDialog, % mode.
+- **route_chain:** none (line item name)
+- **end_state:** 10% is labelled "(1%)", 20% "(2%)".
+- **parity:** Android-only bug: `amount.trimEnd('0').trimEnd('.')` (EstimateScreens.kt:1542). Dollar value is right.
+- **status:** OK (QA#4 fixed in code 2026-12-04, not yet deployed; was BROKEN). Earlier: BROKEN (QA#4, OPEN 2026-12-04)
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#4 fixed in code 2026-12-04 (not yet deployed): Android % label keeps real zeros (BigDecimal strip); not tested on Android yet (emulator sign-in pending). n/a
+
+### `estimate-builder.qa13-valid-until-iso`
+- **label:** Valid-until date (Android)
+- **section:** display
+- **actors:** office, owner, tech
+- **purpose:** Show when the estimate expires.
+- **route_chain:** `GET /estimates/:id`
+- **end_state:** raw ISO string shown.
+- **parity:** Android prints `valid_until` as-is (EstimateScreens.kt:698, :803). Web formats it.
+- **status:** OK (QA#13 fixed in code 2026-12-04, not yet deployed; was PARTIAL). Earlier: PARTIAL (QA#13, OPEN 2026-12-04)
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#13 fixed in code 2026-12-04 (not yet deployed): Android util/DateOnly.kt formatDateOnly on valid-until dates; not tested on Android yet (emulator sign-in pending). n/a
+
+### `estimate-builder.qa110-signed-filter`
+- **label:** Estimates "Signed" filter (web list page)
+- **section:** list
+- **actors:** office, owner
+- **purpose:** Filter the estimates list to signed ones.
+- **route_chain:** `GET /estimates?status=signed`
+- **end_state:** always empty (signed estimates have status `approved`).
+- **parity:** web Estimates.jsx:12,27. The list page has no atlas of its own; logged here.
+- **status:** BROKEN (QA#110, OPEN 2026-12-04)
+- **status_note:** the invoice half of QA#110 ("Unpaid") is on invoice-detail.
 
 ### `estimate-builder.delete`
 - **label:** Delete Estimate
@@ -212,8 +296,10 @@
 ## SCREEN-LEVEL DRIFT FLAGS
 
 - **Web estimate signature now works**, Phase 0 [SIG] fix (2026-05-31): `captureSignature` sends `{ signature, signer_name }` matching `/estimates/:id/sign` (estimates.js:597) and Android. (The Job-Detail signature, separate route reading `signature_url`, remains a follow-up.)
-- **Web "Present GBB Options" is mis-wired**, it opens the (broken) signature modal instead of presenting tiers; Android has a real `PresentTiersScreen` + `POST /estimates/:id/select-tier`. Web reads `/tiers` for display but never calls select-tier.
-- **Web "Attach Photo" is broken**, posts a multipart file to an endpoint that expects a JSON `{url}` and has no multer → 400. Android sends `{url}` → works.
+- **Web "Present GBB Options" is mis-wired**, it opens the (broken) signature modal instead of presenting tiers; Android has a real `PresentTiersScreen` + `POST /estimates/:id/select-tier`. Web reads `/tiers` for display but never calls select-tier. **FIXED 2026-06-07 (2645a04), re-checked 2026-12-04:** web now calls select-tier then signs. (Tier titles and selection marking still wrong, QA#60.)
+- **Web "Attach Photo" is broken**, posts a multipart file to an endpoint that expects a JSON `{url}` and has no multer → 400. Android sends `{url}` → works. **FIXED 2026-06-07 (2645a04), re-checked 2026-12-04.**
+- **QA#1-57 fix pass 2026-12-04 (in code, NOT committed or deployed):** fixed: QA#4 (not tested on Android yet (emulator sign-in pending)), QA#13 (not tested on Android yet (emulator sign-in pending)), QA#28 (tested on web), QA#31 (web build OK, not click-tested yet); still open: QA#6 (awaiting David's decision).
+- **QA pass 2026-12-04 (all OPEN):** QA#31, QA#59, QA#28, QA#110 broken; QA#58 dead; QA#4 broken (Android label); QA#13, QA#60, QA#61, QA#63, QA#107, QA#111, QA#6, QA#KEEPADD partial.
 - **`collect-deposit` here is the CORRECT path** (sends `{amount_collected, payment_method}`), unlike the Job-Detail deposit (wrong keys + non-existent `estimate_id`).
 - **Structural divergence:** web inline modals + a 10s remote-signature poll; Android routes sign/send/present/deposit to dedicated screens and guards edit-after-signed with a re-sign warning.
 - **`deposit-settings` is Android-only on the detail screen** (web configures deposits in the builder).

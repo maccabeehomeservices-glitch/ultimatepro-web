@@ -114,7 +114,7 @@
   <header class="mast">
     <div class="eyebrow">UltimatePro · Screen Atlas · Action-Map Schema v1</div>
     <h1>Integrations · QuickBooks<span class="sub">OAuth2 connect, auto token-refresh, one-way push of customers/invoices/payments to QBO. Web ≈ Android; Android OAuth returns to the website.</span></h1>
-    <div class="stamp">VERIFIED<br><b>2026-05-31</b><br>commit · <b>27076de</b></div>
+    <div class="stamp">VERIFIED<br><b>2026-12-04</b><br>re-verified vs staging code (QA pass)</div>
   </header>
 
   <div class="crumb"><a href="index.html">all maps</a> · <a href="settings-atlas.html">settings</a> › integrations</div>
@@ -139,7 +139,8 @@
   <div class="drift">
     <h2>⚠ Screen-level drift flags</h2>
     <ul>
-      <li><b>Two token tables; the code uses the out-of-band one.</b> <code>schema.sql:499</code> defines a generic <code>integration_tokens</code>, but <code>quickbooks.js</code> reads/writes <b><code>qbo_connections</code></b> (realm_id, access_token, refresh_token, token_expires_at, environment, company_name), a different table whose DDL is not in committed <code>db/</code>. <code>integration_tokens</code> appears unused by the QBO route (UNVERIFIED whether anything else uses it).</li>
+      <li><b>2026-12-04 re-check.</b> FIXED since 2026-05-31: routes are now permission-gated (<code>team_settings:view</code> for status/settings, <code>team_settings:full</code> for connect/sync/disconnect/settings PUT; quickbooks.js:149-282; callback stays public), and the <code>qbo_connections</code> DDL is now committed (<code>db/migrations.js</code>, <code>migrations/add_qbo_connections.js</code>). Still OPEN: one-way push, hard-coded ItemRef/PaymentMethodRef with unapplied payments (quickbooks.js:96,135), LIMIT 100 per run, no Intuit revoke, Android OAuth returns to the website (redirect to FRONTEND_URL, quickbooks.js:215), environment PUT has no UI (client wrappers exist: lib/api.js:1056, ApiService.kt:1083, unused), Stripe still a placeholder. No QA-list items for this screen.</li>
+      <li><b>Two token tables; the code uses the out-of-band one.</b> <code>schema.sql:499</code> defines a generic <code>integration_tokens</code>, but <code>quickbooks.js</code> reads/writes <b><code>qbo_connections</code></b> (realm_id, access_token, refresh_token, token_expires_at, environment, company_name), a different table whose DDL is not in committed <code>db/</code> <i>(2026-12-04: now committed, db/migrations.js)</i>. <code>integration_tokens</code> appears unused by the QBO route (UNVERIFIED whether anything else uses it). <i>2026-12-04: no backend JS references it; unused.</i></li>
       <li><b>One-way push only.</b> Sync creates QBO Customers/Invoices/Payments and back-fills local <code>qbo_*_id</code>; nothing is pulled from QBO. Edits made in QBO never flow back.</li>
       <li><b>Items/products not synced.</b> Invoice lines all use a hard-coded QBO <code>ItemRef {value:'1', name:'Services'}</code>; no item-sync endpoint. Payments use a hard-coded <code>PaymentMethodRef {value:'1'}</code> and aren't applied to a specific invoice (just CustomerRef + TotalAmt).</li>
       <li><b>Android OAuth doesn't return to the app.</b> The callback <code>redirect_uri</code> is hard-wired to <code>FRONTEND_URL</code> (the website), so connecting from Android opens an external browser and lands on the web page; the Android screen reflects "Connected" only on its next status load.</li>

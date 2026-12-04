@@ -114,7 +114,7 @@
   <header class="mast">
     <div class="eyebrow">UltimatePro · Screen Atlas · Action-Map Schema v1</div>
     <h1>Notifications<span class="sub">Settings sub-page (preferences, not the feed). Five toggles → localStorage only. Nothing reads them; backend endpoints are no-op stubs.</span></h1>
-    <div class="stamp">VERIFIED<br><b>2026-05-31</b><br>commit · <b>74e0fc0</b></div>
+    <div class="stamp">VERIFIED<br><b>2026-12-04</b><br>re-verified vs staging code <b>(QA pass)</b></div>
   </header>
 
   <div class="crumb"><a href="index.html">all maps</a> · <a href="settings-atlas.html">settings</a> › notifications</div>
@@ -144,6 +144,8 @@
       <li><b>The backend endpoints are no-op stubs.</b> <code>GET /settings/notifications</code> returns a constant all-true object; <code>PUT</code> echoes the body without writing. There is no <code>notification_preferences</code> table. Any future client that trusts these silently loses its settings.</li>
       <li><b>Surface mismatch (matches the Batch-D finding).</b> Web has a dedicated sub-page; Android has no sub-page and shows the same five toggles inline on the Settings landing. Both device-local.</li>
       <li><b>Five keys:</b> <code>new_jobs</code>, <code>job_status</code>, <code>partner_jobs</code>, <code>new_bookings</code>, <code>estimate_signed</code>, same set as the Android landing toggles.</li>
+      <li><b>QA pass 2026-12-04:</b> <b>QA#118</b> still true: prefs are device-only on both apps; <code>GET/PUT /settings/notifications</code> are still stubs (settings.js:233-255).</li>
+      <li><b>QA pass 2026-12-04:</b> <b>QA#114</b> (feed, separate screen) listed below as a cross-reference: web-only delete, Android-only customer links, Android can't mark no-link items read, web clock in/out has no confirm (Dashboard).</li>
     </ul>
   </div>
 
@@ -158,16 +160,19 @@ const SECTIONS=[
  {idx:"01",title:"Preferences (device-local)",items:["load-prefs","toggle-pref"]},
  {idx:"02",title:"Backend",items:["server-endpoints"]},
  {idx:"03",title:"Nav",items:["back"]},
+ {idx:"04",title:"Feed (separate screen, cross-ref)",items:["qa114-feed-parity"]},
 ];
 const A={
 "load-prefs":{label:"Load preferences",status:"ok",route:", localStorage read",fires:"read up_notification_prefs",result:"5 toggles rendered",
  d:{purpose:"Show the five toggle states.",actors:["owner","admin","office"],vis:"on open",chain:[],parity:"DIVERGENT, web reads localStorage on a dedicated sub-page; Android reads inline toggle states from its local NotificationPreferences on the Settings landing. Same five concepts, different surface + local store. Defaults all-true if localStorage empty/corrupt."}},
-"toggle-pref":{label:"Toggle a preference ×5",status:"partial",route:", localStorage write",fires:"write up_notification_prefs",result:"'Saved' (no effect)",caveat:"no consumer · no server",
- d:{purpose:"Turn New Jobs / Job Status / Partner Jobs / New Bookings / Estimate Signed on or off.",actors:["owner","admin","office"],vis:"five switches",chain:[],parity:"DIVERGENT, web writes up_notification_prefs (localStorage); Android writes its local NotificationPreferences. Neither is server-synced; the web value has NO consumer (read only by this page to re-render). The toggle saves locally (works mechanically) but gates nothing, never sent to the server, so it can't affect FCM-pushed notifications."}},
-"server-endpoints":{label:"Backend notif endpoints",status:"dead",route:"GET/PUT /settings/notifications",fires:"stub (no persist)",result:"echo / constant",caveat:"no table, unused by web",
- d:{purpose:"Nominal server API for notification preferences.",actors:["system"],vis:"not user-facing",chain:[["GET","/settings/notifications"],["PUT","/settings/notifications"]],parity:"dead, GET returns a hard-coded all-true object (no table read); PUT echoes the request body and persists nothing. No notification_preferences table. The web page never calls them; Android uses device-local NotificationPreferences. UNVERIFIED whether any unaudited caller hits them, but this web page and the Android landing do not."}},
+"toggle-pref":{label:"Toggle a preference ×5",status:"partial",route:", localStorage write",fires:"write up_notification_prefs",result:"'Saved' (no effect)",caveat:"QA#118 OPEN · no consumer · no server",
+ d:{purpose:"Turn New Jobs / Job Status / Partner Jobs / New Bookings / Estimate Signed on or off.",actors:["owner","admin","office"],vis:"five switches",chain:[],parity:"DIVERGENT, web writes up_notification_prefs (localStorage); Android writes its local NotificationPreferences. Neither is server-synced; the web value has NO consumer (read only by this page to re-render). QA#118 OPEN (re-checked 2026-12-04, settings/Notifications.jsx:28,43): still device-only on both."}},
+"server-endpoints":{label:"Backend notif endpoints",status:"dead",route:"GET/PUT /settings/notifications",fires:"stub (no persist)",result:"echo / constant",caveat:"QA#118 OPEN · no table, unused",
+ d:{purpose:"Nominal server API for notification preferences.",actors:["system"],vis:"not user-facing",chain:[["GET","/settings/notifications"],["PUT","/settings/notifications"]],parity:"dead, GET returns a hard-coded all-true object; PUT echoes the request body and persists nothing (settings.js:233-255, re-checked 2026-12-04). No notification_preferences table. Neither app calls them. QA#118 OPEN: needs a real B store before the clients can sync."}},
 "back":{label:"Back",status:"ok",route:"web /settings",fires:"navigate",result:"Settings landing",
  d:{purpose:"Return to Settings.",actors:["owner","admin","office"],vis:"top-left",chain:[],parity:"WEB-ONLY (as a back action), web navigate('/settings'); Android has no sub-page to back out of (toggles are inline on the landing)."}},
+"qa114-feed-parity":{label:"Feed differences (QA#114)",status:"partial",route:"GET /notifications · DELETE /notifications/:id",fires:"open / mark read / delete",result:"platforms differ",caveat:"QA#114 OPEN · feed has no Atlas page",
+ d:{purpose:"Cross-reference for QA#114, which is about the in-app feed (/notifications), not this preferences page.",actors:["owner","admin","office","technician"],vis:"feed screen on both apps",chain:[["GET","/notifications"],["DELETE","/notifications/:id"]],parity:"DIVERGENT. Web has per-item delete (Notifications.jsx:70-76), Android has none. Android opens customer links (NotificationsScreen.kt:211); web entityLink only handles job/invoice/estimate (Notifications.jsx:22-28). Android no-link cards are not clickable (NotificationsScreen.kt:230,239), so they can't be marked read one by one. 'W clock in/out has no confirm' is on the web Dashboard (Dashboard.jsx:221)."}},
 };
 const atlas=document.getElementById('atlas');
 const counts={ok:0,partial:0,broken:0,dead:0};

@@ -16,7 +16,7 @@
 | `route_web` | `/dashboard` → `Dashboard` (Dashboard.jsx, 545 lines) |
 | `primary_actors` | office, owner, tech |
 | `purpose` | The home screen / morning briefing: KPI tiles (revenue, jobs, calls, 2nd-chance), a 2nd-chance follow-up nudge, memberships-due-soon, a live job/tech map, the active-jobs list (web), clock in/out, and the Paste-Ticket fast path to a new job. |
-| `last_verified` | 2026-06-07 · "View all" on the **Memberships Due Soon** card now navigates to `/settings/membership-plans` (was `/memberships` → 404 redirect). NOTE: no dedicated enrolled/due-soon memberships list page exists — it lands on plan management. Prior: 2026-05-31 Stage-1 audit, 9366abe. |
+| `last_verified` | 2026-12-04 · QA#1-57 fixes in code (not deployed): partly fixed: QA#27 (still open: title gap and bell badge position still open (need an on-device look)). Prior: 2026-12-04 · re-verified vs staging code (QA pass). Corrected the 2nd-Chance row (was marked MATCH; Android reads a field B does not send, QA#78 BROKEN). Added QA#27, QA#85, QA#115 (all OPEN). Cleaned the duplicate status line on membership-viewall (FIXED, P2.12). Prior: 2026-06-07 · "View all" on the **Memberships Due Soon** card now navigates to `/settings/membership-plans` (was `/memberships` → 404 redirect). NOTE: no dedicated enrolled/due-soon memberships list page exists — it lands on plan management. Prior: 2026-05-31 Stage-1 audit, 9366abe. |
 
 ### load_sequence
 **Web** (Dashboard.jsx 183–194): `GET /reports/dashboard`, `GET /jobs?status=scheduled,en_route,in_progress,unscheduled&page=1&limit=50`, `GET /gps/live`, `GET /memberships/due-soon`, `GET /timesheets/status`. Auto-refresh all every **60 s**. **Android**: `DashboardViewModel.load()` → `GET /reports/dashboard`; `MapViewModel` job/tech pins; `MembershipViewModel.loadDueSoon()` → `GET /memberships/due-soon`; `TimesheetViewModel.loadStatus()` → `GET /timesheets/status`; `getNotificationUnreadCount()` → `GET /notifications/unread-count` (poll **30 s**); map + due-soon + timesheet refresh on `ON_RESUME`.
@@ -76,8 +76,8 @@
 - **end_state:** Notifications screen.
 - **failure_modes:** none.
 - **parity:** ANDROID-ONLY (on this screen), web surfaces notifications via the Layout shell, not the Dashboard component.
-- **status:** OK
-- **status_note:** n/a
+- **status:** PARTIAL (QA#27, cosmetic)
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#27 partly fixed in code 2026-12-04 (not yet deployed): Android "-$0.00" fixed; still open: title gap and bell badge position still open (need an on-device look); not tested on Android yet (emulator sign-in pending). **2026-12-04 QA pass:** **QA#27 (OPEN, low):** Android layout gap above titles, bell badge position, and "-$0.00".
 ### `dashboard.kpi-cards`
 - **label:** KPI tiles
 - **section:** stats
@@ -93,7 +93,7 @@
 - **failure_modes:** none.
 - **parity:** DIVERGENT, different metric sets (web: Total Jobs / This Month / Completion Rate / Scheduled Today / Missed Calls / 2nd Chance; Android: Month Revenue / Jobs Today / Completed / In Progress / Missed Calls / 2nd Chance) and only web makes 2 tiles tappable.
 - **status:** PARTIAL
-- **status_note:** Both read from `GET /reports/dashboard`; the tile labels and tap behavior differ.
+- **status_note:** Both read from `GET /reports/dashboard`; the tile labels and tap behavior differ. **2026-12-04 QA pass:** Still OPEN. **QA#85 (OPEN):** `GET /reports/dashboard` defaults to the last 30 days and counts jobs by `created_at` (reports.js:78-79,102), so Android "Jobs Today" (`jobs.total`, DashboardScreen.kt:211) and web "Scheduled Today" (`jobs.scheduled`, Dashboard.jsx:251,373) are 30-day counts, not today.
 
 ### `dashboard.second-chance`
 - **label:** 2nd-Chance Leads banner
@@ -108,9 +108,9 @@
 - **side_effects:** `navigate`
 - **end_state:** Phone screen.
 - **failure_modes:** none.
-- **parity:** MATCH, both show the banner and route to Phone. (web uses `second_chance.total`; Android uses `second_chance.new_count`.)
-- **status:** OK
-- **status_note:** n/a
+- **parity:** BROKEN on Android (was wrongly marked MATCH). Both route to Phone when shown. (web uses `second_chance.total`; Android uses `second_chance.new_count`.)
+- **status:** BROKEN (QA#78)
+- **status_note:** **2026-12-04 QA pass:** **OUT OF DATE, corrected:** this row was marked MATCH. B sends `second_chance: {total, booked, recovery_rate_pct}` (reports.js:116-120). Web reads `.total` (Dashboard.jsx:253). Android reads `.new_count` (DashboardScreen.kt:197,217), which does not exist, so the Android tile is always 0 and the banner never shows. **QA#78 (OPEN).** Std: W.
 ### `dashboard.membership-row`
 - **label:** Memberships-due-soon rows
 - **section:** widgets
@@ -142,9 +142,8 @@
 - **end_state:** Membership-plans management page (no dedicated enrolled/due-soon list exists; lands on plan management).
 - **failure_modes:** none.
 - **parity:** WEB-ONLY, Android has no "View all" (it shows "+N more" text, not a nav).
-- **status:** OK (P2.12 reconciled 2026-07-07)
-- **status:** BROKEN
-- **status_note:** The membership *rows* work; only the "View all" target is missing.
+- **status:** OK (FIXED, P2.12 reconciled 2026-07-07)
+- **status_note:** (History: the target used to be missing, `/memberships` bounced to `/dashboard`.) **2026-12-04 QA pass:** confirmed FIXED, Dashboard.jsx:402 navigates to `/settings/membership-plans`.
 
 ### `dashboard.active-jobs-list`
 - **label:** Active Jobs list ("View all" + job cards)
@@ -160,8 +159,8 @@
 - **end_state:** Jobs list / Job Detail.
 - **failure_modes:** none.
 - **parity:** WEB-ONLY, Android relies on the full-screen map + the bottom-nav Jobs tab instead of an on-dashboard list.
-- **status:** OK
-- **status_note:** Web also renders an "Active Techs" strip from `GET /gps/live` (display-only).
+- **status:** PARTIAL (QA#115)
+- **status_note:** Web also renders an "Active Techs" strip from `GET /gps/live` (display-only). **2026-12-04 QA pass:** **QA#115 (OPEN, low):** the web Active Techs strip lists every row of `GET /gps/live` (Dashboard.jsx:256,431-450); that endpoint now returns all active technicians, incl. ones with no recent ping (gps.js:38-67), so offline techs show as active.
 
 ### `dashboard.job-map`
 - **label:** Job/Tech Map + "Full Map"
@@ -200,10 +199,12 @@
 
 ## SCREEN-LEVEL DRIFT FLAGS
 
-- **Web "View all" memberships is broken**, `/memberships` is not a registered web route; the `*` fallback redirects to `/dashboard`. The membership rows themselves work.
+- **Web "View all" memberships: FIXED (P2.12).** (History: `/memberships` was not a registered web route and bounced to `/dashboard`.) Now opens `/settings/membership-plans`.
 - **KPI tiles diverge**, different metric sets per surface, and only web makes the Missed-Calls / 2nd-Chance tiles tappable (→ Phone).
 - **Active Jobs list + Active Techs strip are web-only**, Android shows jobs only as map pins and techs as map markers (no on-dashboard list/strip).
 - **Notifications bell is Android-only on this screen**, web's bell lives in the shared Layout shell, not the Dashboard component.
 - **Refresh cadence differs**, web 60 s auto-refresh; Android `ON_RESUME` + a 30 s notification-count poll.
 - **Clock toggle**, Android confirms with a dialog + elapsed time; web toggles directly.
-- **UNVERIFIED:** the exact `MapViewModel`/`DashboardViewModel` request bodies (job/tech pin source); `second_chance` field name differs (`total` web vs `new_count` Android), both read from `GET /reports/dashboard`.
+- **UNVERIFIED:** the exact `MapViewModel`/`DashboardViewModel` request bodies (job/tech pin source); `second_chance` field name differs (`total` web vs `new_count` Android), both read from `GET /reports/dashboard`. **Resolved 2026-12-04:** B sends only `total`, so Android is wrong (QA#78).
+- **QA#1-57 fix pass 2026-12-04 (in code, NOT committed or deployed):** partly fixed: QA#27 (still open: title gap and bell badge position still open (need an on-device look)).
+- **QA pass 2026-12-04 (all OPEN):** QA#78 Android 2nd-Chance always 0; QA#85 "today" KPIs are 30-day counts; QA#115 web Active Techs includes offline techs; QA#27 Android layout/bell badge/"-$0.00".

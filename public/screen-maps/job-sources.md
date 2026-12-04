@@ -17,7 +17,7 @@
 | `manages_table` | `job_sources` (source contacts) + `ad_channels` + `commission_rules`, three tabs, three tables |
 | `primary_actors` | owner, admin |
 | `purpose` | A 3-tab manager for where jobs come from and how they pay out: **Source Contacts** (referral partners / warranty cos, with a `profit_allocation_pct` that the profit engine reads), **Ad Channels** (own-company lead channels), and **Commission Rules** (per-source tech-commission overrides). Well-matched across web and Android. |
-| `last_verified` | 2026-06-06 · Tier 2.2 gating: write routes now `ownerOrAdmin`, reads stay `auth`. Prior: 2026-05-31 Stage-1 audit, commit 6147cd1. |
+| `last_verified` | 2026-12-04 · QA#1-57 fixes in code (not deployed): fixed: QA#11 (not tested on Android yet (emulator sign-in pending)), QA#46 (not tested on Android yet (emulator sign-in pending)). Prior: 2026-12-04 · re-verified vs staging code (QA pass): QA#46 added (Android % reads 0; contact edit + rule save broken, lists partial). Null-id dedupe and DDL flags fixed. Prior: 2026-06-06 · Tier 2.2 gating: write routes now `ownerOrAdmin`, reads stay `auth`. Prior: 2026-05-31 Stage-1 audit, commit 6147cd1. |
 
 ### load_sequence
 Both load all three feeds: `GET /sources/contacts` (job_sources, active only, by name), `GET /sources/channels` (ad_channels, **seeds 7 defaults** if none exist), `GET /sources/commission-rules` (joined to source/channel names).
@@ -50,8 +50,9 @@ Both load all three feeds: `GET /sources/contacts` (job_sources, active only, by
 - **end_state:** Contact cards (name, company, phone·email, "% profit allocation").
 - **failure_modes:** none.
 - **parity:** MATCH, web `sourcesApi.getContacts()`; Android `repo.getSourceContacts()`.
-- **status:** OK
-- **status_note:** Inactive/archived contacts are excluded server-side on both.
+- **status:** OK (QA#11, QA#46 fixed in code 2026-12-04, not yet deployed; was PARTIAL). Earlier: PARTIAL
+- **qa:** QA#46 (OPEN, 2026-12-04, cause QA#11): `profit_allocation_pct` is DECIMAL (migrations.js:81), sent as a string; Android `as? Number` (CrmRepository.kt:818) gives 0, so the allocation line is hidden (JobSourcesScreen.kt:404). Std: web.
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#11 fixed in code 2026-12-04 (not yet deployed): util/Num.kt asDouble/asInt replaces as? Number (about 41 sites) and 12 as? Double sites; not tested on Android yet (emulator sign-in pending). QA#46 fixed in code 2026-12-04 (not yet deployed): Android reads and writes decimal %; not tested on Android yet (emulator sign-in pending). Inactive/archived contacts are excluded server-side on both.
 
 ### `job-sources.contact-create`
 - **label:** Add source contact
@@ -83,8 +84,9 @@ Both load all three feeds: `GET /sources/contacts` (job_sources, active only, by
 - **end_state:** Updated card.
 - **failure_modes:** 404 if not found.
 - **parity:** MATCH, same endpoint + keys on both.
-- **status:** OK
-- **status_note:** n/a
+- **status:** OK (QA#11, QA#46 fixed in code 2026-12-04, not yet deployed; was BROKEN). Earlier: BROKEN
+- **qa:** QA#46 (OPEN, 2026-12-04): Android edit form pre-fills 0 (JobSourcesScreen.kt:477), so saving writes profit_allocation_pct=0 and wipes the source cut the profit engine uses. Std: web.
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#11 fixed in code 2026-12-04 (not yet deployed): util/Num.kt asDouble/asInt replaces as? Number (about 41 sites) and 12 as? Double sites; not tested on Android yet (emulator sign-in pending). QA#46 fixed in code 2026-12-04 (not yet deployed): Android reads and writes decimal %; not tested on Android yet (emulator sign-in pending). n/a
 ### `job-sources.contact-delete`
 - **label:** Remove (archive) contact
 - **section:** contacts
@@ -190,8 +192,9 @@ Both load all three feeds: `GET /sources/contacts` (job_sources, active only, by
 - **end_state:** A default-rule card + a list of source-specific rules.
 - **failure_modes:** none.
 - **parity:** MATCH, both split `rule_type === 'default'` from the rest; both label by source/channel/network.
-- **status:** OK
-- **status_note:** n/a
+- **status:** OK (QA#11, QA#46 fixed in code 2026-12-04, not yet deployed; was PARTIAL). Earlier: PARTIAL
+- **qa:** QA#46 (OPEN, 2026-12-04): `tech_commission_pct` is DECIMAL (migrations.js:122); Android `as? Number` (CrmRepository.kt:905) shows "Tech keeps 0%" (JobSourcesScreen.kt:580,647). Std: web.
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#11 fixed in code 2026-12-04 (not yet deployed): util/Num.kt asDouble/asInt replaces as? Number (about 41 sites) and 12 as? Double sites; not tested on Android yet (emulator sign-in pending). QA#46 fixed in code 2026-12-04 (not yet deployed): Android reads and writes decimal %; not tested on Android yet (emulator sign-in pending). n/a
 ### `job-sources.rule-save`
 - **label:** Add / edit commission rule
 - **section:** commission
@@ -206,8 +209,8 @@ Both load all three feeds: `GET /sources/contacts` (job_sources, active only, by
 - **end_state:** Rule saved.
 - **failure_modes:** 400 if `rule_type` missing or pct outside 0–100; both clients also validate client-side.
 - **parity:** MATCH, same upsert endpoint + keys. Web disables the type `<select>` on edit; Android uses radio buttons; both pre-select an existing default when "Set Default" is used.
-- **status:** OK
-- **status_note:** See drift, the `ON CONFLICT` dedupe for `default`/`network` rules (null source+channel ids) may not fire under standard NULL-distinct index semantics (UNVERIFIED).
+- **status:** OK (QA#11, QA#46 fixed in code 2026-12-04, not yet deployed; was BROKEN). Earlier: BROKEN
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#11 fixed in code 2026-12-04 (not yet deployed): util/Num.kt asDouble/asInt replaces as? Number (about 41 sites) and 12 as? Double sites; not tested on Android yet (emulator sign-in pending). QA#46 fixed in code 2026-12-04 (not yet deployed): Android reads and writes decimal %; not tested on Android yet (emulator sign-in pending). QA#46 (OPEN, 2026-12-04): Android edit pre-fills 0 and uses toInt() (JobSourcesScreen.kt:694), so saving an edited rule writes 0 (or cuts decimals). Std: web. Dedupe worry FIXED: unique key is NULLS NOT DISTINCT (migrations.js:125).
 
 ### `job-sources.rule-delete`
 - **label:** Delete commission rule
@@ -224,7 +227,7 @@ Both load all three feeds: `GET /sources/contacts` (job_sources, active only, by
 - **failure_modes:** 404 if not found.
 - **parity:** MATCH, both hard-delete. Web shows a confirm modal ("permanently deleted"); Android deletes immediately on the trash tap.
 - **status:** OK
-- **status_note:** Unlike contacts (soft-archive), rules are hard-deleted.
+- **status_note:** Unlike contacts (soft-archive), rules are hard-deleted. 2026-12-04: Android still deletes with no confirm (JobSourcesScreen.kt:248), open (low).
 
 ### `job-sources.back`
 - **label:** Back
@@ -247,6 +250,8 @@ Both load all three feeds: `GET /sources/contacts` (job_sources, active only, by
 - **`profit_allocation_pct` is wired to the profit engine (confirmed).** `utils/profit.js` reads `job_sources.profit_allocation_pct` as the #1 source-cut when a job has `job_source_id` (lines 96–104), falling back to `profit_rules.source_pct` / default / 0. So editing it here directly changes profit splits.
 - **RESOLVED (Tier 2.2, 2026-06-06) — owner/admin gating on `/sources/*` writes.** `POST/PUT/DELETE` on contacts, channels, and commission-rules are now `ownerOrAdmin` (sources.js:29,44,70,109,127,361,396). Reads (incl. `resolve`) stay `auth`. Techs/dispatchers can no longer edit the rules that set their own pay.
 - **`GET /sources/channels` writes on read.** First load for a company INSERTs the 7 default channels, a side effect on a GET. Left at `auth` (it is a read-triggered seed, not a privileged write) so first load still seeds for any user. Harmless but unusual.
-- **Commission-rule upsert may not dedupe null-id rules.** `ON CONFLICT (company_id, rule_type, job_source_id, ad_channel_id)` relies on a unique index; for `default`/`network` rules both id columns are NULL, and under standard Postgres semantics NULLs are distinct, so the conflict target may not match → **possible duplicate default/network rules** unless the index uses `NULLS NOT DISTINCT`. **UNVERIFIED**, the `commission_rules` DDL is not in committed `db/` files. The web UI mitigates by editing an existing default instead of adding a second one.
-- **`job_sources` table DDL is not in committed SQL** (like `roster_techs`). Columns `name, company_name, phone, email, profit_allocation_pct, send_updates, send_closings, notes, is_active, company_id` are used consistently by the handler and both clients; **UNVERIFIED** column types.
+- **FIXED (2026-12-04): unique key is `NULLS NOT DISTINCT` (migrations.js:125).** Original: **Commission-rule upsert may not dedupe null-id rules.** `ON CONFLICT (company_id, rule_type, job_source_id, ad_channel_id)` relies on a unique index; for `default`/`network` rules both id columns are NULL, and under standard Postgres semantics NULLs are distinct, so the conflict target may not match → **possible duplicate default/network rules** unless the index uses `NULLS NOT DISTINCT`. **UNVERIFIED**, the `commission_rules` DDL is not in committed `db/` files. The web UI mitigates by editing an existing default instead of adding a second one.
+- **FIXED (2026-12-04): DDL in migrations.js:74,116.** Original: **`job_sources` table DDL is not in committed SQL** (like `roster_techs`). Columns `name, company_name, phone, email, profit_allocation_pct, send_updates, send_closings, notes, is_active, company_id` are used consistently by the handler and both clients; **UNVERIFIED** column types.
+- **QA#1-57 fix pass 2026-12-04 (in code, NOT committed or deployed):** fixed: QA#11 (not tested on Android yet (emulator sign-in pending)), QA#46 (not tested on Android yet (emulator sign-in pending)).
+- **QA pass 2026-12-04: QA#46 OPEN (cause QA#11).** Android reads both % columns with `as? Number` (CrmRepository.kt:818,905), gets 0, shows 0, and writes 0 back on edit. Std: web.
 - **Report endpoints exist but aren't on this screen.** `sourcesApi.getReport` / `exportReport` (and `GET /sources/report[/export]`) power the Reports screen, not Job Sources, no dead buttons here.

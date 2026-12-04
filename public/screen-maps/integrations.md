@@ -18,7 +18,7 @@
 | `backend` | `routes/quickbooks.js`, mounted at `/api/integrations/quickbooks` (server.js:92) |
 | `primary_actors` | owner, admin |
 | `purpose` | Connect QuickBooks Online via OAuth2, then **push** customers / invoices / payments into QBO. Shows connection status, runs sync (all or per-entity), and disconnects. Web and Android are functionally identical; only the OAuth return differs. |
-| `last_verified` | 2026-05-31 · Stage-1 read-only audit · commit: 6147cd1 |
+| `last_verified` | 2026-12-04 · re-verified vs staging code (QA pass). No QA-list items for this screen. FIXED since last audit: permission gating on all routes except the public callback; `qbo_connections` DDL now committed. Other gaps still OPEN (see drift flags). Prior: 2026-05-31 · Stage-1 read-only audit · commit: 6147cd1 |
 
 ### OAuth flow (confirmed, readable)
 1. `GET /connect` builds the Intuit authorize URL (`appcenter.intuit.com/connect/oauth2`, scope `com.intuit.quickbooks.accounting`, `state = base64({company_id, user_id})`) → returns `{url}`.
@@ -30,7 +30,7 @@
 `getToken(companyId)` loads `qbo_connections`; if `token_expires_at - now < 5 min`, it POSTs `grant_type=refresh_token` and **UPDATEs `access_token/refresh_token/token_expires_at`** before returning. Every sync route calls `getToken` first, so tokens self-heal.
 
 ### gating
-All routes `auth` except `GET /callback` (must be public for Intuit's redirect). No explicit owner/admin gate.
+All routes `auth` except `GET /callback` (must be public for Intuit's redirect). ~~No explicit owner/admin gate.~~ _2026-12-04: now gated, `team_settings:view` for GET status/settings, `team_settings:full` for connect, sync, settings PUT and disconnect (quickbooks.js:149-282)._
 
 ### entry_points
 - Web: Settings → "Integrations" (`/settings/integrations`).
@@ -214,10 +214,11 @@ All routes `auth` except `GET /callback` (must be public for Intuit's redirect).
 
 ## SCREEN-LEVEL DRIFT FLAGS
 
-- **Two token tables; the code uses the out-of-band one.** `schema.sql:499` defines a generic `integration_tokens(company_id, service, access_token, refresh_token, realm_id, expires_at, metadata, active)`, but `quickbooks.js` reads/writes **`qbo_connections`** (columns `realm_id, access_token, refresh_token, token_expires_at, environment, company_name`), a different table whose DDL is **not in committed `db/`**. `integration_tokens` appears unused by the QBO route (UNVERIFIED whether anything else uses it).
+- **Two token tables; the code uses the out-of-band one.** `schema.sql:499` defines a generic `integration_tokens(company_id, service, access_token, refresh_token, realm_id, expires_at, metadata, active)`, but `quickbooks.js` reads/writes **`qbo_connections`** (columns `realm_id, access_token, refresh_token, token_expires_at, environment, company_name`), a different table whose DDL is **not in committed `db/`** _(2026-12-04: FIXED, now in `db/migrations.js` and `migrations/add_qbo_connections.js`)_. `integration_tokens` appears unused by the QBO route (UNVERIFIED whether anything else uses it). _2026-12-04: no JS in backend references `integration_tokens`; it is unused._
 - **One-way push only.** Sync creates QBO Customers/Invoices/Payments and back-fills local `qbo_*_id`; nothing is pulled from QBO. Edits made in QBO never flow back.
 - **Items/products are not synced.** Invoice lines all reference a hard-coded QBO `ItemRef {value:'1', name:'Services'}`; there is no item-sync endpoint. Payments use a hard-coded `PaymentMethodRef {value:'1'}` and aren't applied to a specific invoice.
 - **Android OAuth doesn't return to the app.** The callback `redirect_uri` is hard-wired to `FRONTEND_URL` (the website), so connecting from Android opens an external browser and lands on the web page; the Android screen reflects "Connected" only on its next status load. No deep link.
 - **Sync is batched at 100/run.** Each entity sync is `LIMIT 100` and only processes un-synced rows, so large datasets need repeated runs; the UI doesn't indicate "more remaining".
 - **Disconnect doesn't revoke at Intuit.** It only deletes the local `qbo_connections` row; the token isn't revoked with QBO, and local `qbo_*_id` markers persist (intended, to avoid duplicate re-pushes on reconnect).
+- **2026-12-04 re-check (still OPEN):** one-way push; hard-coded ItemRef / PaymentMethodRef and unapplied payments (quickbooks.js:96,135); LIMIT 100 per run; no Intuit revoke; Android OAuth lands on the website (quickbooks.js:215); environment PUT has no UI (client wrappers exist, lib/api.js:1056 and ApiService.kt:1083, unused); Stripe card still a placeholder on both.
 - **`PUT /settings` (environment toggle) has no UI.** The route exists to switch sandbox/production, but neither web nor Android exposes it; `environment` is fixed to `'production'` by the callback.

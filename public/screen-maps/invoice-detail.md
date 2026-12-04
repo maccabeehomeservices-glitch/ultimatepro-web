@@ -16,7 +16,7 @@
 | `route_web` | `/invoices/:id` → `InvoiceDetail` (InvoiceDetail.jsx, 783 lines) |
 | `primary_actors` | office, owner, tech |
 | `purpose` | The collect-the-money screen for one invoice: review line items + totals, send the invoice (with a payment link + PDF), record a payment, capture a signature, send a receipt, and manage follow-up reminders. Web does every action inline (modals); Android routes the heavy actions (sign / pay / receipt / send) to dedicated screens. |
-| `last_verified` | 2026-07-11 · P2.40: inline Edit-items on the invoice detail (both platforms) — per-row remove + price edit + money guard (no total below collected) + re-sign on signed edit; real-surface proven (web browser + Android emulator). Prior: 2026-07-06 · P2.1e/F5 line-item discount preservation · commit: 3e40117 |
+| `last_verified` | 2026-12-04 · QA#1-57 fixes in code (not deployed): fixed: QA#3 (not tested: needs deploy), QA#5 (tested on web), QA#12 (not tested on Android yet (emulator sign-in pending)), QA#29 (not tested: needs a save on staging), QA#30 (not tested: needs a save on staging), QA#33 (not tested on Android yet (emulator sign-in pending)); still open: QA#6 (awaiting David's decision). Prior: 2026-12-04 · re-verified vs staging code (QA pass). Added QA#3, 5, 6, 12, 29, 30, 33, 62, 65, 108, 109, 110 (all OPEN). charge-payment and edit-items now BROKEN; send-invoice, capture-signature, scanpay-charge, send-receipt, add-item now PARTIAL. Old UNVERIFIED notes resolved. Prior: 2026-07-11 · P2.40: inline Edit-items on the invoice detail (both platforms): per-row remove + price edit + money guard (no total below collected) + re-sign on signed edit; real-surface proven (web browser + Android emulator). Prior: 2026-07-06 · P2.1e/F5 line-item discount preservation · commit: 3e40117 |
 
 ### load_sequence
 `GET /invoices/:id` returns `invoice.*` + flattened `cust_first/last/email/phone/address/city/state/zip` (JOIN customers) + `payments[]` (all rows for the invoice). Android `vm.loadInv(id)`; web `useGet('/invoices/:id')`.
@@ -61,8 +61,8 @@
 - **end_state:** Invoice sent; payment link attached.
 - **failure_modes:** the generated link path `/pay/:token` does not match any registered route I saw (`/api/payments/link/:token` is the registered one, and no web `/pay` route exists), **UNVERIFIED** whether `/pay/:token` resolves.
 - **parity:** PARTIAL, same endpoint; web = inline recipient modal, Android = dedicated `InvoiceSendScreen`.
-- **status:** OK
-- **status_note:** Web persists newly-typed recipients to the customer profile via `POST /customers/:id/contacts` after a successful send.
+- **status:** PARTIAL (2026-12-04, QA#3, QA#6)
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#3 fixed in code 2026-12-04 (not yet deployed): invoice and estimate emails format date-only values (fmtDateOnly); not tested: needs deploy. QA#6 still OPEN, awaiting David's decision. Web persists newly-typed recipients to the customer profile via `POST /customers/:id/contacts` after a successful send. Re-checked 2026-12-04: `status='sent'` IS written (invoices.js:440) and `/pay/:token` IS served (server.js:122, P2.41 #3). **QA#3 (OPEN):** the invoice email prints `invoice.due_date` raw (invoices.js:492). **QA#6 (OPEN, Low per David: only put the company name in the document number):** PDF is still `invoice-NUMBER.pdf` (invoices.js:419).
 
 ### `invoice-detail.charge-payment`
 - **label:** Charge Payment (web modal) / Charge Payment (Android → options sheet)
@@ -78,8 +78,8 @@
 - **end_state:** Payment recorded; invoice status advances.
 - **failure_modes:** none (web payload matches the handler; `reference` is optional and web omits it).
 - **parity:** DIVERGENT, web records the payment inline at any unpaid status; Android exposes it only at `signed` and defers to a dedicated PaymentScreen / payment-link flow.
-- **status:** OK
-- **status_note:** Functional both surfaces; the *when* and *how* differ.
+- **status:** BROKEN (2026-12-04, QA#29, QA#33, QA#65)
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#29 fixed in code 2026-12-04 (not yet deployed): web Record button uses an arrow fn, so the overpay confirm now runs; not tested: needs a save on staging. QA#33 fixed in code 2026-12-04 (not yet deployed): Android Charge Payment shows at any unpaid status; not tested on Android yet (emulator sign-in pending). Functional both surfaces; the *when* and *how* differ. **QA#29 (OPEN, HIGH):** web Record button is `onClick={handlePayment}` (InvoiceDetail.jsx:810), so the click event becomes `confirmOverpayment` (:106), counts as true, and B's 409 overpay check is always skipped. Std: Android (InvoiceScreens.kt about :926). **QA#33 (OPEN, HIGH):** Android Charge Payment only at `signed` (InvoiceScreens.kt:504-511); draft/sent/overdue/partial invoices only get Send Payment Link. Std: web. **QA#65 (OPEN):** web methods cash/check/credit_card/ach/other (InvoiceDetail.jsx:22-28); Android Venmo/CashApp stored as `venmo`; B accepts zelle/venmo/cashapp separately. Align both to B.
 
 ### `invoice-detail.scanpay-charge`
 - **label:** "📲 ScanPay QR / 🔗 ScanPay Link"
@@ -95,8 +95,8 @@
 - **end_state:** Customer pays via the ScanPay checkout URL; webhook + status polling mark the invoice paid.
 - **failure_modes:** none observed.
 - **parity:** MATCH, web now mirrors Android's QR/link dialogs + status polling (Phase 0 [SCANPAY-404] fix, 2026-05-31). The dead `POST /payments/scanpay/charge` button + `paymentsApi.scanpayCharge` were removed; that route never existed. The leftover `scanpayCharge` ApiService method exists on both clients but is unused.
-- **status:** OK
-- **status_note:** Phase 0 [SCANPAY-404] (2026-05-31): web ScanPay QR/Link UI built mirroring Android (InvoiceScreens.kt:700–766); direct-charge button removed. The working path was always QR/link, never a server-side direct charge.
+- **status:** PARTIAL (2026-12-04, QA#33, QA#109)
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#33 fixed in code 2026-12-04 (not yet deployed): Android Charge Payment shows at any unpaid status; not tested on Android yet (emulator sign-in pending). Phase 0 [SCANPAY-404] (2026-05-31): web ScanPay QR/Link UI built mirroring Android (InvoiceScreens.kt:700–766); direct-charge button removed. The working path was always QR/link, never a server-side direct charge. **Correction 2026-12-04:** Android detail shows only Send Payment Link at any unpaid status (P2.37); its QR is reachable only through Charge Payment, i.e. only at `signed` (**QA#33, OPEN**). **QA#109 (OPEN):** picking QR on Android PaymentScreen also calls the legacy `GET /invoices/:id/scanpay-qr` (`vm.loadQr`, InvoiceScreens.kt:828), which writes a fallback `/pay/invoice/:id` URL into `scanpay_qr_url` (invoices.js:880-896) that nothing serves.
 
 ### `invoice-detail.capture-signature`
 - **label:** "✍️ Capture Signature"
@@ -112,8 +112,8 @@
 - **end_state:** web → signature saved, invoice status → `signed`.
 - **failure_modes:** none observed.
 - **parity:** MATCH, web posts `{ signature }` inline; Android signs on a separate `InvoiceSignScreen` (`signInvoice` → `{ signature }`, CrmRepository.kt:361). Same key both surfaces.
-- **status:** OK
-- **status_note:** Phase 0 [SIG] fix (2026-05-31): web now sends `{ signature }` matching backend invoices.js:534. Web invoice signing works.
+- **status:** PARTIAL (2026-12-04, QA#108)
+- **status_note:** Phase 0 [SIG] fix (2026-05-31): web now sends `{ signature }` matching backend invoices.js:534. Web invoice signing works. **QA#108 (OPEN):** web shows Capture Signature at every status, including paid (InvoiceDetail.jsx:776-785); Android only at draft|sent.
 
 ### `invoice-detail.send-receipt`
 - **label:** Send Receipt / Send Partial Receipt
@@ -129,8 +129,8 @@
 - **end_state:** Receipt sent.
 - **failure_modes:** none observed.
 - **parity:** PARTIAL, same endpoint; web inline modal vs Android dedicated `ReceiptScreen`.
-- **status:** OK
-- **status_note:** Web auto-opens this modal when arriving from Job Detail with `state.openReceipt`.
+- **status:** PARTIAL (2026-12-04, QA#108)
+- **status_note:** Web auto-opens this modal when arriving from Job Detail with `state.openReceipt`. **QA#108 (OPEN):** Android hides Send Receipt once `receipt_sent` (InvoiceScreens.kt:514); web keeps showing it.
 
 ### `invoice-detail.add-item`
 - **label:** Add Item
@@ -146,8 +146,8 @@
 - **end_state:** Items added.
 - **failure_modes:** none observed.
 - **parity:** ANDROID-ONLY, web edits invoice items elsewhere (InvoiceForm), not on the detail screen.
-- **status:** OK
-- **status_note:** Android can build up the invoice directly from the detail screen.
+- **status:** PARTIAL (2026-12-04, QA#108)
+- **status_note:** Android can build up the invoice directly from the detail screen. Body read 2026-12-04 (was UNVERIFIED): `vm.addLineItems` (InvoiceScreens.kt:165+) sends name/description/quantity/unit_price/item_type/taxable/tax_rate and more, but not `sku` or `discount_pct` (**QA#108, OPEN**).
 
 ### `invoice-detail.edit-items` (P2.40)
 - **label:** Edit items (pencil)
@@ -163,8 +163,8 @@
 - **end_state:** Items saved + totals/balance updated (or blocked with the refund message; or re-sign prompted).
 - **failure_modes:** 400 `requires_refund` (total below collected); 400 paid/void invoice not editable.
 - **parity:** MATCH (P2.40) — same PUT + same guard handling on both surfaces.
-- **status:** OK
-- **status_note:** P2.40 (2026-07-11): real-surface proven — web browser (recompute+persist + money-guard block + re-sign modal) + Android emulator (recompute+persist + money-guard snackbar).
+- **status:** OK (QA#30 fixed in code 2026-12-04, not yet deployed; was BROKEN). Earlier: BROKEN (2026-12-04, QA#30)
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#30 fixed in code 2026-12-04 (not yet deployed): web Edit items keeps tax_rate, taxable, sku, image, pricebook link, discount and unit; not tested: needs a save on staging. **QA#30 (OPEN, HIGH):** web `saveEditItems` sends only name/description/quantity/unit_price/item_type/total (InvoiceDetail.jsx:158-168). B `calcTotals` reads `tax_rate` per line (invoices.js:49-62), so tax resets to $0, and sku, photo and pricebook link are lost. Std: Android (`EditItem.toApiMap`, InvoiceScreens.kt:598-610 keeps taxable/tax_rate/image_url/pricebook_id; still drops sku and discount_pct). Earlier note: P2.40 (2026-07-11): real-surface proven: web browser (recompute+persist + money-guard block + re-sign modal) + Android emulator (recompute+persist + money-guard snackbar).
 
 ### `invoice-detail.followup-stop-resume`
 - **label:** Stop Reminders / Resume Reminders
@@ -182,6 +182,50 @@
 - **parity:** MATCH, same two PATCH endpoints on both surfaces.
 - **status:** OK
 - **status_note:** n/a
+
+### `invoice-detail.qa62-totals-panel`
+- **label:** Totals + payment history
+- **section:** totals
+- **actors:** office, owner, tech
+- **purpose:** Show subtotal, tax, deposit, paid, balance, and the payment history.
+- **route_chain:** `GET /invoices/:id`
+- **end_state:** web shows only Total (InvoiceDetail.jsx:596-599) but has Payment History (:684-688); Android shows totals but no payment history list.
+- **parity:** DIVERGENT. Both should show both.
+- **status:** PARTIAL (QA#62, OPEN 2026-12-04)
+- **status_note:** n/a
+
+### `invoice-detail.qa5-due-date-early`
+- **label:** Due date (web + customer portal)
+- **section:** display
+- **actors:** office, owner, tech, customer
+- **purpose:** Show the invoice due date.
+- **route_chain:** `GET /invoices/:id`
+- **end_state:** shows the day before the real due date in US time zones.
+- **parity:** web `formatDate` does `new Date(d)` (lib/api.js:125-127) on a date-only string (UTC midnight); used at InvoiceDetail.jsx:736. Customer portal same.
+- **status:** OK (QA#5 fixed in code 2026-12-04, not yet deployed; was BROKEN). Earlier: BROKEN (QA#5, OPEN 2026-12-04)
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#5 fixed in code 2026-12-04 (not yet deployed): web formatDateOnly on InvoiceDetail and Invoices; portal fmtDay; tested on web. n/a
+
+### `invoice-detail.qa12-due-date-iso`
+- **label:** Due date (Android)
+- **section:** display
+- **actors:** office, owner, tech
+- **purpose:** Show the invoice due date.
+- **route_chain:** `GET /invoices/:id`
+- **end_state:** raw ISO string (InvoiceScreens.kt:302 list, :418 detail).
+- **parity:** Android-only. Web formats it (but see QA#5).
+- **status:** OK (QA#12 fixed in code 2026-12-04, not yet deployed; was PARTIAL). Earlier: PARTIAL (QA#12, OPEN 2026-12-04)
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#12 fixed in code 2026-12-04 (not yet deployed): Android util/DateOnly.kt formatDateOnly on due dates; not tested on Android yet (emulator sign-in pending). n/a
+
+### `invoice-detail.qa110-unpaid-filter`
+- **label:** Invoices "Unpaid" filter (web list page)
+- **section:** list
+- **actors:** office, owner
+- **purpose:** Filter the invoices list to ones still owed.
+- **route_chain:** `GET /invoices?status=unpaid`
+- **end_state:** B maps unpaid to `status IN ('sent','partial','overdue')` (invoices.js:108), so partially_paid, signed and draft invoices with a balance are left out.
+- **parity:** list page has no atlas of its own; logged here. The estimates half (Signed) is on estimate-builder.
+- **status:** BROKEN (QA#110, OPEN 2026-12-04)
+- **status_note:** n/a
 ---
 
 ## SCREEN-LEVEL DRIFT FLAGS
@@ -189,7 +233,9 @@
 - **`scanpay-charge` now uses the QR/link flow** (Phase 0 [SCANPAY-404] fix, 2026-05-31). Web has ScanPay QR + Link buttons → `POST /payments/scanpay-qr` / `/scanpay-link` + `GET /scanpay-status/:invoiceId` polling, mirroring Android. The non-existent `POST /payments/scanpay/charge` button was removed. The working path was always QR/link, never a direct charge.
 - **`capture-signature` now sends `{ signature }`** (Phase 0 [SIG] fix, 2026-05-31) matching backend invoices.js:534 and Android. Web invoice signing works. (The Job-Detail signature, separate route reading `signature_url`, remains a follow-up.)
 - **Structural divergence:** web does send / pay / sign / receipt **inline** (modals); Android routes each to a dedicated screen (`InvoiceSendScreen`, `PaymentScreen`, `InvoiceSignScreen`, `ReceiptScreen`).
-- **`charge-payment` visibility differs:** web allows it at any unpaid status; Android only at `signed`.
+- **`charge-payment` visibility differs:** web allows it at any unpaid status; Android only at `signed`. Still OPEN 2026-12-04 (QA#33, HIGH).
+- **QA#1-57 fix pass 2026-12-04 (in code, NOT committed or deployed):** fixed: QA#3 (not tested: needs deploy), QA#5 (tested on web), QA#12 (not tested on Android yet (emulator sign-in pending)), QA#29 (not tested: needs a save on staging), QA#30 (not tested: needs a save on staging), QA#33 (not tested on Android yet (emulator sign-in pending)); still open: QA#6 (awaiting David's decision).
+- **QA pass 2026-12-04 (all OPEN):** broken: QA#29 (web overpay, HIGH), QA#30 (web Edit items tax reset, HIGH), QA#5 (web due date early), QA#110 (Unpaid filter). partial: QA#3, QA#6, QA#12, QA#33, QA#62, QA#65, QA#108, QA#109.
 - **`add-item` is Android-only** on the detail screen; **`edit-items` (P2.40) is on BOTH** — inline remove + price edit with the money guard + re-sign, so web now edits invoice items on the detail screen (not just in InvoiceForm).
 - **Notes & Terms now render (P2.17 PART 2, 2026-07-07).** Both surfaces show the invoice's `notes` and `terms` as cards after the totals: web = InvoiceDetail.jsx Notes/Terms cards; Android = InvoiceScreens.kt NOTES/TERMS CRMCards (were previously absent — only estimate detail showed them). `terms` is auto-filled from the company default on create (see company-profile atlas) and overridable per-document.
-- **UNVERIFIED:** `/send` explicit `status='sent'` write (not seen in the read range); the generated payment-link path `/pay/:token` vs the registered `/api/payments/link/:token`; Android `vm.addLineItems` repo body.
+- **UNVERIFIED:** `/send` explicit `status='sent'` write (not seen in the read range); the generated payment-link path `/pay/:token` vs the registered `/api/payments/link/:token`; Android `vm.addLineItems` repo body. **Resolved 2026-12-04:** status='sent' is written (invoices.js:440); `/pay/:token` is served (server.js:122); addLineItems body read (no sku/discount_pct, QA#108).

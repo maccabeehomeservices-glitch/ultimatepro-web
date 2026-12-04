@@ -16,7 +16,7 @@
 | `route_web` | `/customers/:id` → `CustomerDetail` (CustomerDetail.jsx, 652 lines) |
 | `primary_actors` | office, owner |
 | `purpose` | The 360° view of one customer: stats, contact methods (+ add/delete phones/emails), address/navigate, memberships, notes, the customer portal link, and their jobs / estimates / invoices / messages. Both platforms now browse all four: web in four tabs, Android in Details (jobs inline) + Messages + Estimates + Invoices tabs. |
-| `last_verified` | 2026-07-07 · P2.1l Part A: customer delete/archive removed (permanent) — trash icon + confirm modal gone; DELETE /customers/:id → 403. Prior: 2026-06-07 · Granular permissions Phase 2 Batch 2b: customers own-scope. `GET /customers` list + `/:id` + `/:id/stats` + `/:id/contacts` own-filtered (a `customers=edit_self` technician sees ONLY customers of jobs assigned to them, via an EXISTS-assigned-job check; `full` sees all). POST customer + POST contact = `customers:edit_self` (add); PUT/DELETE + contact mods = `customers:full`. **History tab** (`GET /:id/history`) is the one cross-tech read: `full` → any; else `customers>=view` AND an assigned job for that customer, else 403. Template fix: technician `customers` view→edit_self. Prior: 2026-06-01 Android Estimates+Invoices tabs. |
+| `last_verified` | 2026-12-04 · QA#1-57 fixes in code (not deployed): fixed: QA#24 (web build OK, not click-tested yet), QA#34 (not tested: needs a save on staging), QA#36 (not tested: needs deploy), QA#37 (not tested on Android yet (emulator sign-in pending)); partly fixed: QA#35 (still open: server fan-out fix pending deploy). Prior: 2026-12-04 · re-verified vs staging code (QA pass). Stat tiles read wrong field names (QA#35); membership rows have no plan name (QA#36); A Add Membership also makes job(s) (QA#37); W cannot pause/cancel (QA#75); form drops type and extra contacts (QA#34); fields cannot be cleared via the form (QA#86); type badge/extra contacts never render, X on primary contacts (QA#113); A job list includes archived (QA#116); A dates are UTC slices (QA#79); leftover W delete wrapper (QA#24, partly fixed). Prior: 2026-07-07 · P2.1l Part A: customer delete/archive removed (permanent) — trash icon + confirm modal gone; DELETE /customers/:id → 403. Prior: 2026-06-07 · Granular permissions Phase 2 Batch 2b: customers own-scope. `GET /customers` list + `/:id` + `/:id/stats` + `/:id/contacts` own-filtered (a `customers=edit_self` technician sees ONLY customers of jobs assigned to them, via an EXISTS-assigned-job check; `full` sees all). POST customer + POST contact = `customers:edit_self` (add); PUT/DELETE + contact mods = `customers:full`. **History tab** (`GET /:id/history`) is the one cross-tech read: `full` → any; else `customers>=view` AND an assigned job for that customer, else 403. Template fix: technician `customers` view→edit_self. Prior: 2026-06-01 Android Estimates+Invoices tabs. |
 
 ### load_sequence
 **Web:** `GET /customers/:id`, `GET /customers/:id/stats`, `GET /customers/:id/contacts`, `GET /memberships/customer/:id`, `GET /memberships/plans`; per-tab: `GET /jobs?customer_id=`, `GET /estimates?customer_id=`, `GET /invoices?customer_id=`, `GET /sms/customer/:id/messages`. **Android:** `loadCustomer`, `loadContacts`, `loadCustomerJobs`, `loadCustomerMemberships`, `loadPlans` on RESUME; `loadCustomerMessages` on the Messages tab. **Note:** this screen does **not** call `/customers/:id/history`, it uses `/stats` + per-entity `?customer_id=` queries. (`/history` is the Job-Detail history source.)
@@ -60,8 +60,10 @@
 - **end_state:** Customer edit form.
 - **failure_modes:** none.
 - **parity:** MATCH
-- **status:** OK
-- **status_note:** n/a
+- **status:** BROKEN
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#34 fixed in code 2026-12-04 (not yet deployed): web customer form sends type; extra phones/emails saved as contacts; not tested: needs a save on staging. n/a
+- **qa_2026-12-04:** QA#34 OPEN (Verified): the edit form posts `customer_type`/`extra_phones`/`extra_emails` (CustomerForm.jsx:110-113) through `customersApi.update` as-is (api.js:318); B PUT only knows `type` (customers.js:242), so a type change and extra phones/emails are silently dropped. Std: A. QA#86 OPEN: the form sends `null` for any blanked field (CustomerForm.jsx:101-111) and B PUT is `COALESCE($n, col)` on every column (customers.js:230-247), so a field can't be cleared from the form. Android has the same COALESCE limit (QA#86 says neither app can clear).
+
 ### `customer-detail.add-job`
 - **label:** Add Job (+)
 - **section:** header
@@ -88,7 +90,9 @@
 - **failure_modes:** none observed.
 - **parity:** MATCH
 - **status:** OK
-- **status_note:** n/a
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#24 fixed in code 2026-12-04 (not yet deployed): dead customersApi.delete removed from web api.js; web build OK, not click-tested yet. n/a
+- **qa_2026-12-04:** spot-check: still removed in the UI. See `customer-detail.qa24-delete-wrapper` for the leftover web API wrapper.
+
 ### `customer-detail.stats`
 - **label:** Stats cards (Total Jobs / Revenue / Open Estimates / Outstanding)
 - **section:** stats
@@ -103,8 +107,10 @@
 - **end_state:** Stat tiles.
 - **failure_modes:** none.
 - **parity:** WEB-ONLY, Android's CustomerDetail does not load `/customers/:id/stats` (no stats tiles in the read range).
-- **status:** OK
-- **status_note:** n/a
+- **status:** PARTIAL (QA#35 partly fixed in code 2026-12-04, not yet deployed; was BROKEN). Earlier: BROKEN
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#35 partly fixed in code 2026-12-04 (not yet deployed): web reads the right field names; B stats now use subqueries (no fan-out) plus open_estimates; still open: server fan-out fix pending deploy; tested on web (web half; old server still inflates totals until deploy). n/a
+- **qa_2026-12-04:** QA#35 OPEN (Verified): web reads `stats.total_revenue`, `stats.open_estimates`, `stats.outstanding_balance` (CustomerDetail.jsx:234-242). B `/customers/:id/stats` sends `total_spent`, `outstanding`, and no open-estimates count at all (customers.js:152-170). So Revenue and Outstanding always show $0 and Open Estimates always 0. Std: B field names (and B needs an open_estimates count).
+
 ### `customer-detail.contacts`
 - **label:** Contacts, add/delete phones+emails, call, email
 - **section:** contacts
@@ -119,8 +125,10 @@
 - **end_state:** Contact added/removed; dialer/email/maps opened.
 - **failure_modes:** none observed.
 - **parity:** MATCH, both add/delete phone+email contacts and open tel/mailto/maps. (web extras: paste-multiple splits on `,/;\n` to add several at once.)
-- **status:** OK
+- **status:** PARTIAL
 - **status_note:** n/a
+- **qa_2026-12-04:** QA#113 OPEN: (a) web shows a delete X on every row from `/customers/:id/contacts` (CustomerDetail.jsx:287-296), including primary rows; B deletes only `is_primary = false` (customers.js:320-333), so the X on a primary contact fails with 'Contact not found or is primary'. Android filters `!is_primary` (CustomerScreens.kt:373-374). (b) the header block reads `customer.customer_type` and `customer.extra_phones`/`extra_emails` (CustomerDetail.jsx:251-272), which B never sends, so the type badge and those extra rows never render. Std: A.
+
 ### `customer-detail.notes-edit`
 - **label:** Notes (editable)
 - **section:** notes
@@ -135,8 +143,9 @@
 - **end_state:** Notes saved.
 - **failure_modes:** none observed.
 - **parity:** WEB-ONLY, Android only displays notes; there's no edit on the Android detail screen (edit happens in the Edit form).
-- **status:** OK
+- **status:** PARTIAL
 - **status_note:** Web sends the whole customer row back on every notes save.
+- **qa_2026-12-04:** QA#86 OPEN (part): inline notes send `''` on clear, which COALESCE accepts, so clearing notes inline does work. But it posts the whole customer object `{ ...customer, notes }` (CustomerDetail.jsx:109-112), so every other column is re-sent with whatever the page loaded. The form path (`null`) can't clear any field, see `customer-detail.edit`.
 
 ### `customer-detail.memberships`
 - **label:** Memberships (+ Add)
@@ -152,8 +161,10 @@
 - **end_state:** Membership assigned.
 - **failure_modes:** none observed.
 - **parity:** MATCH (web verified), Android loads memberships + plans too; its add UI lives lower in the Details list (**add interaction UNVERIFIED** in the read range, but the loads are present).
-- **status:** OK
-- **status_note:** n/a
+- **status:** BROKEN
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#36 fixed in code 2026-12-04 (not yet deployed): B memberships/customer returns plan_name, frequency and price; not tested: needs deploy. QA#37 fixed in code 2026-12-04 (not yet deployed): Android enroll no longer auto-creates jobs; not tested on Android yet (emulator sign-in pending). n/a
+- **qa_2026-12-04:** Android add is no longer UNVERIFIED: add dialog at CustomerScreens.kt:643-644, row menu with Schedule Next Job / Pause / Cancel / Remove at :1295-1301. QA#36 OPEN: B `/memberships/customer/:id` returns `plan_template_name` only (memberships.js:85); web reads `m.plan_name` (CustomerDetail.jsx:405) so rows say 'Membership'; Android reads `plan_name`/`plan_price`/`plan_frequency` (CrmRepository.kt:1174-1176) so rows show a blank name and '$0.00 · Monthly'. Fix in B (join the plan fields) and both clients. QA#37 OPEN: Android `addMembership` also creates a 'scheduled' job via `POST /jobs` (dateless when no start date) and a second one when a renewal date is set (MembershipViewModel.kt:93-113); web does not. Std: W/B (`/memberships/:id/create-next-job`). QA#75 OPEN: pause/cancel/remove/schedule-next exist on Android only; web has only Add, so web can't cancel a membership. Std: A.
+
 ### `customer-detail.portal`
 - **label:** Customer Portal, Copy / Share / Open
 - **section:** portal
@@ -184,8 +195,9 @@
 - **end_state:** Job / Estimate / Invoice detail.
 - **failure_modes:** none.
 - **parity:** MATCH, both platforms now browse the customer's jobs, estimates, and invoices (plus messages) and open each. Android reuses the shared `EstimateRow`/`InvoiceRow` composables (extracted from the Estimate/Invoice list screens) and the existing `estimates/{id}` / `invoices/{id}` detail routes.
-- **status:** OK
+- **status:** PARTIAL
 - **status_note:** 2026-06-01: Android Customer Detail gained Estimates + Invoices tabs (full customer history on both platforms). Backend endpoints already supported `customer_id`; Android-only change. Web unchanged.
+- **qa_2026-12-04:** QA#116 OPEN: Android loads jobs with `includeAllStatuses = true` (CustomerScreens.kt:119), so archived jobs show; web `/jobs?customer_id=` hides them. Std: W. QA#79 (part) OPEN: Android job rows print `scheduled_start.take(10)` (CustomerScreens.kt:582), a UTC date slice, so evening jobs can show the next day.
 
 ### `customer-detail.messages-send`
 - **label:** Messages tab, view + send
@@ -203,6 +215,21 @@
 - **parity:** MATCH, both derive `conversationId`/`convId` from the message objects and reply to the existing thread; both disable send when there are zero prior messages.
 - **status:** OK
 - **status_note:** Phase 0 [SMS-CONV] (2026-05-31): web inline reply fixed (convId from first message object, like Android). Same fix as the Job-Detail messages tab. Empty-thread start remains disabled on both surfaces (parity-matched, not a regression).
+- **qa_2026-12-04:** spot-check: still OK. `/sms/customer/:id/messages` is still a bare array (sms.js:219-229) and web still reads `msgs[0]?.conversation_id` (CustomerDetail.jsx:96).
+
+### `customer-detail.qa24-delete-wrapper`
+- **label:** Leftover web `customersApi.delete` (QA#24)
+- **section:** header
+- **actors:** none (no caller)
+- **purpose:** QA#24 said web still calls DELETE customer, which B forbids.
+- **visibility:** none.
+- **route_chain:** `customersApi.delete` → `DELETE /customers/:id` (api.js:320-321) → B 403 (customers.js:469-473)
+- **side_effects:** none (B refuses).
+- **end_state:** no UI path reaches it.
+- **failure_modes:** none today. A grep of web/src for `customersApi.delete`, `api.delete(` and `mutate('delete'` on `/customers/:id` finds no caller; only the wrapper itself is left.
+- **parity:** n/a.
+- **status:** OK (QA#24 fixed in code 2026-12-04, not yet deployed; was DEAD). Earlier: DEAD
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#24 fixed in code 2026-12-04 (not yet deployed): dead customersApi.delete removed from web api.js; web build OK, not click-tested yet. QA#24 PARTLY FIXED (2026-12-04): the UI callers are gone (P2.1l); the dead wrapper in api.js:320-321 is still there and should be removed.
 
 ---
 
@@ -213,3 +240,7 @@
 - **Stats card + editable Notes are web-only**, Android doesn't load `/customers/:id/stats` here and shows notes read-only.
 - **This screen does not use `/customers/:id/history`**, it loads `/stats` + per-entity `?customer_id=` queries. (`/history` is the Job-Detail source.)
 - **UNVERIFIED:** Android's lower Details list (jobs list, membership add UI, address) at CustomerScreens.kt 600–748, loads are present (`loadCustomerJobs`, `loadCustomerMemberships`, `loadPlans`) but the exact add-membership interaction was not read. (Estimates/invoices browsing is now built on Android as its own tabs.)
+- **QA#1-57 fix pass 2026-12-04 (in code, NOT committed or deployed):** fixed: QA#24 (web build OK, not click-tested yet), QA#34 (not tested: needs a save on staging), QA#36 (not tested: needs deploy), QA#37 (not tested on Android yet (emulator sign-in pending)); partly fixed: QA#35 (still open: server fan-out fix pending deploy).
+- **QA pass 2026-12-04:** the "Web customer Messages can't send" flag above is history: fixed 2026-05-31 (convId from the first message, CustomerDetail.jsx:96); re-checked today, still fixed.
+- **QA pass 2026-12-04:** the UNVERIFIED Android add-membership interaction is now read: add dialog (CustomerScreens.kt:643) plus a row menu with Schedule Next / Pause / Cancel / Remove (:1295-1301). Web has only Add (QA#75).
+- **QA pass 2026-12-04:** web stat tiles read the wrong fields and show $0 / 0 (QA#35); membership rows have no plan name on both (QA#36); the web form drops type and extra contacts (QA#34) and can't clear fields (QA#86).

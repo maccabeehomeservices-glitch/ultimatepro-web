@@ -16,7 +16,7 @@
 | `route_web` | `/pricebook` → `Pricebook.jsx` |
 | `primary_actors` | owner, admin, manager (write gated `pricebook:full`/`edit_self`) |
 | `purpose` | The reusable catalog of billable line items, grouped into categories. Items are pulled into estimates/invoices via the "Pricebook" picker in the estimate builder. Each item carries name, SKU, description, unit price, cost price, item type, an image, and active state. |
-| `last_verified` | 2026-07-07 · P2.14: (GAP 3) item TYPE reduced to **labor \| material** on both platforms — a pricebook item is either work performed (labor) or a part/product (material); the legacy `service`/`part` values are normalized (service→labor, part→material) on display and by a staging migration (`db/migrate_pricebook_types_p214.sql`, 10 rows service→labor). The `pricebook_items.item_type` CHECK is left permissive (labor,material,discount,service) so the estimate-line discount mechanism + legacy rows stay valid — tightening it is a separate David-gated migration. (GAP 1) WEB item form now has an image **UPLOAD** (POST /uploads → {url} → `image_url`) in addition to the URL field, matching Android's uploader. |
+| `last_verified` | 2026-12-04 · QA#1-57 fixes in code (not deployed): QA#57 partly fixed in code 2026-12-04 (not yet deployed): web Pricebook item form now has a Taxable switch (sends taxable); still open: category taxable needs a DB column, and no tax RATE is ever applied to estimate lines on either app; web build OK, not click-tested yet. Prior: 2026-12-04 · re-verified vs staging code (QA pass). QA items added: #57 (BROKEN, OPEN), #93 (PARTIAL, OPEN). Prior: 2026-07-07 · P2.14: (GAP 3) item TYPE reduced to **labor \| material** on both platforms — a pricebook item is either work performed (labor) or a part/product (material); the legacy `service`/`part` values are normalized (service→labor, part→material) on display and by a staging migration (`db/migrate_pricebook_types_p214.sql`, 10 rows service→labor). The `pricebook_items.item_type` CHECK is left permissive (labor,material,discount,service) so the estimate-line discount mechanism + legacy rows stay valid — tightening it is a separate David-gated migration. (GAP 1) WEB item form now has an image **UPLOAD** (POST /uploads → {url} → `image_url`) in addition to the URL field, matching Android's uploader. |
 
 ### load_sequence
 Web: `GET /pricebook/categories` on mount; on category open, `GET /pricebook/items?category_id=`. Android mirrors via `PricebookViewModel`.
@@ -34,12 +34,20 @@ Web: `GET /pricebook/categories` on mount; on category open, `GET /pricebook/ite
 - **actors:** owner, admin (write)
 - **route_chain:** `POST /pricebook/categories { name }`
 - **notes:** `pricebook_categories.type` (separate enum: labor/material/discount/service/membership/other) is NOT reduced by P2.14 — GAP 3 targets item type only.
+- **QA#57 (2026-12-04, OPEN):** Android's "taxable" toggle on a NEW category is ignored: `POST /pricebook/categories` only reads `{name, type, description, image_url, sort_order}` (pricebook.js:49). `PUT /categories/:id` does read `taxable` (pricebook.js:65,74). Fix in B. **UPDATE 2026-12-04:** still OPEN (category half of QA#57 skipped: category taxable needs a DB column).
+
+### `pricebook.edit-category` / `pricebook.delete-category`
+- **label:** Edit / delete category
+- **route_chain:** `PUT /pricebook/categories/:id` · `DELETE /pricebook/categories/:id` (both `pricebook:full`, pricebook.js:62,85)
+- **parity:** ANDROID-ONLY. Web Pricebook.jsx only adds categories (`POST`, line 75); no edit or delete control.
+- **status:** PARTIAL (QA#93, 2026-12-04, OPEN). Std: A.
 
 ### `pricebook.add-item` / `pricebook.edit-item`
 - **label:** Add Item / edit pencil
 - **actors:** owner, admin, manager (`pricebook:full` for edit/delete; `edit_self` to add)
 - **route_chain:** `POST /pricebook/items` / `PUT /pricebook/items/:id`
-- **request_body:** `{ category_id, name, sku, description, unit_price, cost_price, item_type, taxable, image_url, is_active }`
+- **request_body:** `{ category_id, name, sku, description, unit_price, cost_price, item_type, taxable, image_url, is_active }` (B contract; Android sends `taxable`, PricebookScreens.kt:1017,1107,1162; **web sends no `taxable`**, see QA#57)
+- **QA#57 (2026-12-04, OPEN), status BROKEN:** web Pricebook has no "taxable" control (no `taxable` anywhere in Pricebook.jsx), and B `POST /items` defaults `taxable = false` (pricebook.js:151). Every web-created item is never taxed. Std: A for items. **UPDATE 2026-12-04, now PARTIAL:** QA#57 partly fixed in code 2026-12-04 (not yet deployed): web Pricebook item form now has a Taxable switch (sends taxable); still open: category taxable needs a DB column, and no tax RATE is ever applied to estimate lines on either app; web build OK, not click-tested yet.
 - **item_type:** **`labor` | `material`** (P2.14 GAP 3). Web `ITEM_TYPE_OPTIONS` + Android type chips both show only these two; default `labor`. Backend create default = `labor` (routes/pricebook.js); CSV import maps any type → labor/material (routes/import.js); seed uses `labor`.
 - **image (P2.14 GAP 1):**
   - **Android:** `ItemFormDialog` image picker (`PickVisualMedia`/`GetContent`) → `uploadPricebookImage` → `POST /uploads` multipart (`purpose=pricebook`, `entity_type=pricebook_item`) → `{url}` → `image_url`.
@@ -63,6 +71,7 @@ Web: `GET /pricebook/categories` on mount; on category open, `GET /pricebook/ite
 | image_url | text/url | upload (primary) or URL (secondary) — P2.14 GAP 1 |
 | category_id | select | |
 | is_active | toggle | inactive items hidden from pickers |
+| taxable | toggle | both apps for items (web switch added 2026-12-04, QA#57, in code, not deployed); B default false; category taxable still open |
 
 ---
 

@@ -16,7 +16,7 @@
 | `route_web` | `/jobs/:id` → `JobDetail` (JobDetail.jsx, 1565 lines) |
 | `primary_actors` | owner, office, tech-user (partner for shared jobs) |
 | `purpose` | The operational hub for a single job, the busiest intersection of all four spines (lifecycle, money, communication, identity). Field techs execute the job (dispatch → arrive → photos → parts → charge → complete); office manages it (status, estimates, invoices, receipts, customer); owner reviews completion and profit allocation. |
-| `last_verified` | 2026-07-06 · P2.1c (David field report): Android Source column shows `job_source_name ?: ad_channel_name ?: "My Company"` (own-company jobs were rendering blank) — mirrors web; locked by Maestro `regression_job_source`. Prior same day: P2.1b (David's P2.1 emulator review): Android Assigned row shows the tech/roster name via flat `roster_tech_name` (was blank for roster techs); removed the duplicate top-bar status icon; Dispatch icon mirrors web visibility (dropped the `cust_phone` gate). Locked by Maestro `regression_job_assign`. Prior: 2026-06-07 · Granular permissions Phase 2 Batch 2b: jobs own-scope enforcement. List (`GET /jobs`,`/today`) own-filtered for `jobs=edit_self` (technician sees ONLY assigned jobs); `GET/:id` + all writes/actions/parts gated `requireJobOwnership` (view/edit_self, own-job for non-full); **`POST /jobs` = `jobs:edit_self`** (techs create jobs source-less; form sets `assigned_to=self` → they own it); **DELETE + partner ops = `jobs:full`**. `/me` returns `permissions_resolved`; Option B hides the source picker on the create form (web + Android) when `jobs!=full`. **2026-06-07:** Dispatch now sends the dispatcher's real `navigator.geolocation` (real ETA) when available, or omits coords (no fake `0,0`) — backend skips ETA gracefully. Prior: 2026-06-06 earnings-review banner. |
+| `last_verified` | 2026-12-04 · QA#1-57 fixes in code (not deployed): fixed: QA#1 (not tested: needs deploy), QA#2 (not tested: needs deploy), QA#19 (not tested on Android yet (emulator sign-in pending)), QA#20 (not tested: needs deploy), QA#40 (web build OK, not click-tested yet; not tested on Android yet (emulator sign-in pending)), QA#42 (not tested: needs deploy), QA#43 (web build OK, not click-tested yet); still open: QA#21, QA#41 (awaiting David's decision). Prior: 2026-12-04 · re-verified vs staging code (QA pass). FIXED since last write: Dispatch real geolocation (no 0,0), web Delete role-gated, web Send To picks any recipient (P2.36, notify-tech honors tech_id + 'both'). Added QA#1, 2, 40, 41, 42, 43, 69, 71, 72, 73, 101, 102, 103, 104, 105, 106 and the Jobs-list items QA#19, 20, 21, 70, 97, 98, 99 (all OPEN). Corrected out-of-date lines: permissions visibility (old line 384) and send-to-tech route/body/parity (old lines 404-409). Prior: 2026-07-06 · P2.1c (David field report): Android Source column shows `job_source_name ?: ad_channel_name ?: "My Company"` (own-company jobs were rendering blank) — mirrors web; locked by Maestro `regression_job_source`. Prior same day: P2.1b (David's P2.1 emulator review): Android Assigned row shows the tech/roster name via flat `roster_tech_name` (was blank for roster techs); removed the duplicate top-bar status icon; Dispatch icon mirrors web visibility (dropped the `cust_phone` gate). Locked by Maestro `regression_job_assign`. Prior: 2026-06-07 · Granular permissions Phase 2 Batch 2b: jobs own-scope enforcement. List (`GET /jobs`,`/today`) own-filtered for `jobs=edit_self` (technician sees ONLY assigned jobs); `GET/:id` + all writes/actions/parts gated `requireJobOwnership` (view/edit_self, own-job for non-full); **`POST /jobs` = `jobs:edit_self`** (techs create jobs source-less; form sets `assigned_to=self` → they own it); **DELETE + partner ops = `jobs:full`**. `/me` returns `permissions_resolved`; Option B hides the source picker on the create form (web + Android) when `jobs!=full`. **2026-06-07:** Dispatch now sends the dispatcher's real `navigator.geolocation` (real ETA) when available, or omits coords (no fake `0,0`) — backend skips ETA gracefully. Prior: 2026-06-06 earnings-review banner. |
 
 ### load_sequence
 
@@ -74,8 +74,8 @@ Each action carries: label · section · actors · purpose · visibility · prec
 - **end_state:** Status badge shows En Route; customer receives ETA SMS.
 - **failure_modes:** `validation-reject` (400 "Customer has no phone number", web only, since it skips the gate)
 - **parity:** PARTIAL, web omits the phone-presence gate; web hardcodes location 0,0 so ETA always falls back to "shortly."
-- **status:** PARTIAL
-- **status_note:** Web sends 0,0 location → ETA degraded; web opens dialog even with no phone → backend 400.
+- **status:** PARTIAL (old issues FIXED; QA#105 open)
+- **status_note:** Web sends 0,0 location → ETA degraded; web opens dialog even with no phone → backend 400. **2026-12-04 QA pass:** Old issues FIXED: web sends the dispatcher's real `navigator.geolocation` or omits coords (JobDetail.jsx:459-478); the phone gate was dropped on Android (P2.1b) so both show the icon for unscheduled/scheduled. The `request_body`/`parity` lines above are history. **QA#105 (OPEN, low):** the web confirm reads `jobData.customer_name`, which `GET /jobs/:id` does not return (it sends `cust_first`/`cust_last`), so it always says "Dispatch tech to the customer?" (JobDetail.jsx:1523).
 
 ### `job-detail.arrived`
 - **label:** CheckCircle / LocationOn icon ("Arrived")
@@ -92,7 +92,7 @@ Each action carries: label · section · actors · purpose · visibility · prec
 - **failure_modes:** none functional
 - **parity:** PARTIAL, web lacks the confirmation dialog.
 - **status:** PARTIAL
-- **status_note:** Web fires immediately with no confirm; Android confirms first.
+- **status_note:** Web fires immediately with no confirm; Android confirms first. **2026-12-04 QA pass:** Still OPEN (JobDetail.jsx:481-489 fires immediately; Android confirms, JobScreens.kt:1453). Tagged **QA#103**. Std: A.
 
 ### `job-detail.edit`
 - **label:** Pencil
@@ -124,8 +124,8 @@ Each action carries: label · section · actors · purpose · visibility · prec
 - **end_state:** Job archived; list updated.
 - **failure_modes:** `permission-403` (technician hitting it, neither UI hides it by role)
 - **parity:** MATCH
-- **status:** PARTIAL
-- **status_note:** Button not role-gated client-side; a technician sees it and gets a 403. **Verified (Phase 2):** this is a *shared* wart, NOT a web↔Android divergence, Android's top-bar Delete (JobScreens.kt:1426) is unconditional too. Mirroring would mean leaving it; hiding it on web only would diverge. Stays PARTIAL (shared UX gap), not touched this commit.
+- **status:** PARTIAL (web FIXED, Android open)
+- **status_note:** Button not role-gated client-side; a technician sees it and gets a 403. **Verified (Phase 2):** this is a *shared* wart, NOT a web↔Android divergence, Android's top-bar Delete (JobScreens.kt:1426) is unconditional too. Mirroring would mean leaving it; hiding it on web only would diverge. Stays PARTIAL (shared UX gap), not touched this commit. **2026-12-04 QA pass:** PARTLY FIXED: web now hides the trash icon unless `can('jobs','full')` (JobDetail.jsx:778), matching `DELETE /jobs/:id` = `jobs:full` (jobs.js:1200). **QA#104 (OPEN):** Android Delete is still unconditional (JobScreens.kt:1457) and a tech's 403 is swallowed. Std: W.
 
 ### `job-detail.status`
 - **label:** Status badge / chip — the single status control (P2.1b removed the duplicate Android top-bar status icon; the inline badge remains the one way to change status)
@@ -142,7 +142,7 @@ Each action carries: label · section · actors · purpose · visibility · prec
 - **failure_modes:** none, web completion no longer bypasses the >100% guard or the parts/CC inputs; it routes through Path B exactly like Android.
 - **parity:** MATCH (Phase 1), both surfaces route completion through `/complete` (guard + parts/CC); non-completed transitions share `/status`.
 - **status:** OK
-- **status_note:** Phase 1 (2026-05-31): web's Status modal "Completed" opens the Complete modal (Path B) instead of posting to `/status`, so web vs Android now produce the same profit numbers. Caveat: Path A's `inventory-deduct`/`membership-advance`/source-`sms` are not replicated in Path B on either surface (backend follow-up).
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#43 fixed in code 2026-12-04 (not yet deployed): web hides Send Receipt, Cancel and Completed on completed, cancelled and deleted jobs; web build OK, not click-tested yet. Phase 1 (2026-05-31): web's Status modal "Completed" opens the Complete modal (Path B) instead of posting to `/status`, so web vs Android now produce the same profit numbers. Caveat: Path A's `inventory-deduct`/`membership-advance`/source-`sms` are not replicated in Path B on either surface (backend follow-up).
 
 ### `job-detail.banner-received`
 - **label:** "Received from {company}" banner
@@ -157,9 +157,9 @@ Each action carries: label · section · actors · purpose · visibility · prec
 - **side_effects:** none
 - **end_state:** Banner visible.
 - **failure_modes:** none
-- **parity:** MATCH
-- **status:** OK
-- **status_note:** n/a
+- **parity:** MATCH in code shape, but both read the wrong field meaning (QA#40).
+- **status:** OK (QA#40 fixed in code 2026-12-04, not yet deployed; was BROKEN). Earlier: BROKEN
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#40 fixed in code 2026-12-04 (not yet deployed): sender/receiver test is now sent_to vs my company on both apps (detail and list); web build OK, not click-tested yet; not tested on Android yet (emulator sign-in pending). **2026-12-04 QA pass:** **QA#40 (OPEN, verified B):** `send-to-partner` sets `sent_by_company_id` to the SENDER itself (jobs.js:1655-1664), so the sender's copy has `sent_by` set. Android treats sender as `sent_by == null` (JobScreens.kt:2404), so the sender sees "Received from <self>"; web shows both banners (JobDetail.jsx:808,826). Correct test on both: sender = `sent_by_company_id == my company`.
 ### `job-detail.banner-sent-confirm`
 - **label:** "Sent to {company}" banner + Confirm / Dispute
 - **section:** banners
@@ -173,9 +173,9 @@ Each action carries: label · section · actors · purpose · visibility · prec
 - **side_effects:** `update-record` (partner_status resolved), `push`
 - **end_state:** Partner status confirmed or disputed.
 - **failure_modes:** none
-- **parity:** MATCH
-- **status:** OK
-- **status_note:** n/a
+- **parity:** BROKEN on both (QA#40).
+- **status:** OK (QA#40 fixed in code 2026-12-04, not yet deployed; was BROKEN). Earlier: BROKEN
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#40 fixed in code 2026-12-04 (not yet deployed): sender/receiver test is now sent_to vs my company on both apps (detail and list); web build OK, not click-tested yet; not tested on Android yet (emulator sign-in pending). **2026-12-04 QA pass:** **QA#40 (OPEN):** Android sender never sees Confirm/Dispute (wrong sender test). Web shows Confirm/Dispute to anyone with `sent_to_company_id` + `partner_status` (JobDetail.jsx:808-823), so the RECEIVER also gets the buttons and they 404 (route needs the sender-owned job).
 ### `job-detail.badge-source`
 - **label:** Source badge (icon + label + commission line)
 - **section:** banners
@@ -191,7 +191,7 @@ Each action carries: label · section · actors · purpose · visibility · prec
 - **failure_modes:** none
 - **parity:** PARTIAL, Android shows resolved commission %; web does not.
 - **status:** PARTIAL
-- **status_note:** Web omits the commission line entirely.
+- **status_note:** Web omits the commission line entirely. **2026-12-04 QA pass:** Still OPEN (Android JobScreens.kt:1625; web has no badge). Tagged **QA#73** (Source/commission badge missing on W).
 
 ### `job-detail.banner-membership`
 - **label:** Membership banner
@@ -224,7 +224,7 @@ Each action carries: label · section · actors · purpose · visibility · prec
 - **failure_modes:** none on Android
 - **parity:** ANDROID-ONLY, web has no completion banner/sheet and never calls these endpoints.
 - **status:** PARTIAL
-- **status_note:** Web orphans `GET /jobs/:id/completion` and `POST /jobs/:id/completion/confirm`.
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#40 fixed in code 2026-12-04 (not yet deployed): sender/receiver test is now sent_to vs my company on both apps (detail and list); web build OK, not click-tested yet; not tested on Android yet (emulator sign-in pending). Web orphans `GET /jobs/:id/completion` and `POST /jobs/:id/completion/confirm`. **2026-12-04 QA pass:** Still OPEN: `api.js:260,263` define the calls but JobDetail.jsx never uses them. Tagged **QA#73**. Android's share uses the wrong sender test (`sent_by == null`, JobScreens.kt:1670), so each side sees the other's share (**QA#40**).
 
 ### `job-detail.banner-earnings-review`
 - **label:** "Earnings pending review" banner + Approve Earnings button
@@ -257,8 +257,8 @@ Each action carries: label · section · actors · purpose · visibility · prec
 - **end_state:** Reminder method saved.
 - **failure_modes:** none
 - **parity:** MATCH
-- **status:** OK
-- **status_note:** Phase 2 (2026-06-01): web now sends `{reminder_method: value || 'default'}` (JobDetail.jsx:513), fixing the wrong key + the `''` value. Minor remaining (not a defect): web shows the selector even without a scheduled date.
+- **status:** PARTIAL (visibility, QA#103)
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#1 fixed in code 2026-12-04 (not yet deployed): joby.js skips negative-delay rules at the trigger, so only the cron sends the reminder; not tested: needs deploy. QA#2 fixed in code 2026-12-04 (not yet deployed): cron formats the reminder time in the job time zone, with a zone label; not tested: needs deploy. Phase 2 (2026-06-01): web now sends `{reminder_method: value || 'default'}` (JobDetail.jsx:513), fixing the wrong key + the `''` value. Minor remaining (not a defect): web shows the selector even without a scheduled date. **2026-12-04 QA pass:** Save still works. **QA#103 (OPEN, low):** web shows the selector always (JobDetail.jsx:852); Android only when scheduled and not yet sent. The reminder itself is broken, see `job-detail.qa1-double-reminder` and `job-detail.qa2-reminder-utc`.
 
 ### `job-detail.scheduled-display`
 - **label:** Scheduled date/time
@@ -323,7 +323,7 @@ Each action carries: label · section · actors · purpose · visibility · prec
 - **failure_modes:** none
 - **parity:** ANDROID-ONLY, web has no linked-job card (web `linked_job_*` fields unused).
 - **status:** PARTIAL
-- **status_note:** Web missing this card.
+- **status_note:** Web missing this card. **2026-12-04 QA pass:** Still OPEN (Android JobScreens.kt:1846-1853; web never reads `linked_job_*`, though `GET /jobs/:id` returns them). Tagged **QA#73** (also Go-Back/Follow-Up links and ticket number missing on W).
 
 ### `job-detail.navigate-site`
 - **label:** Navigate (Job Site)
@@ -357,7 +357,7 @@ Each action carries: label · section · actors · purpose · visibility · prec
 - **failure_modes:** none
 - **parity:** PARTIAL, Android renders job line_items here; web shows line items inside the Invoice card instead (different data source).
 - **status:** PARTIAL
-- **status_note:** Job line_items vs invoice line_items are different sets; surfaces show different things.
+- **status_note:** Job line_items vs invoice line_items are different sets; surfaces show different things. **2026-12-04 QA pass:** Still OPEN (Android JobScreens.kt:1873; web shows invoice items at JobDetail.jsx:1048). Tagged **QA#73**.
 
 ### `job-detail.notes`
 - **label:** Notes editor (auto-save)
@@ -373,15 +373,15 @@ Each action carries: label · section · actors · purpose · visibility · prec
 - **end_state:** Notes saved.
 - **failure_modes:** none
 - **parity:** MATCH
-- **status:** OK
-- **status_note:** Phase 2 (2026-06-01): web notes auto-save switched from `PATCH /jobs/:id` (404) to `PUT /jobs/:id {notes}` via `jobsApi.update` (JobDetail.jsx:520).
+- **status:** PARTIAL (QA#71)
+- **status_note:** Phase 2 (2026-06-01): web notes auto-save switched from `PATCH /jobs/:id` (404) to `PUT /jobs/:id {notes}` via `jobsApi.update` (JobDetail.jsx:520). **2026-12-04 QA pass:** **QA#71 (OPEN):** Android sends `notes: null` when blank (JobScreens.kt:287) and `PUT /jobs/:id` uses `COALESCE($15, notes)`, so Android can't clear notes. Std: W.
 
 ### `job-detail.permissions`
 - **label:** Tech / Partner permissions (read-only "Your Permissions" or editable "Partner Permissions")
 - **section:** permissions
 - **actors:** owner, office (editor); partner (read-only view)
 - **purpose:** On a shared job, control which actions the receiving tech may perform (notes/payments/photos/parts/edit/cancel/history).
-- **visibility:** Both: editable "Partner Permissions" card when `sent_to_company_id != null && sent_by_company_id == null` (you sent the job to a partner). (Phase 2 C4: web added the toggle card, mirroring Android JobScreens.kt:1870.) Android also has a read-only "Your Permissions" card on the receiver side (`sent_by_company_id != null`), still Android-only, minor.
+- **visibility:** Both: editable "Partner Permissions" card when `sent_to_company_id != null && sent_by_company_id == null`. **OUT OF DATE (corrected 2026-12-04):** that test assumed the sender's `sent_by_company_id` is null, but `send-to-partner` sets it to the sender (jobs.js:1655-1664), so the card does not render for the real sender (QA#40). (Phase 2 C4: web added the toggle card, mirroring Android JobScreens.kt:1870.) Android also has a read-only "Your Permissions" card on the receiver side (`sent_by_company_id != null`), still Android-only, minor.
 - **precondition:** Partner-shared job (sender side).
 - **confirm:** n/a
 - **route_chain:** Both: `PUT /jobs/:id` (updateJob, `{tech_permissions}`).
@@ -389,9 +389,9 @@ Each action carries: label · section · actors · purpose · visibility · prec
 - **side_effects:** `update-record`, `permission-gate`
 - **end_state:** Permissions saved on the shared job; gates (e.g. `canViewHistory`) reflect after reload.
 - **failure_modes:** none
-- **parity:** MATCH, both render an editable toggle card with the same 6 keys + defaults (view_history default-allow, others default-deny) and PUT `{tech_permissions}`.
-- **status:** OK
-- **status_note:** Phase 2 C4 (2026-06-01): web now renders a toggle-per-key "Partner Permissions" card (JobDetail.jsx:~1125, gated `sent_to && !sent_by`, `Toggle` → `handleTechPermToggle` → `jobsApi.update` PUT → `refetch`). Keys + editor defaults mirror Android (`TECH_PERM_KEYS`), so `view_history` matches the Commit-2 `canViewHistory` gate. Web `techPerms` init normalized to the same 6 keys (dropped the legacy `add_parts`).
+- **parity:** BROKEN on both (QA#42 save ignored, QA#40 gate). Shape: both render an editable toggle card with the same 6 keys + defaults (view_history default-allow, others default-deny) and PUT `{tech_permissions}`.
+- **status:** OK (QA#40, QA#42 fixed in code 2026-12-04, not yet deployed; was BROKEN). Earlier: BROKEN (QA#42 + QA#40)
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#40 fixed in code 2026-12-04 (not yet deployed): sender/receiver test is now sent_to vs my company on both apps (detail and list); web build OK, not click-tested yet; not tested on Android yet (emulator sign-in pending). QA#42 fixed in code 2026-12-04 (not yet deployed): B PUT /jobs/:id writes tech_permissions for the sender (needs jobs:full); not tested: needs deploy. Phase 2 C4 (2026-06-01): web now renders a toggle-per-key "Partner Permissions" card (JobDetail.jsx:~1125, gated `sent_to && !sent_by`, `Toggle` → `handleTechPermToggle` → `jobsApi.update` PUT → `refetch`). Keys + editor defaults mirror Android (`TECH_PERM_KEYS`), so `view_history` matches the Commit-2 `canViewHistory` gate. Web `techPerms` init normalized to the same 6 keys (dropped the legacy `add_parts`). **2026-12-04 QA pass:** Downgraded from OK. **QA#42 (OPEN, verified):** `PUT /jobs/:id` does not read `tech_permissions` (jobs.js:759-772), and no route changes them after sending, so the toggles do nothing on both apps. Fix in B. **QA#40:** the card's gate `sent_to && !sent_by` (JobDetail.jsx:1186, JobScreens.kt:1940) never passes for the real sender because B sets `sent_by` = sender.
 
 ### `job-detail.send-to-tech`
 - **label:** "Send To" / "📤 Send to Tech"
@@ -401,14 +401,14 @@ Each action carries: label · section · actors · purpose · visibility · prec
 - **visibility:** hidden when status deleted/cancelled
 - **precondition:** A recipient exists.
 - **confirm:** n/a
-- **route_chain:** Android (3 paths): roster → `notifyRosterTech`; app-user → `notifyAppUserTech`; partner → `POST /jobs/:id/send-to-partner`. Web: partner → `POST /jobs/:id/send-to-partner`; else → `POST /roster-techs/notify-tech` (roster-techs.js 71).
-- **request_body:** Web notify-tech: `{job_id, tech_id, method}`, **backend ignores `tech_id`**, derives tech from job.assigned_*.
+- **route_chain:** Both: partner → `POST /jobs/:id/send-to-partner`; team member / roster tech → `POST /roster-techs/notify-tech` with the picked recipient (roster-techs.js:71). (Corrected 2026-12-04; the old text said web always notified only the assigned tech.)
+- **request_body:** Web notify-tech: `{job_id, tech_id, tech_type, method}`; backend now resolves the PICKED recipient from `tech_id`/`tech_type` and falls back to the assigned tech only when none is given (P2.36). `method` ∈ sms/email/both. Send-to-partner: `{partner_company_id, tech_permissions}` (web also sends `connection_id`, `notes`, which are ignored, QA#101).
 - **side_effects:** `sms-tech`/`email`/`push`; partner path: `partner-visibility`, `ownership-transfer`
 - **end_state:** Recipient notified; partner path shares the job.
-- **failure_modes:** none fatal, web can't notify an *unassigned* roster tech the way Android's picker can.
-- **parity:** PARTIAL, Android distinguishes 3 recipient types; web treats assigned tech as a roster_tech and always hits notify-tech.
-- **status:** PARTIAL
-- **status_note:** `tech_id` accepted but ignored by `notify-tech`; recipient is always the job's currently-assigned actor.
+- **failure_modes:** none fatal. (Old: "web can't notify an unassigned roster tech" is FIXED by P2.36.) Partner permission sets differ (QA#41).
+- **parity:** PARTIAL, both distinguish user / roster / partner now; differences left are the partner permission grant (QA#41), ignored extra fields (QA#101) and chip filtering (QA#103).
+- **status:** PARTIAL (old gap FIXED; QA#41, QA#101, QA#103 open)
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#41 still OPEN, awaiting David's decision. (History: `tech_id` used to be ignored by `notify-tech`.) **2026-12-04 QA pass:** Old gap FIXED (P2.36): web lists self, team, roster and partners (JobDetail.jsx:270-295) and sends `tech_id` + `tech_type`, which `notify-tech` now honors (roster-techs.js:76,101-109); it also accepts `'both'`. **QA#41 (OPEN):** Android send-to-partner grants all permissions true incl. `edit_details`/`cancel_job` (JobScreens.kt:2377-2381); web grants conservative ones plus legacy `add_parts` (JobDetail.jsx:500-503). Std: W. **QA#101 (OPEN):** web sends `connection_id`/`notes`, ignored by send-to-partner (jobs.js:1611). **QA#103 (OPEN, low):** Android only shows chips that have a phone/email.
 
 ### `job-detail.estimates`
 - **label:** Create Estimate / + Add Estimate / estimate cards
@@ -440,8 +440,8 @@ Each action carries: label · section · actors · purpose · visibility · prec
 - **end_state:** Invoice created/opened; charge added.
 - **failure_modes:** none
 - **parity:** PARTIAL, web has an inline Add-Charge line-item modal; Android adds items on the invoice screen instead.
-- **status:** OK
-- **status_note:** n/a
+- **status:** PARTIAL
+- **status_note:** **2026-12-04 QA pass:** Downgraded from OK: **QA#73** lists inline Add Charge as missing on A (OPEN).
 ### `job-detail.profit-override`
 - **label:** Profit Allocation Edit (Source% / Tech%)
 - **section:** profit-allocation
@@ -456,8 +456,8 @@ Each action carries: label · section · actors · purpose · visibility · prec
 - **end_state:** Override saved; completion uses it.
 - **failure_modes:** none (uses PUT, which exists)
 - **parity:** WEB-ONLY, Android Job Detail has no override card (override may live in profit simulator / pay settings, not on this screen).
-- **status:** OK
-- **status_note:** Functional on web; Android lacks the on-screen equivalent.
+- **status:** PARTIAL
+- **status_note:** Functional on web; Android lacks the on-screen equivalent. **2026-12-04 QA pass:** Downgraded from OK: **QA#73** lists Profit override as missing on A (OPEN).
 
 ### `job-detail.photos`
 - **label:** Before / After photos (capture / view / delete)
@@ -473,8 +473,8 @@ Each action carries: label · section · actors · purpose · visibility · prec
 - **end_state:** Photos appear in Before/After columns.
 - **failure_modes:** none
 - **parity:** MATCH, both upload with query params + purpose to `/uploads` and read back via `GET /uploads?purpose=`, splitting before/after.
-- **status:** OK
-- **status_note:** Phase 2 (2026-06-01): web upload now sends `{entity_type:'job', entity_id, purpose:'${type}_photo'}` as **query** params (JobDetail.jsx:~552) and reads back via `loadPhotos()` GET `/uploads?...purpose=` (JobDetail.jsx:~537), mirroring Android `getUploads` (JobScreens.kt:262-263). The dead `/jobs/:id/photos` call and `jobData.before_photos/after_photos` reads are removed. (Per-photo delete still web-absent, minor, separate.)
+- **status:** PARTIAL (QA#72)
+- **status_note:** Phase 2 (2026-06-01): web upload now sends `{entity_type:'job', entity_id, purpose:'${type}_photo'}` as **query** params (JobDetail.jsx:~552) and reads back via `loadPhotos()` GET `/uploads?...purpose=` (JobDetail.jsx:~537), mirroring Android `getUploads` (JobScreens.kt:262-263). The dead `/jobs/:id/photos` call and `jobData.before_photos/after_photos` reads are removed. (Per-photo delete still web-absent, minor, separate.) **2026-12-04 QA pass:** **QA#72 (OPEN):** Android deletes in one tap with no confirm (JobScreens.kt:2065,2104 → `deletePhoto`, also removes from Cloudinary); web has no photo delete. Add a confirm on A and delete on W.
 
 ### `job-detail.parts`
 - **label:** Add Part / parts list / per-part delete
@@ -490,8 +490,8 @@ Each action carries: label · section · actors · purpose · visibility · prec
 - **end_state:** Parts list updated.
 - **failure_modes:** none
 - **parity:** MATCH
-- **status:** OK
-- **status_note:** Web appends locally without refetch (optimistic-leaning) but functionally correct.
+- **status:** PARTIAL (QA#102)
+- **status_note:** Web appends locally without refetch (optimistic-leaning) but functionally correct. **2026-12-04 QA pass:** **QA#102 (OPEN, low):** web Add Parts has no status gate (JobDetail.jsx:1229-1235), so it shows on deleted/cancelled jobs. Std: A.
 
 ### `job-detail.charge-payment`
 - **label:** Charge Payment / 💳 Charge Payment
@@ -507,8 +507,8 @@ Each action carries: label · section · actors · purpose · visibility · prec
 - **end_state:** Payment recorded against the invoice; balance/status reflect.
 - **failure_modes:** none
 - **parity:** MATCH, both record the invoice payment via `POST /invoices/:id/payment`, gated on an unpaid invoice.
-- **status:** OK
-- **status_note:** Phase 2 (2026-06-01): web `handleChargePayment` (JobDetail.jsx:519) posts `{method, amount}` to `/invoices/${jobInvoice.id}/payment` (reuses the same endpoint Android uses), button gated on an unpaid invoice (JobDetail.jsx:1196), success refetches job + reloads `jobInvoice`. The broken estimate `collect-deposit` path was abandoned (that remains a separate, untouched estimate-deposit feature).
+- **status:** PARTIAL (QA#102)
+- **status_note:** Phase 2 (2026-06-01): web `handleChargePayment` (JobDetail.jsx:519) posts `{method, amount}` to `/invoices/${jobInvoice.id}/payment` (reuses the same endpoint Android uses), button gated on an unpaid invoice (JobDetail.jsx:1196), success refetches job + reloads `jobInvoice`. The broken estimate `collect-deposit` path was abandoned (that remains a separate, untouched estimate-deposit feature). **2026-12-04 QA pass:** **QA#102 (OPEN, low):** web gate is invoice-unpaid + `payments_refunds:edit_self` only (JobDetail.jsx:1236), so Charge Payment shows on deleted/cancelled jobs. Std: A.
 
 ### `job-detail.send-receipt`
 - **label:** Send Receipt / 📧 Send Receipt
@@ -531,7 +531,7 @@ Each action carries: label · section · actors · purpose · visibility · prec
 - **section:** final-actions
 - **actors:** owner, office
 - **purpose:** Cancel the job; remove from tech view, keep editable by office.
-- **visibility:** when status not deleted/cancelled
+- **visibility:** web: when status not deleted/cancelled (so it shows on completed, QA#43); Android: hidden on completed too
 - **precondition:** n/a
 - **confirm:** Android: status sheet path. Web: direct.
 - **route_chain:** `POST /jobs/:id/status {status:'cancelled'}`
@@ -540,8 +540,8 @@ Each action carries: label · section · actors · purpose · visibility · prec
 - **end_state:** Job cancelled.
 - **failure_modes:** none
 - **parity:** MATCH
-- **status:** OK
-- **status_note:** n/a
+- **status:** OK (QA#43 fixed in code 2026-12-04, not yet deployed; was PARTIAL). Earlier: PARTIAL (QA#43)
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#43 fixed in code 2026-12-04 (not yet deployed): web hides Send Receipt, Cancel and Completed on completed, cancelled and deleted jobs; web build OK, not click-tested yet. **2026-12-04 QA pass:** **QA#43 (OPEN):** web hides Cancel only for deleted/cancelled (JobDetail.jsx:697,1251), so a COMPLETED job can be cancelled. Std: A (JobScreens.kt:2181-2204).
 ### `job-detail.restore`
 - **label:** ♻️ Restore
 - **section:** final-actions
@@ -564,7 +564,7 @@ Each action carries: label · section · actors · purpose · visibility · prec
 - **section:** final-actions
 - **actors:** tech-user (submit), owner (review/approve)
 - **purpose:** Lock in the job outcome and trigger profit allocation. The money spine's terminal action.
-- **visibility:** hidden when status deleted/cancelled/completed (android)
+- **visibility:** Android: hidden when status deleted/cancelled/completed. Web: ALWAYS shown (QA#43)
 - **precondition:** Backend runs profit pre-check; over-allocation blocks.
 - **confirm:** n/a
 - **route_chain:** Android: navigate `CompleteJobScreen` → `POST /jobs/:id/complete`. Web (Phase 1): Complete modal, for partner jobs renders the same parts/CC form → `POST /jobs/:id/complete` with the full split body; non-partner sends `{notes?}`.
@@ -573,8 +573,8 @@ Each action carries: label · section · actors · purpose · visibility · prec
 - **end_state:** Status completed (paid+owner) / pending-review (paid+non-owner) / holding (unpaid); profit allocated across source/tech/company.
 - **failure_modes:** `validation-reject` (400 "Profit allocation conflict" when source%+tech%>100, pre-check guard, jobs.js 1203–1216).
 - **parity:** MATCH (Phase 1), web captures parts/CC for partner jobs and sends the same body as Android; the three-slice engine sees identical inputs.
-- **status:** OK
-- **status_note:** Phase 1 (2026-05-31): web Complete modal now renders the partner parts/CC form + live split calc; money math from web matches Android. The >100% guard runs in `/complete` (Path B); web's Status modal "Completed" now also routes to Path B (see `job-detail.status`).
+- **status:** BROKEN (QA#43)
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#43 fixed in code 2026-12-04 (not yet deployed): web hides Send Receipt, Cancel and Completed on completed, cancelled and deleted jobs; web build OK, not click-tested yet. Phase 1 (2026-05-31): web Complete modal now renders the partner parts/CC form + live split calc; money math from web matches Android. The >100% guard runs in `/complete` (Path B); web's Status modal "Completed" now also routes to Path B (see `job-detail.status`). **2026-12-04 QA pass:** **QA#43 (OPEN, money):** web '✅ Completed' has no status gate (JobDetail.jsx:1261-1264), so completed, cancelled and deleted jobs can be completed again: re-runs earnings and the `job_completed` automation (possible second customer message) and can revive a cancelled job. Std: A. **QA#105:** web always shows "Job completed!" (JobDetail.jsx:403) even when B held it (see Complete Job).
 
 ### `job-detail.signature`
 - **label:** Signature pad (web), REMOVED
@@ -607,8 +607,65 @@ Each action carries: label · section · actors · purpose · visibility · prec
 - **end_state:** Tab content shown; message sent.
 - **failure_modes:** none. Web Messages send fixed (2026-05-31, [SMS-CONV]); empty-thread start disabled on both surfaces (parity-matched). History role-gating fixed (Phase 2).
 - **parity:** MATCH, messaging matches Android (convId from message objects), and History is now role-gated on web too.
-- **status:** OK
-- **status_note:** Phase 2 (2026-06-01): web now computes `canViewHistory = !isTech || tech_permissions.view_history !== false` (JobDetail.jsx:~676, mirroring Android JobScreens.kt:1438) and hides both the History tab button and panel for techs without permission. The earlier [SMS-CONV] messaging fix already resolved; this clears the last History divergence.
+- **status:** PARTIAL (QA#69, QA#106)
+- **status_note:** Phase 2 (2026-06-01): web now computes `canViewHistory = !isTech || tech_permissions.view_history !== false` (JobDetail.jsx:~676, mirroring Android JobScreens.kt:1438) and hides both the History tab button and panel for techs without permission. The earlier [SMS-CONV] messaging fix already resolved; this clears the last History divergence. **2026-12-04 QA pass:** **QA#69 (OPEN):** web History tab's Notes/Photos show the CURRENT job's notes and photos; Android shows past jobs' (B intent) (JobDetail.jsx:1271-1300). Std: A. **QA#106 (OPEN, low):** history dates are not in the job's time zone on either app.
+
+### `job-detail.qa1-double-reminder`
+- **label:** Customer appointment reminder (sent twice)
+- **section:** reminder-row (backend)
+- **actors:** system
+- **purpose:** Send the customer ONE reminder before the job.
+- **visibility:** automatic for scheduled jobs
+- **precondition:** company `reminder_enabled` and/or the default "24h Reminder" Joby rule active
+- **confirm:** n/a
+- **route_chain:** cron `sendJobReminders` (utils/cron.js:143-236) + Joby `job_assigned` rules (utils/joby.js:120-140)
+- **request_body:** n/a
+- **side_effects:** `sms-customer` / `email` twice
+- **end_state:** Customer gets one message at assignment plus the cron reminder.
+- **failure_modes:** joby.js only defers rules with `delay_minutes > 0` (joby.js:128); a negative "before the job" delay fires right away at assignment.
+- **parity:** backend (both apps affected)
+- **status:** OK (QA#1 fixed in code 2026-12-04, not yet deployed; was BROKEN). Earlier: BROKEN
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#1 fixed in code 2026-12-04 (not yet deployed): joby.js skips negative-delay rules at the trigger, so only the cron sends the reminder; not tested: needs deploy. **QA#1 (OPEN, verified 2026-12-04).** Fix in B. Not checked: whether production (Seaside) has the 24h rule on.
+
+### `job-detail.qa2-reminder-utc`
+- **label:** Reminder time is 5h late
+- **section:** reminder-row (backend)
+- **actors:** system
+- **purpose:** State the correct appointment time in the reminder.
+- **visibility:** every cron reminder
+- **precondition:** n/a
+- **confirm:** n/a
+- **route_chain:** cron `sendJobReminders` (utils/cron.js:179-180)
+- **request_body:** n/a
+- **side_effects:** `sms-customer` / `email` with a wrong time
+- **end_state:** Time shown in server UTC (5h late for Eastern, 4h in summer).
+- **failure_modes:** `toLocaleDateString`/`toLocaleTimeString` with no `timeZone`.
+- **parity:** backend (both apps affected). Joby messages already use the job zone via `buildVars`.
+- **status:** OK (QA#2 fixed in code 2026-12-04, not yet deployed; was BROKEN). Earlier: BROKEN
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#2 fixed in code 2026-12-04 (not yet deployed): cron formats the reminder time in the job time zone, with a zone label; not tested: needs deploy. **QA#2 (OPEN, verified 2026-12-04).** Fix in B: format in the job's `effective_timezone`.
+
+### `job-detail.jobs-list-qa` (Jobs list, parked here: the Jobs list has no map page of its own)
+- **label:** Jobs list filters, paging and cards
+- **section:** jobs-list (entry screen)
+- **actors:** office, owner, tech-user
+- **purpose:** Find and open jobs.
+- **visibility:** Jobs tab
+- **precondition:** n/a
+- **confirm:** n/a
+- **route_chain:** `GET /jobs?...`
+- **request_body:** n/a
+- **side_effects:** read
+- **end_state:** Filtered job list.
+- **failure_modes:** see QA items below
+- **parity:** PARTIAL. All OPEN as of 2026-12-04 (from the QA list, not each re-checked by hand):
+  - **QA#19** Android status filter has no Unscheduled. Std: W. (atlas id `qa19-status-filter`, now OK: QA#19 fixed in code 2026-12-04, not yet deployed; Android status filter has Unscheduled; not tested on Android yet (emulator sign-in pending))
+  - **QA#20** neither tech filter includes roster techs. (`qa20-tech-filter`, now OK: QA#20 fixed in code 2026-12-04, not yet deployed; B also matches assigned_roster_tech_id, web and Android list roster techs; not tested: needs deploy)
+  - **QA#21** job filter defaults differ; **QA#98** default date chip W All, A Today. (`qa21-filter-defaults`, partial; QA#21 still OPEN, awaiting David's decision)
+  - **QA#70** Android has no paging; search only filters the first 50 loaded (JobScreens.kt:187-198,843-853). Std: W. (`qa70-paging`, broken)
+  - **QA#97** Android received-from-partners filter drops all other filters. Std: W. (`qa97-received-filter`, partial)
+  - **QA#99** Android cards show no tech for roster-assigned jobs (`job.techName`, JobScreens.kt:1117). Std: W. (`qa99-card-tech`, partial)
+- **status:** PARTIAL
+- **status_note:** Added 2026-12-04 QA pass.
 
 ---
 

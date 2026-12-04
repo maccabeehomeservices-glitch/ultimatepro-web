@@ -16,10 +16,10 @@
 | `route_web` | `/reports` → `Reports` (Reports.jsx, 597 lines) + actor pages `/reports/team/:userId` (TeamReport.jsx), `/reports/roster/:id` (RosterReport), `/reports/source/:id` (SourceReport) |
 | `primary_actors` | owner, manager |
 | `purpose` | Business reporting. **Divergent by surface:** web is a 4-tab analytics module (Revenue / Job Sources / Timesheets / Partners) with date-range controls, partner report send, and per-actor pay statements that can be sent as a shareable hosted report; Android is a single dashboard-style screen (revenue / jobs / calls / top-techs / sources cards) with three CSV exports and a timesheet shortcut. |
-| `last_verified` | 2026-07-06 · P2.1h/F9: web `/reports` (+ `/reports/team|roster|source/:id`) now route-gated by `RequirePermission section=reports level=view` (mirrors the backend guard) — a technician (`reports:none`) hitting the URL directly gets a clean "Access denied" panel instead of the shell firing failing 403 fetches; Sidebar + mobile BottomNav hide the Reports item via `can(reports,view)`. Prior: 2026-06-07 · Granular permissions Phase 2 Batch 2c: all report reads now require `reports:view` (dashboard/revenue/jobs/calls/exports + actor reports tech/roster/source/partner + the `/*/send` distribution + network `/report[/send]`). Inline owner/admin/manager checks replaced by `hasPermission(reports,view)`. Carve-out: `GET /reports/tech/:userId` still allows a user to read their OWN report at `reports=none` (`req.userId===:userId`). `/earnings` + `/earnings/export` stay `accounting_earnings:view` (2a). **`/reports/self` is a COMPANY report (fetchSelfReportData by company_id), not per-user — now `reports:view` (was owner/admin).** Prior: 2026-05-31 Stage-1 audit, 79940c8. |
+| `last_verified` | 2026-12-04 · QA#1-57 fixes in code (not deployed): fixed: QA#52 (web build OK, not click-tested yet), QA#53 (tested on web (web panel); Android not tested yet (emulator sign-in pending)), QA#54 (tested on web; server half needs deploy). Prior: 2026-12-04 · re-verified vs staging code (QA pass). QA items added: #52, #53, #94 (all OPEN). Partners tab now reads `/reports/partner` (P2.34). Prior: 2026-07-06 · P2.1h/F9: web `/reports` (+ `/reports/team|roster|source/:id`) now route-gated by `RequirePermission section=reports level=view` (mirrors the backend guard) — a technician (`reports:none`) hitting the URL directly gets a clean "Access denied" panel instead of the shell firing failing 403 fetches; Sidebar + mobile BottomNav hide the Reports item via `can(reports,view)`. Prior: 2026-06-07 · Granular permissions Phase 2 Batch 2c: all report reads now require `reports:view` (dashboard/revenue/jobs/calls/exports + actor reports tech/roster/source/partner + the `/*/send` distribution + network `/report[/send]`). Inline owner/admin/manager checks replaced by `hasPermission(reports,view)`. Carve-out: `GET /reports/tech/:userId` still allows a user to read their OWN report at `reports=none` (`req.userId===:userId`). `/earnings` + `/earnings/export` stay `accounting_earnings:view` (2a). **`/reports/self` is a COMPANY report (fetchSelfReportData by company_id), not per-user — now `reports:view` (was owner/admin).** Prior: 2026-05-31 Stage-1 audit, 79940c8. |
 
 ### load_sequence
-**Web:** per-tab, Revenue `GET /reports/revenue?from&to`; Sources `GET /sources/report?date_from&date_to`; Timesheets `GET /timesheets/report?start_date&end_date&user_id`; Partners `GET /network/connections` then `GET /network/connections/:id/report`. Actor pages: `GET /reports/{tech|roster|source}/:id?from&to` → `{actor, summary, jobs, bonuses, deductions, all_time_balance}`. **Android:** `GET /reports/dashboard` + `GET /sources/report` on mount.
+**Web:** per-tab, Revenue `GET /reports/revenue?from&to`; Sources `GET /sources/report?date_from&date_to`; Timesheets `GET /timesheets/report?start_date&end_date&user_id`; Partners `GET /network/connections` then `GET /reports/partner/:connectionId?from&to` (P2.34 settlement; was `/network/connections/:id/report`). Actor pages: `GET /reports/{tech|roster|source}/:id?from&to` → `{actor, summary, jobs, bonuses, deductions, all_time_balance}`. **Android:** `GET /reports/dashboard` + `GET /sources/report` on mount.
 
 ### entry_points
 - Both: More/Settings → Reports. Web actor pages reached from Payroll drill-down (`/reports/team/:userId` etc.).
@@ -60,8 +60,8 @@
 - **end_state:** Source rows with jobs / revenue / allocation %.
 - **failure_modes:** none.
 - **parity:** PARTIAL, same endpoint both surfaces; web adds a CSV export + date range, Android renders a grouped card (and ignores date range).
-- **status:** OK
-- **status_note:** n/a
+- **status:** PARTIAL (QA#94, 2026-12-04, OPEN)
+- **status_note:** Android calls `getSourceReport()` with no dates (ReportsScreen.kt:27). Std: W.
 ### `reports.timesheets-report`
 - **label:** Timesheets
 - **section:** report-types
@@ -86,14 +86,14 @@
 - **visibility:** web Partners tab only.
 - **precondition:** active connections.
 - **confirm:** n/a
-- **route_chain:** `GET /network/connections` (list) → `GET /network/connections/:id/report?date_from&date_to` (`{summary, jobs}`)
+- **route_chain:** `GET /network/connections` (list) → `GET /reports/partner/:connectionId?from&to` (`{summary, we_sent, they_sent}`, P2.34 settlement; Reports.jsx:157). _Was the legacy `/network/connections/:id/report`._
 - **request_body:** n/a
 - **side_effects:** read-only.
 - **end_state:** Partner summary + per-job earnings.
 - **failure_modes:** none.
 - **parity:** WEB-ONLY, Android surfaces partner reports in the Network module (`PartnerReportScreen`), not the Reports screen.
 - **status:** OK
-- **status_note:** n/a
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#53 fixed in code 2026-12-04 (not yet deployed): Android and the web Network panel use /reports/partner; tested on web (web panel); Android not tested yet (emulator sign-in pending). QA#53 (2026-12-04, OPEN): Android and the web Network page still use the legacy report, so partner totals differ by screen. Std: `/reports/partner` on both.
 ### `reports.jobs-calls-toptechs`
 - **label:** Jobs / Calls / Top Technicians cards
 - **section:** report-types
@@ -124,8 +124,8 @@
 - **end_state:** Reports rescoped.
 - **failure_modes:** none.
 - **parity:** WEB-ONLY, Android Reports has no date-range control (uses dashboard defaults); the period concept appears only on the web actor pages (their own chips).
-- **status:** OK
-- **status_note:** n/a
+- **status:** PARTIAL (QA#94, 2026-12-04, OPEN)
+- **status_note:** Missing on Android. Std: W.
 ### `reports.csv-export`
 - **label:** Export CSV
 - **section:** controls
@@ -139,9 +139,9 @@
 - **side_effects:** file download.
 - **end_state:** CSV saved (web download / Android Downloads).
 - **failure_modes:** none.
-- **parity:** MATCH, both export CSVs (web per-tab; Android per-card revenue/jobs/earnings).
-- **status:** OK
-- **status_note:** n/a
+- **parity:** PARTIAL, both export CSVs (web per-tab; Android per-card revenue/jobs/earnings).
+- **status:** PARTIAL (QA#94, 2026-12-04, OPEN)
+- **status_note:** Android sends no from/to (ReportsScreen.kt:28-30, CrmRepository.kt:1265-1267), so B defaults to the last 30 days (reports.js:365-366) while the cards say This Month. Android has no timesheet CSV. Std: W.
 ### `reports.actor-pay-statement`
 - **label:** Actor pay statement (TeamReport / RosterReport / SourceReport)
 - **section:** statements
@@ -189,8 +189,8 @@
 - **end_state:** Partner report sent.
 - **failure_modes:** none observed.
 - **parity:** WEB-ONLY (on this screen), Android's partner reporting is in the Network module's `PartnerReportScreen`.
-- **status:** OK
-- **status_note:** n/a
+- **status:** OK (QA#52, QA#54 fixed in code 2026-12-04, not yet deployed; was BROKEN). Earlier: BROKEN (QA#52, 2026-12-04, OPEN)
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#52 fixed in code 2026-12-04 (not yet deployed): web partner send uses /reports/partner/:id/send; web build OK, not click-tested yet. QA#54 fixed in code 2026-12-04 (not yet deployed): B buildReport and web Network read "accepted"; tested on web; server half needs deploy. The tab shows the `/reports/partner` settlement (Reports.jsx:157), but Send calls `networkApi.sendConnectionReport` (Reports.jsx:560), the legacy PDF, which also prints no split (QA#54, network.js:400). Fix: `POST /reports/partner/:connectionId/send` (reports.js:1535).
 ---
 
 ## SCREEN-LEVEL DRIFT FLAGS
@@ -200,3 +200,5 @@
 - **Two homes for per-tech reports**, web `/reports/team/:userId` (Reports module) vs Android `/payroll/tech-report/:userId` (Payroll module); different endpoints, different shapes.
 - **`report_column_preferences` UI is UNVERIFIED**, the table + endpoints exist (per-actor-type visible_columns), and the actor jobs table is a fixed 7-column set, but no audited screen sets column preferences this pass (`SendReportModal`/`ExportReportMenu` internals not read). Likely read server-side for PDF/CSV column sets; the setter UI is unconfirmed.
 - **UNVERIFIED:** `SendReportModal` / `ExportReportMenu` exact request bodies; whether `report_column_preferences` is settable anywhere; Android `TimesheetReportScreen` specifics.
+- **QA#1-57 fix pass 2026-12-04 (in code, NOT committed or deployed):** fixed: QA#52 (web build OK, not click-tested yet), QA#53 (tested on web (web panel); Android not tested yet (emulator sign-in pending)), QA#54 (tested on web; server half needs deploy).
+- **2026-12-04 QA pass (all OPEN):** QA#52 (web partner Send emails the legacy PDF), QA#53 (partner totals from different endpoints), QA#94 (Android: no Sources date range, CSVs default to 30 days, no timesheet CSV).

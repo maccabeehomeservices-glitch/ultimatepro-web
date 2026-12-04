@@ -114,7 +114,7 @@
   <header class="mast">
     <div class="eyebrow">UltimatePro · Screen Atlas · Action-Map Schema v1</div>
     <h1>Calendar<span class="sub">Scheduled jobs over time, a date-filtered view of GET /jobs, not a real event store.</span></h1>
-    <div class="stamp">VERIFIED<br><b>2026-05-31</b><br>commit · <b>9366abe</b></div>
+    <div class="stamp">VERIFIED<br><b>2026-12-04</b><br>re-verified vs staging code (QA pass)<br>QA#38 · 115 · 119<br><b>QA#1-57 fixes in code (not deployed)</b></div>
   </header>
 
   <div class="crumb"><a href="index.html">all maps</a> · <a href="dashboard-atlas.html">dashboard</a> · <a href="customers-atlas.html">customers</a> › calendar</div>
@@ -143,6 +143,8 @@
       <li><b>Edit + Create-on-day are web-only</b>, Android's calendar is open-only (tap a job → Job Detail). Web's day modal adds per-job "Edit" (→ /jobs/:id/edit) and "+ New Job on This Day" (→ /jobs/new?date=).</li>
       <li><b>No calendar/event store</b>, the "calendar" is purely <code>GET /jobs</code> filtered by date; the <code>schedules</code> table exists but is not what this screen reads.</li>
       <li><b>UNVERIFIED:</b> none material, both components were read in full.</li>
+      <li><b>QA#1-57 fix pass 2026-12-04 (in code on staging working trees, NOT committed or deployed yet):</b> fixed: QA#38 (not tested: needs deploy). Older "OPEN" notes on this page are kept as history.</li>
+      <li><b>QA pass 2026-12-04 (all OPEN):</b> QA#38 date range uses a bare <code>to=</code> date (midnight), so Android days are mostly empty and web drops last-day-of-month jobs; QA#115 web day list shows blank customer names; QA#119 week starts Sunday on web, Monday on Android.</li>
     </ul>
   </div>
 
@@ -154,16 +156,18 @@
 
 <script>
 const SECTIONS=[
- {idx:"01",title:"Navigate",items:["range-nav","day-select"]},
+ {idx:"01",title:"Navigate",items:["range-nav","day-select","qa119-week-start"]},
  {idx:"02",title:"Open & Create",items:["job-open","job-edit","new-job-on-day"]},
 ];
 const A={
-"range-nav":{label:"Range nav",status:"ok",route:"GET /jobs?from&to",fires:"re-pull range",result:"jobs for range",caveat:"web month (limit=200) · Android single day",
- d:{purpose:"Move the visible date range.",actors:["office","owner","tech"],vis:"always",chain:[["GET","/jobs?from&to&limit=200"]],parity:"DIVERGENT, web is a month grid with prev/next chevrons + swipe (loads the whole month, limit=200); Android is a one-week strip with a 'Today' button (loads only the selected day, from=to=day). No view toggle either side."}},
-"day-select":{label:"Tap a day",status:"ok",route:"local (web) · GET /jobs day (Android)",fires:"focus a day",result:"day modal / agenda",caveat:"web modal from cached month · Android re-queries",
- d:{purpose:"Focus a single day's jobs.",actors:["office","owner","tech"],vis:"always",chain:[["GET","/jobs?from=day&to=day"]],parity:"DIVERGENT, web opens a per-day modal (data already in memory from the month load); Android re-queries the day and renders an inline agenda. Day status dots (web) colored by statusColor(status)."}},
-"job-open":{label:"Job row/card",status:"ok",route:"navigate /jobs/:id",fires:"navigate",result:"job detail",
- d:{purpose:"Open a scheduled job.",actors:["office","owner","tech"],vis:"when the focused day has jobs",chain:[],parity:"MATCH, both route a calendar job to Job Detail."}},
+"range-nav":{label:"Range nav",status:"ok",route:"GET /jobs?from&to",fires:"re-pull range",result:"jobs in range (once deployed)",caveat:"QA#38 fixed in code 2026-12-04 (not yet deployed), not tested: needs deploy · was: QA#38 to= is a bare date (midnight): A day mostly empty, W drops last-day jobs",
+ d:{purpose:"Move the visible date range.",actors:["office", "owner", "tech"],vis:"always",chain:[["GET", "/jobs?from&to&limit=200"]],parity:"UPDATE 2026-12-04: QA#38 fixed in code 2026-12-04 (not yet deployed): B jobs from/to use company-day bounds; not tested: needs deploy. Earlier: View models still DIVERGENT (web month grid, Android week strip + one day). QA#38 (OPEN, verified 2026-12-04): GET /jobs compares j.scheduled_start <= to (jobs.js:209-210) and both apps pass a bare yyyy-MM-dd as to, which means midnight. Android loads from=to=the selected day (CalendarScreen.kt:18), so it only matches jobs at exactly 00:00 and most days look empty. Web passes endOfMonth as a bare date (Calendar.jsx:31-33), so jobs after 00:00 on the last day of the month are dropped. Fix: end-of-day bound."}},
+"day-select":{label:"Tap a day",status:"ok",route:"local (web) · GET /jobs day (Android)",fires:"focus a day",result:"day modal / agenda (once deployed)",caveat:"QA#38 fixed in code 2026-12-04 (not yet deployed), not tested: needs deploy · was: QA#38 Android day query matches midnight only",
+ d:{purpose:"Focus a single day's jobs.",actors:["office", "owner", "tech"],vis:"always",chain:[["GET", "/jobs?from=day&to=day"]],parity:"UPDATE 2026-12-04: QA#38 fixed in code 2026-12-04 (not yet deployed): B jobs from/to use company-day bounds; not tested: needs deploy. Earlier: DIVERGENT, web opens a per-day modal from the month data; Android re-queries the day. QA#38 (OPEN): the Android re-query uses from=to=day, so it returns only jobs scheduled at exactly midnight. Day status dots (web) colored by statusColor(status)."}},
+"qa119-week-start":{label:"Week starts on",status:"partial",route:"UI only",fires:"layout",result:"Sun on W, Mon on A",caveat:"QA#119 W week starts Sunday, A Monday",
+ d:{purpose:"Lay out the week consistently.",actors:["office", "owner", "tech"],vis:"always",chain:[],parity:"QA#119 (OPEN, low, seen on screen). Web uses startOfWeek default (Sunday) and DAY_NAMES Sun..Sat (Calendar.jsx:11,14); Android week strip starts Monday (CalendarScreen.kt:22). Pick one."}},
+"job-open":{label:"Job row/card",status:"partial",route:"navigate /jobs/:id",fires:"navigate",result:"job detail",caveat:"QA#115 W day list shows a blank customer name",
+ d:{purpose:"Open a scheduled job.",actors:["office", "owner", "tech"],vis:"when the focused day has jobs",chain:[],parity:"Navigation MATCH. QA#115 (OPEN, low): the web day modal prints job.customer_name || job.customer?.name (Calendar.jsx:144), but GET /jobs sends cust_first/cust_last, so the name is blank."}},
 "job-edit":{label:"Edit (per job)",status:"ok",route:"navigate /jobs/:id/edit",fires:"navigate",result:"job edit form",caveat:"web day modal only",
  d:{purpose:"Jump straight to editing a scheduled job.",actors:["office","owner"],vis:"web day modal only; Android has no edit shortcut on the calendar",chain:[],parity:"WEB-ONLY, Android's day card only opens Job Detail (no inline edit)."}},
 "new-job-on-day":{label:"+ New Job on This Day",status:"ok",route:"navigate /jobs/new?date=",fires:"navigate",result:"new job, date prefilled",caveat:"web day modal only",

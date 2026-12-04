@@ -16,7 +16,7 @@
 | `route_web` | `/customers` → `Customers` (Customers.jsx, 259 lines) |
 | `primary_actors` | office, owner |
 | `purpose` | Find a customer and act on them: search, filter, open a customer, add a new one, or import a batch. The list is the entry point to Customer Detail. (Bulk delete removed — customers are permanent, P2.1l.) |
-| `last_verified` | 2026-07-07 · P2.21: Android selection-mode + delete plumbing excised at the source (VM/UI/repo/ApiService) — customers are permanent; plain tap-to-open. Prior: P2.1l Part A: customer bulk-delete/selection removed (customers permanent). Prior: 2026-05-31 · Stage-1 read-only audit · commit: 9366abe |
+| `last_verified` | 2026-12-04 · QA#1-57 fixes in code (not deployed): fixed: QA#18 (tested on web; Android not tested yet (emulator sign-in pending)), QA#24 (web build OK, not click-tested yet), QA#34 (not tested: needs a save on staging). Prior: 2026-12-04 · re-verified vs staging code (QA pass). Android list loads one page only (QA#74); W Member badge never shows (QA#112); W form drops type and extra phones/emails (QA#34); W '+' not permission-gated (QA#117); phone format inconsistent (QA#18). Prior: 2026-07-07 · P2.21: Android selection-mode + delete plumbing excised at the source (VM/UI/repo/ApiService) — customers are permanent; plain tap-to-open. Prior: P2.1l Part A: customer bulk-delete/selection removed (customers permanent). Prior: 2026-05-31 · Stage-1 read-only audit · commit: 9366abe |
 
 ### load_sequence
 `GET /customers?page&limit=50&search?&type?` → `{customers}`. Web paginates explicitly (page state + "Load more"); Android `vm.load(search)` with pull-to-refresh and an `ON_RESUME` reload.
@@ -92,8 +92,10 @@
 - **end_state:** More rows.
 - **failure_modes:** none observed.
 - **parity:** DIVERGENT, web is explicit page-increment "Load more"; Android's pagination behavior inside `vm.load` is **UNVERIFIED** (no visible load-more control).
-- **status:** OK
+- **status:** PARTIAL
 - **status_note:** n/a
+- **qa_2026-12-04:** QA#74 OPEN. The UNVERIFIED point is now settled: Android `CustomerViewModel.load` calls `repo.getCustomers(search, type)` once and keeps that page only (CustomerScreens.kt:89-99). No page param, no load-more, so the Android list stops at 50 (production has about 700). Web Load-more works (Customers.jsx:44,185-193). Std: W.
+
 ### `customers.customer-open`
 - **label:** Customer row/card
 - **section:** list
@@ -110,6 +112,7 @@
 - **parity:** MATCH, both platforms open Customer Detail on a plain tap. (P2.21: Android long-press multi-select removed at the source — VM selection state, checkbox, and `deleteCustomer`/`deleteSelectedCustomers` plumbing all excised; `repo.deleteCustomer` + `ApiService` DELETE gone.)
 - **status:** OK
 - **status_note:** Rows show Member / Returning badges (web) and a type/Member badge (Android).
+- **qa_2026-12-04:** spot-check: tap-to-open still OK on both. Row badges are wrong on web, see `customers.qa112-member-badge`.
 
 ### `customers.new-customer`
 - **label:** + New (FAB / Add)
@@ -125,8 +128,10 @@
 - **end_state:** New Customer form.
 - **failure_modes:** none.
 - **parity:** MATCH, both have a FAB/header "New".
-- **status:** OK
-- **status_note:** n/a
+- **status:** BROKEN
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#34 fixed in code 2026-12-04 (not yet deployed): web customer form sends type; extra phones/emails saved as contacts; not tested: needs a save on staging. n/a
+- **qa_2026-12-04:** QA#34 OPEN (Verified): the shared web form (CustomerForm.jsx:110-113) sends `customer_type`/`extra_phones`/`extra_emails`, but `customersApi.create` maps `type: data.type` (undefined) and drops the extras (api.js:301-315). B POST reads `type` and has no extra_* fields (customers.js:175-200). So a web-created Commercial customer saves as residential and extra phones/emails are lost. Std: A (`CustomerScreens.kt`, type chips + extra contacts). QA#117 OPEN: the web FAB (Customers.jsx:198-203) is not permission-gated (only the empty-state button checks `can('customers','edit_self')`, :137); web requires phone or email (CustomerForm.jsx:96), Android only a name, B only first_name (customers.js:177).
+
 ### `customers.import`
 - **label:** Import
 - **section:** header
@@ -153,7 +158,37 @@
 - **failure_modes:** none observed (web swallows individual failures in the loop).
 - **parity:** MATCH, both bulk-delete via repeated `DELETE /customers/:id`.
 - **status:** OK
-- **status_note:** n/a
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#24 fixed in code 2026-12-04 (not yet deployed): dead customersApi.delete removed from web api.js; web build OK, not click-tested yet. n/a
+- **qa_2026-12-04:** spot-check: still removed. No delete control on the list. The leftover web `customersApi.delete` wrapper is tracked on customer-detail as QA#24.
+
+### `customers.qa112-member-badge`
+- **label:** Member badge on list rows (QA#112)
+- **section:** list
+- **actors:** office, owner
+- **purpose:** Show which customers have an active membership.
+- **visibility:** per row.
+- **route_chain:** `GET /customers` returns `has_active_membership` (customers.js:79)
+- **side_effects:** none (display).
+- **end_state:** web never shows the Member badge.
+- **failure_modes:** web reads `has_membership || membership_id || active_membership` (Customers.jsx:150), none of which B sends. Android reads `has_active_membership` (CustomerScreens.kt:291) and shows it.
+- **parity:** DIVERGENT. Std: A.
+- **status:** PARTIAL
+- **status_note:** QA#112 OPEN (2026-12-04).
+
+### `customers.qa18-phone-format`
+- **label:** Phone number display format (QA#18)
+- **section:** list
+- **actors:** office, owner
+- **purpose:** Show phone numbers in one consistent format.
+- **visibility:** per row (and across screens).
+- **route_chain:** none (display)
+- **side_effects:** none.
+- **end_state:** numbers show however they were typed/imported.
+- **failure_modes:** web prints `c.phone` raw (Customers.jsx:173); there is no shared formatter, so the same number looks different across lists and platforms.
+- **parity:** DIVERGENT on both.
+- **status:** OK (QA#18 fixed in code 2026-12-04, not yet deployed; was PARTIAL). Earlier: PARTIAL
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#18 fixed in code 2026-12-04 (not yet deployed): phone numbers formatted on both apps (display only); tested on web; Android not tested yet (emulator sign-in pending). QA#18 OPEN (earlier-list item, not re-checked line by line on every screen).
+
 ---
 
 ## SCREEN-LEVEL DRIFT FLAGS
@@ -163,3 +198,7 @@
 - **Refresh**, web button vs Android pull-to-refresh + `ON_RESUME`.
 - **Selection entry differs**, web "Select" button vs Android long-press; both bulk-delete the same way.
 - **UNVERIFIED:** Android `CustomerViewModel.load` pagination; the exact `{customers}` response fields used for Member/Returning badges (`job_count`/`has_membership` web vs `has_active_membership` Android).
+- **QA#1-57 fix pass 2026-12-04 (in code, NOT committed or deployed):** fixed: QA#18 (tested on web; Android not tested yet (emulator sign-in pending)), QA#24 (web build OK, not click-tested yet), QA#34 (not tested: needs a save on staging).
+- **QA pass 2026-12-04:** Android pagination is no longer UNVERIFIED: it loads one page of 50 and stops (QA#74). The Member/Returning field question is settled: B sends `has_active_membership` + `total_jobs`; web reads `has_membership` (never set, QA#112) and `job_count || total_jobs` (Returning works).
+- **QA pass 2026-12-04:** "Selection entry differs" above is history: selection mode and bulk delete are gone on both (P2.1l / P2.21).
+- **QA pass 2026-12-04:** web create form loses Commercial type and extra phones/emails (QA#34) and the web '+' is not permission-gated (QA#117).

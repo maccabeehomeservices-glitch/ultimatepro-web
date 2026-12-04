@@ -84,8 +84,8 @@
 <div class="wrap">
   <header class="mast">
     <div class="eyebrow">UltimatePro · Screen Atlas · fix backlog</div>
-    <h1>Prioritized Fix List<span class="sub">Every broken / partial / dead action across the 29 maps, ordered by business importance: core job and money loop first.</span></h1>
-    <div class="stamp">ATLAS<br><b>2026-06-07</b><br>Re-verified vs live code · <b>statuses corrected</b></div>
+    <h1>Prioritized Fix List<span class="sub">Every broken / partial / dead action across the 30 maps, ordered by business importance: core job and money loop first.</span></h1>
+    <div class="stamp">ATLAS<br><b>2026-12-04</b> · QA#1-57 fixes in code (not deployed)<br>Re-verified vs staging code · <b>QA pass #1-120 added</b></div>
   </header>
 
   <div class="crumb"><a href="index.html">all maps</a> · <a href="spine-overview.html">by spine</a> › fix list</div>
@@ -96,6 +96,10 @@
     <h2>⚡ Recurring root-causes: fix once, clear many</h2>
     <p class="lead">Three wrong-key / unregistered-route bug classes were each breaking the same flow on multiple screens. All three are now resolved (SIG, SMS-CONV, SCANPAY-404), so no tagged rows remain. Each fix cleared every screen under its tag. Phase 1 then closed the Complete-Job money gap: one JobDetail.jsx change (partner-split form + Status-completed reroute) cleared 5 rows across Job Detail and Complete Job. Phase 1 New Job (F2/F2b/F3) then removed the Save & Send divergence and downgraded the schedule row to the timezone-only issue (TZ, next commit). Money Commit A + B (MONEY) then rebuilt the earnings model around real collected money: one gross source, earnings on the clear-day, refund clawback, and the ScanPay earnings-gap fix. <b>2026-06-07 sync:</b> the granular permission system (Phases 1–3) now enforces 9 sections server-side and hides controls/nav on both platforms (incl. the owner-nav backstop fix); Payroll Option-1 retired the dead period-lock; and Tier-3 cleared Inventory transfer (A), Membership frequency (C), and web Network connection accept/decline (D). Those are in the <b>RESOLVED ✓</b> group below; the booking customer-form stub (route-collision) stays OPEN pending a prod check. <b>2026-06-07 re-verification:</b> every item re-checked against live code. Newly verified-fixed and moved to RESOLVED: <b>Job Detail · Delete</b> (3a-hidden) and <b>Team Members · List/Add/Edit</b> (first/last-name + valid role enum). <b>Two status corrections:</b> <b>Automation (Ailot)</b> was wrongly "dead" — the rule engine is fully wired and firing (immediate + cron); the only gap is no client rule-authoring UI. <b>QuickBooks</b> is built + wired (real OAuth + sync), parked pending QBO app credentials (so Integrations isn't "dead" — only the Stripe card is a placeholder). All other broken/partial rows were re-verified as genuinely still open (accuracy over optimism — nothing flipped without code proof).</p>
     <ul>
+      <li><span class="tag">QA 2026-12-04</span><span><b>Full QA pass, items QA#1 to QA#120 mapped in.</b> Every open item on all 30 maps was re-checked against the code on disk (web, backend and Android all on branch <code>staging</code>). Today's 120 QA findings are tagged <code>QA#n</code> on their screen rows, using the same numbers as the QA list. <b>Update (later on 2026-12-04):</b> QA#1-57 were worked in code on the three staging working trees (backend, web, Android); nothing is committed, pushed or deployed yet. Fully fixed rows moved to the new <b>Fixed in code 2026-12-04 (not yet deployed)</b> group; partly fixed rows (QA#27, 35, 44, 45, 57) stay above with what remains; QA#6, 21, 25, 41, 55 still wait on David; QA#22 and QA#23 (feature builds) not done. Atlas items found already fixed in code are in the <b>RE-VERIFIED ✓</b> group. Decisions relayed from David's chat on 2026-12-04 (not quoted here): QA#6 is now only "put the company name in the document number" (low); QA#55 payroll uses Android's math. Not on a screen row: QA#23 (about 56 server features only Android calls), a cross-cutting gap. <b>Android on-device check (2026-12-04, staging build, emulator, view-only):</b> confirmed QA#7, 8, 9, 10, 12, 15, 16, 19, 20 (roster techs listed; filtering needs the server deploy), 33, 46, 53 (1 job, $900, 507/333, matches web). QA#26 still shows (server fix not deployed). <span class="hits">same numbers as the QA list</span></span></li>
+      <li><span class="tag">NUM-STRING</span><span><b>Android reads server numbers as 0 (QA#11): fixed in code 2026-12-04, not yet deployed or tested on Android (emulator sign-in pending).</b> New <code>util/Num.kt</code> asDouble/asInt replaces the <code>as? Number</code> reads. The server sends decimal and count values as text ("199.00"); Android's <code>as? Number</code> turns them into 0 in about 42 places. Fix once on the server (send numbers) or once in the Android parser. <span class="hits">clears: QA#7, 8, 9, 46, 76 and the other 0% / $0 rows</span></span></li>
+      <li><span class="tag">DATE-BOUND</span><span><b>Bare "to" dates stop at midnight: fixed in code 2026-12-04 (server end-of-day bounds in the company time zone), not yet deployed.</b> <code>to=YYYY-MM-DD</code> is compared as midnight, so the last day is cut off. Fix once with an end-of-day bound on the server. <span class="hits">clears: QA#32 (Payments misses today), QA#38 (Calendar empty)</span></span></li>
+      <li><span class="tag">DATE-ONLY</span><span><b>Date-only values shift a day or show raw: fixed in code 2026-12-04, not yet deployed</b> (web formatDateOnly, Android util/DateOnly.kt, backend fmtDateOnly; web due date tested). Web reads <code>2026-09-14T00:00:00.000Z</code> in local time (one day early); Android prints the raw string; backend emails print it raw. <span class="hits">clears: QA#3, 5, 12, 13</span></span></li>
       <li><span class="tag">SIG</span><span><b>signature_data wrong-key class: fully resolved.</b> Web posted <code>signature_data</code>; handlers want <code>signature</code> (invoice/estimate) or <code>signature_url</code> (job). Phase 0 fixed all three routes (8e01dbd invoice + estimate; this commit job → <code>signature_url</code>). No key-mismatch remains. The last tagged row, Estimate <code>present-gbb</code> (a mis-wire, not a key bug), was FIXED 2026-06-07 (web now presents tiers → select-tier → sign). Job Detail signature was removed entirely as dead code (2026-06-01): web modal/state/handler + Android repo method deleted, no trigger ever existed. <span class="hits">no rows remain under this tag</span></span></li>
       <li><span class="tag">SMS-CONV</span><span><b>bare-array, no conversation_id: resolved.</b> Phase 0 [SMS-CONV] made web derive <code>convId</code> from the first message object (<code>msgs[0]?.conversation_id</code>), mirroring Android <code>firstOrNull()?.conversationId</code>, so the composer enables and reply works on existing threads for both Job Detail and Customer Detail. Empty-thread start stays disabled on both surfaces (parity-matched, pre-existing). <span class="hits">no rows remain under this tag</span></span></li>
       <li><span class="tag">SCANPAY-404</span><span><b>POST /payments/scanpay/charge: resolved.</b> That route was never built (it 404'd). Phase 0 [SCANPAY-404] (3e40117) gave web the ScanPay QR + Link UI with status polling that Android already used (POST /scanpay-qr, /scanpay-link, GET /scanpay-status), and removed the dead charge button + its stale backend test. <span class="hits">no rows remain under this tag</span></span></li>
@@ -115,32 +119,188 @@
 
 <script>
 const TIERS=[
- {n:"TIER 1",title:"Core job & money loop",sub:"New Job · Job Detail · Complete Job · Estimate · Invoice · Payments · Customer · Calendar · Dashboard",rows:[
-  ["New Job","new-job","Paste Ticket","partial","web = review modal · Android = instant parse","POST /jobs/parse-ticket",""],
-  ["New Job","new-job","Customer match/create","partial","web requires a customer · Android auto-creates","GET /customers · POST /customers",""],
-  ["New Job","new-job","Save Job","partial","payload differs web vs Android","POST /jobs · edit: PUT /jobs/:id",""],
-  ["New Job","new-job","Status dropdown","dead","collected but never saved (web edit only)","not sent",""],
-  ["Job Detail","job-detail","Arrived","partial","web has no confirm step","POST /jobs/:id/arrived",""],
-  ["Job Detail","job-detail","Source badge","partial","web omits commission line","display",""],
-  ["Job Detail","job-detail","Completion banner","partial","web has no completion sheet","GET /completion",""],
-  ["Job Detail","job-detail","Linked Job card","partial","web has no linked-job card","navigate",""],
-  ["Job Detail","job-detail","Line Items card","partial","different source than web invoice items","display",""],
-  ["Job Detail","job-detail","Send To Tech","partial","web can't pick an unassigned roster tech","notify-tech / send-to-partner",""],
-  ["Complete Job","complete-job","Confirm Completion","partial","web has no confirm surface","GET /completion · POST /completion/confirm",""],
-  ["Dashboard","dashboard","KPI tiles","partial","different metrics; Android tiles static","web: 2 tiles → /phone",""],
+ {n:"TIER 1",title:"Core job & money loop",sub:"New Job · Job Detail · Complete Job · Calendar · Dashboard · Estimate · Invoice · Payments · Customers",rows:[
+  ["New Job","new-job","Save & Send","broken","Android skips tech notify (team/edit/after dup check); web SMS+Email sends SMS only","POST /roster-techs/notify-tech","QA#67 QA#100"],
+  ["Job Detail","job-detail","Jobs list paging","broken","Android has no paging, search filters the first 50 only","GET /jobs","QA#70"],
+  ["Complete Job","complete-job","Parts/CC split","broken","Android sends parts_amount on \"No Parts\"","POST /jobs/:id/complete","QA#66"],
+  ["Complete Job","complete-job","Confirm Completion","broken","no web UI; Android sender test wrong, so nobody can confirm. Update 2026-12-04: QA#40 fixed in code 2026-12-04 (not yet deployed), web build OK, not click-tested yet; not tested on Android yet (emulator sign-in pending)","POST /jobs/:id/completion/confirm","QA#73 QA#40"],
+  ["Dashboard","dashboard","2nd-Chance tile/banner","broken","Android reads new_count, B sends total, so always 0 and no banner","GET /reports/dashboard","QA#78"],
+  ["Estimate Builder","estimate-builder","Show signature (web)","broken","reads signature/signed_at but B sends customer_signature/_date","GET /estimates/:id","QA#59"],
+  ["Estimate Builder","estimate-builder","Estimates Signed filter (web)","broken","sends status=signed, signed estimates are \"approved\"","GET /estimates?status=signed","QA#110"],
+  ["Invoice Detail","invoice-detail","Invoices Unpaid filter (web)","broken","misses partially_paid/signed/draft","GET /invoices?status=unpaid","QA#110"],
+  ["Payments","payments","Payments list (Android)","broken","amounts show $0; raw \"Payment_link\"; no filter, total, tap-through or paging. Update 2026-12-04: QA#7 fixed in code 2026-12-04 (not yet deployed), not tested on Android yet (emulator sign-in pending); QA#15 fixed in code 2026-12-04 (not yet deployed), not tested on Android yet (emulator sign-in pending)","GET /payments","QA#7 QA#15 QA#64"],
+  ["Customers","customers","+ New customer (web)","broken","drops Commercial type and extra phones/emails; FAB not permission-gated; needs phone or email. Update 2026-12-04: QA#34 fixed in code 2026-12-04 (not yet deployed), not tested: needs a save on staging","POST /customers","QA#34 QA#117"],
+  ["Customer Detail","customer-detail","Edit customer","broken","type and extras dropped; no field can be cleared (COALESCE). Update 2026-12-04: QA#34 fixed in code 2026-12-04 (not yet deployed), not tested: needs a save on staging","PUT /customers/:id","QA#34 QA#86"],
+  ["Customer Detail","customer-detail","Stats tiles (web)","partial","reads wrong field names, always $0 / 0. Update 2026-12-04: QA#35 partly fixed 2026-12-04 (not deployed), open: server fan-out fix pending deploy","GET /customers/:id/stats","QA#35"],
+  ["Customer Detail","customer-detail","Memberships","broken","no plan name on either app; Android Add also creates a job; web can't pause or cancel. Update 2026-12-04: QA#36 fixed in code 2026-12-04 (not yet deployed), not tested: needs deploy; QA#37 fixed in code 2026-12-04 (not yet deployed), not tested on Android yet (emulator sign-in pending)","GET/POST /memberships/customer/:id","QA#36 QA#37 QA#75"],
+  ["Estimate Builder","estimate-builder","Edit with no job (Android)","dead","save() returns early when there is no job","none","QA#58"],
+  ["New Job","new-job","Paste Ticket","partial","web review modal vs Android instant parse (by design)","POST /jobs/parse-ticket",""],
+  ["New Job","new-job","Customer match/create","partial","web creates the customer at parse time (orphans); Create New drops phone2/email/address","POST /customers","QA#68"],
+  ["New Job","new-job","Save Job","partial","payload differs; notify_* ignored by POST /jobs; web edit overwrites description with notes","POST /jobs · PUT /jobs/:id","QA#101"],
+  ["Job Detail","job-detail","Dispatch confirm text","partial","web confirm always says \"the customer\" (customer_name not returned)","POST /jobs/:id/dispatch","QA#105"],
+  ["Job Detail","job-detail","Arrived","partial","web has no confirm","POST /jobs/:id/arrived","QA#103"],
+  ["Job Detail","job-detail","Delete","partial","web role-gated (fixed); Android unconditional, 403 swallowed","DELETE /jobs/:id","QA#104"],
+  ["Job Detail","job-detail","Source badge","partial","web has no source/commission badge","display","QA#73"],
+  ["Job Detail","job-detail","Completion banner","partial","web never calls /completion; A share uses wrong sender test. Update 2026-12-04: QA#40 fixed in code 2026-12-04 (not yet deployed), web build OK, not click-tested yet; not tested on Android yet (emulator sign-in pending)","GET /jobs/:id/completion","QA#73 QA#40"],
+  ["Job Detail","job-detail","Reminder method","partial","web shows the dropdown always","PATCH /jobs/:id/reminder-method","QA#103"],
+  ["Job Detail","job-detail","Linked Job card","partial","missing on web (also Go-Back/Follow-Up links, ticket #)","navigate","QA#73"],
+  ["Job Detail","job-detail","Line Items card","partial","missing on web","display","QA#73"],
+  ["Job Detail","job-detail","Notes editor","partial","Android can't clear notes (null + COALESCE)","PUT /jobs/:id","QA#71"],
+  ["Job Detail","job-detail","Send to partner","partial","A grants all partner perms; W sends ignored connection_id/notes; A chips filtered. Update 2026-12-04: QA#41 awaiting David's decision","POST /jobs/:id/send-to-partner","QA#41 QA#101 QA#103"],
+  ["Job Detail","job-detail","Add to Invoice","partial","inline Add Charge missing on Android","POST/PUT /invoices","QA#73"],
+  ["Job Detail","job-detail","Profit Allocation Edit","partial","missing on Android","PUT /jobs/:id","QA#73"],
+  ["Job Detail","job-detail","Before/After photos","partial","A deletes with no confirm; W has no delete","/uploads","QA#72"],
+  ["Job Detail","job-detail","Add Part","partial","web shows Add Parts on deleted/cancelled","/jobs/:id/parts","QA#102"],
+  ["Job Detail","job-detail","Charge Payment","partial","web shows it on deleted/cancelled","POST /invoices/:id/payment","QA#102"],
+  ["Job Detail","job-detail","History tab","partial","web History shows the current job's notes/photos; dates not in job zone","GET /customers/:id/history","QA#69 QA#106"],
+  ["Job Detail","job-detail","Jobs list defaults","partial","defaults differ; date chip W All, A Today. Update 2026-12-04: QA#21 awaiting David's decision","GET /jobs","QA#21 QA#98"],
+  ["Job Detail","job-detail","Received-from-partners filter","partial","Android drops other filters","GET /jobs","QA#97"],
+  ["Job Detail","job-detail","Job card tech","partial","Android shows no tech for roster jobs","display","QA#99"],
+  ["Complete Job","complete-job","Complete Job","partial","web always says \"Job completed!\" even when held","POST /jobs/:id/complete","QA#105"],
+  ["Calendar","calendar","Job row","partial","web day list shows a blank customer name","navigate","QA#115"],
+  ["Calendar","calendar","Week start","partial","web Sunday, Android Monday","UI","QA#119"],
+  ["Dashboard","dashboard","KPI tiles","partial","metric sets differ; \"Jobs Today\"/\"Scheduled Today\" are 30-day counts","GET /reports/dashboard","QA#85"],
+  ["Dashboard","dashboard","Active Techs strip","partial","includes offline techs","GET /gps/live","QA#115"],
+  ["Dashboard","dashboard","Bell / layout","partial","Android layout gap, bell badge position, \"-$0.00\". Update 2026-12-04: QA#27 partly fixed 2026-12-04 (not deployed), open: title gap and bell badge position still open (need an on-device look)","UI","QA#27"],
+  ["Estimate Builder","estimate-builder","Present GBB Options","partial","tier titles blank, chosen tier never marked; pre-pick total differs","POST /estimates/:id/select-tier","QA#60 QA#111"],
+  ["Estimate Builder","estimate-builder","Collect Deposit (manual)","partial","amount starts empty and sends 0","POST /estimates/:id/collect-deposit","QA#61"],
+  ["Estimate Builder","estimate-builder","Convert to Invoice","partial","web only when signed, Android also unsigned (needs a ruling)","POST /estimates/:id/convert-to-invoice","QA#63"],
+  ["Estimate Builder","estimate-builder","Convert: Keep & Add","partial","copies old invoice items into the new invoice and leaves the old one open (double billing risk, both apps)","convert-to-invoice + PUT /invoices/:id","QA#KEEPADD"],
+  ["Estimate Builder","estimate-builder","Get Signature / Edit signed","partial","web re-signs and edits signed estimates with no confirm; Android edits deposit on detail","POST /estimates/:id/sign","QA#107"],
+  ["Estimate Builder","estimate-builder","Send for Signature (PDF name)","partial","PDF name has no company name. Update 2026-12-04: QA#6 awaiting David's decision","POST /estimates/:id/send","QA#6"],
+  ["Invoice Detail","invoice-detail","Payment methods","partial","method lists differ from the server's zelle/venmo/cashapp","POST /invoices/:id/payment","QA#65"],
+  ["Invoice Detail","invoice-detail","Totals + payment history","partial","web shows only Total; Android has no payment history","GET /invoices/:id","QA#62"],
+  ["Invoice Detail","invoice-detail","Send Invoice","partial","email prints due date raw; PDF name has no company name. Update 2026-12-04: QA#3 fixed in code 2026-12-04 (not yet deployed), not tested: needs deploy; QA#6 awaiting David's decision","POST /invoices/:id/send","QA#3 QA#6"],
+  ["Invoice Detail","invoice-detail","ScanPay QR / Link","partial","Android QR only at signed; extra legacy call writes an unusable URL. Update 2026-12-04: QA#33 fixed in code 2026-12-04 (not yet deployed), not tested on Android yet (emulator sign-in pending)","POST /payments/scanpay-qr","QA#33 QA#109"],
+  ["Invoice Detail","invoice-detail","Capture Signature / Send Receipt / Add Item","partial","web signature at every status; Android hides receipt once sent; Android Add Item drops sku/discount_pct","POST /invoices/:id/sign","QA#108"],
+  ["Payments","payments","Payments default range","partial","web 30 days, Android none. Update 2026-12-04: QA#25 awaiting David's decision","GET /payments","QA#25"],
+  ["Customers","customers","Load more (Android)","partial","one page of 50, no load-more (production has about 700)","GET /customers?page","QA#74"],
+  ["Customers","customers","Member badge (web)","partial","reads has_membership, B sends has_active_membership","GET /customers","QA#112"],
+  ["Customer Detail","customer-detail","Contacts (web)","partial","delete X on primary contacts the server refuses; type badge and extras never render","/customers/:id/contacts","QA#113"],
+  ["Customer Detail","customer-detail","Notes (web)","partial","posts the whole customer object","PUT /customers/:id","QA#86"],
+  ["Customer Detail","customer-detail","Jobs/Estimates/Invoices tabs (Android)","partial","shows archived jobs; UTC dates","GET /jobs?customer_id","QA#116 QA#79"],
+  ["Leads (no Atlas page)","customers","Leads","partial","Android has no Leads screen; web Convert to Job skips /leads/:id/convert; web company/address ignored","/leads","QA#84"]
  ]},
- {n:"TIER 3",title:"Partner & ops",sub:"Network · Inventory · Phone/SMS · SMS Thread · Live Map · Membership Plans · Online Booking",rows:[
-  ["Live Map","live-map","Open tech from pin","partial","web info-only","Android: onJob(current_job_id)",""],
+ {n:"TIER 2",title:"People & pay",sub:"Payroll · Team Members · Job Sources · Roster Techs",rows:[
+  ["Payroll","payroll","Tech Pay Settings (Android)","partial","saves via PUT /users/:id; worker type, material policy, sub % dropped but says \"Profile saved\". Update 2026-12-04: QA#44 partly fixed 2026-12-04 (not deployed), open: phone2, address, emergency contact, preferred pay and internal notes still have no server storage","PUT /users/:id","QA#44"],
+  ["Payroll","payroll","Delete bonus/deduction","dead","routes exist but neither app has a delete button","DELETE /payroll/bonuses/:id","QA#88"],
+  ["Payroll","payroll","Earnings by actor","partial","web SUM(amount), Android SUM(tech_profit); ruling: web matches Android. Update 2026-12-04: QA#55 awaiting David's decision","GET /reports/earnings","QA#55"],
+  ["Payroll","payroll","Bonuses, deductions, reimbursements, simulator, job report, P&L","partial","Android only","/payroll/*","QA#88"],
+  ["Payroll","payroll","Export CSV","partial","web only","GET /reports/earnings/export","QA#88"],
+  ["Team Members","team-members","Set tech pay (web)","partial","web has no pay inputs; Android screen is the standard once QA#44 is fixed. Update 2026-12-04: QA#45 partly fixed 2026-12-04 (not deployed), open: gear only shows for techs with earnings in the range","PUT /payroll/tech-settings/:id","QA#45"],
+  ["Team Members","team-members","Edit user / permission reset","partial","Android reset sends null, Gson drops it, COALESCE keeps old overrides","PUT /users/:id","QA#95"],
+  ["Job Sources","job-sources","Delete rule","partial","Android deletes with no confirm (old)","DELETE /sources/commission-rules/:id",""],
+  ["Roster Technicians","roster-techs","Web % input bounds","partial","web inputs have no min/max (old)","UI",""]
  ]},
- {n:"TIER 4",title:"Settings / admin / integrations",sub:"Company Profile · Notifications · Custom Fields · Automation · Integrations/QuickBooks · Settings",rows:[
-  ["Notifications","notifications","Toggle a preference ×5","partial","no consumer · no server","localStorage write",""],
-  ["Notifications","notifications","Backend notif endpoints","dead","no table, unused by web","GET/PUT /settings/notifications",""],
-  ["Custom Fields","custom-fields","Add field (Android enum bug)","partial","Android sends field_type='dropdown' but the backend CHECK requires 'select' → Android Dropdown create fails (web is correct). Android also missing textarea/phone/email + invoice entity. PARKED","POST /company/custom-fields",""],
-  ["Custom Fields","custom-fields","Render on entity (dead feature)","partial","custom fields are defined+saved (jobs/customers JSONB) but rendered on NO entity detail (web+android) — defined-but-invisible; estimates/invoices have no custom_fields column. PARKED","display layer missing",""],
-  ["Automation (Ailot)","automation","Rule authoring UI","partial","ENGINE IS WIRED + FIRING (fireJobyRules on job/estimate/invoice events; immediate + cron-delayed; real Twilio/SendGrid). Gap = no create/edit/delete UI on either client (view+toggle only; rules seeded at registration). NOT dead.","POST/PUT/DELETE /company/joby-rules",""],
-  ["Integrations (Stripe)","integrations","Stripe (coming soon)","dead","placeholder only (QuickBooks itself is BUILT+WIRED — real OAuth + sync — pending QBO app creds; separate project, parked)","no handler",""],
+ {n:"TIER 3",title:"Partner & ops",sub:"Network · Reports · Inventory · Pricebook · Phone/SMS · Live Map · Membership Plans",rows:[
+  ["Phone / SMS","phone","Call Log","broken","web \"Unknown · call\", no duration or date; Android UTC times. Update 2026-12-04: QA#14 fixed in code 2026-12-04 (not yet deployed), tested on web","GET /phone/calls","QA#81 QA#14 QA#79"],
+  ["Phone / SMS","phone","CSR Stats (Android)","broken","0 calls for everyone; wrong initials; web has no CSR Stats. Update 2026-12-04: QA#17 fixed in code 2026-12-04 (not yet deployed), not tested on Android yet (emulator sign-in pending)","GET /phone/csr-stats","QA#76 QA#17"],
+  ["Phone / SMS","phone","Second-Chance Leads (Android)","broken","wrong stat fields; tabs always empty; banner never shows; web has no screen","GET /phone/second-chance","QA#77"],
+  ["Network","network","View partner report","broken","web panel always \"Total Jobs 0\"; Android reads fields B doesn't send; legacy endpoint, totals differ. Update 2026-12-04: QA#10 fixed in code 2026-12-04 (not yet deployed), not tested on Android yet (emulator sign-in pending); QA#53 fixed in code 2026-12-04 (not yet deployed), tested on web (web panel); Android not tested yet (emulator sign-in pending)","GET /network/connections/:id/report","QA#96 QA#10 QA#53"],
+  ["Inventory","inventory","My Truck (web)","broken","always empty","GET /inventory/tech-truck/:userId","QA#89"],
+  ["Inventory","inventory","Truck count","broken","web overwrites, Android moves stock; totals drift","PUT /inventory/trucks/:truckId/stock/:itemId","QA#90"],
+  ["Pricebook","pricebook","Item taxable (web)","partial","no taxable control, web items never taxed; B category POST ignores taxable. Update 2026-12-04: QA#57 partly fixed 2026-12-04 (not deployed), open: category taxable needs a DB column; no tax RATE is applied to estimate lines on either app","POST /pricebook/items + /categories","QA#57"],
+  ["Live Map","live-map","Tech pins","partial","web \"Techs (N)\" counts offline techs; poll 30s vs 15s","GET /gps/live","QA#115"],
+  ["Live Map","live-map","Job pin InfoWindow","partial","web shows \"No customer\" (customer_name)","navigate","QA#115"],
+  ["Live Map","live-map","Open tech from pin","partial","web info-only, no jump to job","UI",""],
+  ["Phone / SMS","phone","Messages list (web)","partial","\"Unknown\" for unsaved numbers; time with no date. Update 2026-12-04: QA#14 fixed in code 2026-12-04 (not yet deployed), tested on web","GET /sms/conversations","QA#82 QA#14"],
+  ["SMS Thread","sms-thread","Load messages (Android)","partial","raw UTC time","GET /sms/conversations/:id/messages","QA#79"],
+  ["SMS Thread","sms-thread","Mark read","partial","opening a thread marks it read; Android unread count stays stale","GET /sms/conversations/:id/messages","QA#83"],
+  ["SMS Thread","sms-thread","Header name","partial","partly fixed: web shows the name, Android still shows \"Messages\"","GET /sms/conversations/:id/messages","QA#80"],
+  ["Network","network","Counter agreement","partial","web has no Counter","PUT /network/agreements/:id/respond","QA#92"],
+  ["Reports","reports","Sources / date range / CSV (Android)","partial","no date range; CSV uses last 30 days while cards say This Month; no timesheet CSV","GET /reports/*","QA#94"],
+  ["Inventory","inventory","Missing web actions","partial","no create/delete truck, add item, return, fulfil restock, enable toggle on web","/inventory/*","QA#91 QA#120"],
+  ["Pricebook","pricebook","Edit/delete category (web)","partial","Android only","PUT/DELETE /pricebook/categories/:id","QA#93"]
  ]},
- {n:"RESOLVED ✓",title:"Resolved this session",sub:"Granular permissions Phases 1–3 · owner-nav fix · Tier 2.2 · Payroll Option-1 · Tier 3 A/C/D",rows:[
+ {n:"TIER 4",title:"Settings / admin / integrations",sub:"Notifications · Custom Fields · Automation · Integrations · Settings · Company Profile · Review Platforms",rows:[
+  ["Custom Fields","custom-fields","Edit field (Android)","broken","erases dropdown options on web-made fields; type/entity ignored. Update 2026-12-04: QA#48 fixed in code 2026-12-04 (not yet deployed), not tested: needs a save on staging","PUT /company/custom-fields/:id","QA#48 QA#101"],
+  ["Notifications","notifications","Backend notif endpoints","dead","still stubs","GET/PUT /settings/notifications","QA#118"],
+  ["Automation (Ailot)","automation","Add/edit/delete rule","dead","no UI on either app; Android detail is summary only. Update 2026-12-04: QA#22 feature build not done","POST/PUT/DELETE /company/joby-rules","QA#22"],
+  ["Integrations (Stripe)","integrations","Stripe (coming soon)","dead","placeholder only (old)","no handler",""],
+  ["Notifications","notifications","Toggle a preference ×5","partial","still device-local on both apps","localStorage","QA#118"],
+  ["Notifications","notifications","Feed differences","partial","web-only delete; Android-only customer links; Android can't mark no-link items read; web clock in/out has no confirm","GET/DELETE /notifications","QA#114"],
+  ["Custom Fields","custom-fields","Type coverage / render on entity","partial","Android lacks 4 types and invoice group; fields render on no detail page; no reactivate (old, parked)","display",""],
+  ["Company Profile","company-profile","Cloudinary fallback secrets","partial","hard-coded fallbacks in company.js (old)","server",""],
+  ["Company Profile","company-profile","Backend columns with no input","partial","country, timezone, currency, tax_rate have no field on either app (old)","PUT /company",""],
+  ["Automation (Ailot)","automation","Web labels / unused fields","partial","web trigger and action labels wrong; executeRule ignores type and dispatch_logic (old)","display",""],
+  ["Integrations (QuickBooks)","integrations","QuickBooks sync gaps","partial","Android OAuth lands on website; hard-coded ItemRef/PaymentMethodRef; payment not applied; 100 per run cap; no revoke (old)","/quickbooks/*",""],
+  ["Review Platforms","review-platforms","List platforms (Android)","partial","names blank (reads name, B sends platform_name); edit sheet opens blank","GET /settings/review-platforms","QA#87"]
+ ]},
+ {n:"FIXED IN CODE",title:"Fixed in code 2026-12-04 (not yet deployed)",sub:"QA#1-57 fix pass on the staging working trees: not committed, pushed or deployed; test status per row",rows:[
+  ["New Job","new-job","Arrival window end (web)","fixed","QA#39: web api.js forwards scheduled_end_local (not tested: needs a save on staging). Was broken: api.js never forwards scheduled_end_local","POST/PUT /jobs","QA#39"],
+  ["Job Detail","job-detail","Customer reminder sent twice","fixed","QA#1: joby.js skips negative-delay rules at the trigger, so only the cron sends the reminder (not tested: needs deploy). Was broken: cron reminder plus the 24h Joby rule that fires at assignment","utils/cron.js + utils/joby.js","QA#1"],
+  ["Job Detail","job-detail","Reminder time 5h late","fixed","QA#2: cron formats the reminder time in the job time zone, with a zone label (not tested: needs deploy). Was broken: cron formats the time with no timeZone","utils/cron.js","QA#2"],
+  ["Job Detail","job-detail","Received-from banner","fixed","QA#40: sender/receiver test is now sent_to vs my company on both apps (detail and list) (web build OK, not click-tested yet; not tested on Android yet (emulator sign-in pending)). Was broken: B sets sent_by = sender; A sender sees \"Received from self\"; W shows both banners","display","QA#40"],
+  ["Job Detail","job-detail","Sent-to + Confirm","fixed","QA#40: sender/receiver test is now sent_to vs my company on both apps (detail and list) (web build OK, not click-tested yet; not tested on Android yet (emulator sign-in pending)). Was broken: A sender gets no Confirm/Dispute; W receiver gets buttons that 404","POST /jobs/:id/confirm-partner-status","QA#40"],
+  ["Job Detail","job-detail","Partner permissions","fixed","QA#40: sender/receiver test is now sent_to vs my company on both apps (detail and list) (web build OK, not click-tested yet; not tested on Android yet (emulator sign-in pending)); QA#42: B PUT /jobs/:id writes tech_permissions for the sender (needs jobs:full) (not tested: needs deploy). Was broken: PUT ignores tech_permissions; card gate never true for sender","PUT /jobs/:id","QA#42 QA#40"],
+  ["Job Detail","job-detail","Completed (re-complete)","fixed","QA#43: web hides Send Receipt, Cancel and Completed on completed, cancelled and deleted jobs (web build OK, not click-tested yet). Was broken: web lets completed/cancelled/deleted jobs complete again (earnings + automation re-run)","POST /jobs/:id/complete","QA#43"],
+  ["Calendar","calendar","Range nav","fixed","QA#38: B jobs from/to use company-day bounds (not tested: needs deploy). Was broken: bare to= date matches midnight; Android days mostly empty, web drops last-day jobs","GET /jobs?from&to","QA#38"],
+  ["Calendar","calendar","Tap a day","fixed","QA#38: B jobs from/to use company-day bounds (not tested: needs deploy). Was broken: Android day query matches midnight only","GET /jobs?from=day&to=day","QA#38"],
+  ["Estimate Builder","estimate-builder","Builder tax toggle (web)","fixed","QA#31: web builder uses per-item tax; the estimate-level toggle was removed (web build OK, not click-tested yet). Was broken: taxed total shown but the toggle is never saved","POST /estimates · PUT /estimates/:id","QA#31"],
+  ["Estimate Builder","estimate-builder","Deposit display (web)","fixed","QA#28: web shows a % deposit in dollars plus \"% of total\" (tested on web). Was broken: % deposit shown as dollars","GET /estimates/:id","QA#28"],
+  ["Estimate Builder","estimate-builder","% discount label (Android)","fixed","QA#4: Android % label keeps real zeros (BigDecimal strip) (not tested on Android yet (emulator sign-in pending)). Was broken: 10% shows as 1%","display","QA#4"],
+  ["Invoice Detail","invoice-detail","Charge Payment (overpay)","fixed","QA#29: web Record button uses an arrow fn, so the overpay confirm now runs (not tested: needs a save on staging). Was broken: click event passed as confirmOverpayment, 409 check always skipped","POST /invoices/:id/payment","QA#29"],
+  ["Invoice Detail","invoice-detail","Edit items","fixed","QA#30: web Edit items keeps tax_rate, taxable, sku, image, pricebook link, discount and unit (not tested: needs a save on staging). Was broken: web drops tax_rate/sku/image/pricebook_id so tax resets to $0","PUT /invoices/:id","QA#30"],
+  ["Invoice Detail","invoice-detail","Due date (web + portal)","fixed","QA#5: web formatDateOnly on InvoiceDetail and Invoices; portal fmtDay (tested on web). Was broken: date-only value shows one day early","GET /invoices/:id","QA#5"],
+  ["Payments","payments","Payments list (web)","fixed","QA#32: B payments date range ends at end of day in the company time zone; web sends local dates (not tested: needs deploy). Was broken: bare-date to= cuts off at midnight, today missing","GET /payments","QA#32"],
+  ["Customer Detail","customer-detail","Leftover delete wrapper (web)","fixed","QA#24: dead customersApi.delete removed from web api.js (web build OK, not click-tested yet). Was dead: no button calls it any more, only a dead wrapper in api.js","DELETE /customers/:id","QA#24"],
+  ["Job Detail","job-detail","Cancel Job","fixed","QA#43: web hides Send Receipt, Cancel and Completed on completed, cancelled and deleted jobs (web build OK, not click-tested yet). Was partial: web shows Cancel on completed jobs","POST /jobs/:id/status","QA#43"],
+  ["Job Detail","job-detail","Jobs list status filter","fixed","QA#19: Android status filter has Unscheduled (not tested on Android yet (emulator sign-in pending)). Was partial: Android has no Unscheduled","GET /jobs","QA#19"],
+  ["Job Detail","job-detail","Jobs list tech filter","fixed","QA#20: B tech filter also matches assigned_roster_tech_id; web and Android list roster techs (not tested: needs deploy). Was partial: no roster techs on either","GET /jobs","QA#20"],
+  ["Estimate Builder","estimate-builder","Valid-until date (Android)","fixed","QA#13: Android util/DateOnly.kt formatDateOnly on valid-until dates (not tested on Android yet (emulator sign-in pending)). Was partial: raw ISO string","GET /estimates/:id","QA#13"],
+  ["Invoice Detail","invoice-detail","Charge Payment (Android gate)","fixed","QA#33: Android Charge Payment shows at any unpaid status (not tested on Android yet (emulator sign-in pending)). Was partial: Android on-site payment only at \"signed\"","POST /invoices/:id/payment","QA#33"],
+  ["Invoice Detail","invoice-detail","Due date (Android)","fixed","QA#12: Android util/DateOnly.kt formatDateOnly on due dates (not tested on Android yet (emulator sign-in pending)). Was partial: raw ISO string","GET /invoices/:id","QA#12"],
+  ["Customers","customers","Phone format","fixed","QA#18: phone numbers formatted on both apps (display only) (tested on web; Android not tested yet (emulator sign-in pending)). Was partial: raw phone shown, no shared formatter","display","QA#18"],
+  ["Payroll","payroll","Mark range paid","fixed","QA#56: B mark-paid settles pending bonuses/deductions up to the end date, in one transaction (not tested: needs deploy). Was broken: only tech_earnings marked paid; bonuses and deductions never settled, balance remains","POST /payroll/earnings/mark-paid","QA#56"],
+  ["Job Sources","job-sources","Edit contact","fixed","QA#11: util/Num.kt asDouble/asInt replaces as? Number (about 41 sites) and 12 as? Double sites (not tested on Android yet (emulator sign-in pending)); QA#46: Android reads and writes decimal % (not tested on Android yet (emulator sign-in pending)). Was broken: Android pre-fills 0%, saving writes 0 and wipes the source cut","PUT /sources/contacts/:id","QA#46 QA#11"],
+  ["Job Sources","job-sources","Add/edit commission rule","fixed","QA#11: util/Num.kt asDouble/asInt replaces as? Number (about 41 sites) and 12 as? Double sites (not tested on Android yet (emulator sign-in pending)); QA#46: Android reads and writes decimal % (not tested on Android yet (emulator sign-in pending)). Was broken: Android pre-fills 0 and cuts decimals","POST /sources/commission-rules","QA#46 QA#11"],
+  ["Roster Technicians","roster-techs","Edit / add technician","fixed","QA#47: Android % fields accept decimals (not tested: needs a save on staging). Was broken: Android whole numbers only: 37.5% saves as 37","PUT /roster-techs/:id","QA#47"],
+  ["Job Sources","job-sources","Contacts / rules list","fixed","QA#46: Android reads and writes decimal % (not tested on Android yet (emulator sign-in pending)). Was partial: Android shows 0% allocation, \"Tech keeps 0%\"","GET /sources/*","QA#46"],
+  ["Membership Plans","membership-plans","List plans (Android)","fixed","QA#8: Android reads the plan price with util/Num.kt asDouble (not tested on Android yet (emulator sign-in pending)); QA#11: util/Num.kt asDouble/asInt replaces as? Number (about 41 sites) and 12 as? Double sites (not tested on Android yet (emulator sign-in pending)). Was broken: every plan shows $0","GET /memberships/plans","QA#8 QA#11"],
+  ["Membership Plans","membership-plans","Edit plan (Android)","fixed","QA#8: Android reads the plan price with util/Num.kt asDouble (not tested on Android yet (emulator sign-in pending)). Was broken: edit form pre-fills $0.00 and saves it (found from QA#8)","PUT /memberships/plans/:id","QA#8"],
+  ["Membership Plans","membership-plans","Assign to customer (Android)","fixed","QA#37: Android enroll no longer auto-creates jobs (not tested on Android yet (emulator sign-in pending)). Was broken: also creates extra scheduled job(s) with no date","POST /memberships/customer/:id + POST /jobs","QA#37"],
+  ["Network","network","Propose Agreement / accepted agreement","fixed","QA#54: B buildReport and web Network read \"accepted\" (tested on web; server half needs deploy). Was broken: web looks for status 'active', B sets 'accepted'; PDF says \"No active agreement\"","PUT /network/agreements/:id/respond","QA#54"],
+  ["Network","network","Agreement % (Android)","fixed","QA#9: Android reads agreement % with util/Num.kt asDouble (not tested on Android yet (emulator sign-in pending)); QA#11: util/Num.kt asDouble/asInt replaces as? Number (about 41 sites) and 12 as? Double sites (not tested on Android yet (emulator sign-in pending)). Was broken: shows 0%/0%","GET /network/connections","QA#9 QA#11"],
+  ["Reports","reports","Send Partner Report (web)","fixed","QA#52: web partner send uses /reports/partner/:id/send (web build OK, not click-tested yet). Was broken: shows the new settlement but emails the old $0 PDF","POST /network/connections/:id/report/send","QA#52"],
+  ["Inventory","inventory","Warehouse count (web)","fixed","QA#49: web sends qty_on_hand (not tested: needs a save on staging). Was broken: sends quantity, B reads qty_on_hand; says \"updated\", changes nothing","PUT /inventory/warehouse/:id","QA#49"],
+  ["Inventory","inventory","Transfer to truck (web)","fixed","QA#50: web sends pricebook_item_id (not tested: needs a save on staging). Was broken: route fixed but sends the wrong id, 400 every time","POST /inventory/trucks/:truckId/send-items","QA#50"],
+  ["Inventory","inventory","Request Restock (web)","fixed","QA#51: web sends pricebook_item_id (not tested: needs a save on staging). Was broken: wrong item id, fails and leaves an empty request","POST /inventory/restock-requests","QA#51"],
+  ["Network","network","Send partner report (Android)","fixed","QA#53: Android and the web Network panel use /reports/partner (tested on web (web panel); Android not tested yet (emulator sign-in pending)). Was partial: legacy PDF with no split","POST /network/connections/:id/report/send","QA#53"],
+  ["Network","network","Own company in list","fixed","QA#26: B network lists exclude the self-connection (not tested: needs deploy). Was partial: your own company shows as a connection","GET /network/connections","QA#26"],
+  ["Automation (Ailot)","automation","Default 24h reminder rule","fixed","QA#1: joby.js skips negative-delay rules at the trigger, so only the cron sends the reminder (not tested: needs deploy). Was broken: fires at assignment (negative delay not queued); plus cron reminder gives two texts","fireJobyRules / cron.js","QA#1"],
+  ["Custom Fields","custom-fields","Add field (Android \"dropdown\")","fixed","QA#48: Android maps dropdown to select and back; options only sent for dropdown (not tested: needs a save on staging). Was partial: server CHECK wants \"select\", so 400","POST /company/custom-fields","QA#48"],
+  ["Settings","settings","My UltimatePro ID label","fixed","QA#16: Android label now reads \"ULTIMATEPRO ID\" (not tested on Android yet (emulator sign-in pending)). Was partial: typo \"MY ULTRAPRO ID\" on Android","display","QA#16"]
+ ]},
+ {n:"RE-VERIFIED ✓",title:"Fixed, confirmed in staging code 2026-12-04",sub:"Atlas items that were open (or stale) and are now fixed on disk",rows:[
+  ["New Job","new-job","Customer match (name-match)","fixed","P2.1l name-match fix (atlas was stale)","GET /customers",""],
+  ["New Job","new-job","Status dropdown","fixed","field removed (was collected but never saved)","n/a",""],
+  ["New Job","new-job","Android deep-link ticket","fixed","ticket now read (JobScreens.kt:168)","navigate",""],
+  ["Job Detail","job-detail","Dispatch location","fixed","real geolocation sent, no 0,0; phone gate dropped","POST /jobs/:id/dispatch",""],
+  ["Job Detail","job-detail","Send To Tech (any recipient)","fixed","web picks any recipient and B honors tech_id (P2.36)","POST /roster-techs/notify-tech",""],
+  ["Dashboard","dashboard","View all memberships","fixed","opens /settings/membership-plans (P2.12)","navigate",""],
+  ["Estimate Builder","estimate-builder","Web estimate signature key","fixed","sends {signature, signer_name}","POST /estimates/:id/sign","SIG"],
+  ["Estimate Builder","estimate-builder","Attach Photo","fixed","upload then url 2-step","POST /estimates/:id/add-photo",""],
+  ["Estimate Builder","estimate-builder","Present GBB wiring","fixed","select-tier then sign","POST /estimates/:id/select-tier",""],
+  ["Invoice Detail","invoice-detail","ScanPay charge 404","fixed","QR/link + polling","POST /payments/scanpay-qr","SCANPAY-404"],
+  ["Invoice Detail","invoice-detail","Web invoice signature key","fixed","sends {signature}","POST /invoices/:id/sign","SIG"],
+  ["Payments","payments","ScanPay QR on web","fixed","web Invoice Detail has the QR button","POST /payments/scanpay-qr","SCANPAY-404"],
+  ["Payments","payments","ScanPay Link on web","fixed","web has Send Payment Link","POST /payments/scanpay-link",""],
+  ["Membership Plans","membership-plans","Edit plan (is_active)","fixed","web is_active reset still fixed","PUT /memberships/plans/:id",""],
+  ["Payroll","payroll","Lock/Mark-Paid period","fixed","dead routes retired, range Mark Paid","POST /payroll/earnings/mark-paid",""],
+  ["Payroll","payroll","Actor drill-down","fixed","both apps use /reports/{tech,roster,source}/:id","/reports/*",""],
+  ["Payroll","payroll","Default date range","fixed","both default to month-to-date (payroll half of QA#25)","GET /reports/earnings","QA#25"],
+  ["Team Members","team-members","List / Add / Edit / Delete / Reactivate","fixed","web name, role, copy, reactivate bugs fixed","/users",""],
+  ["Job Sources","job-sources","Write gating","fixed","requirePermission on all /sources writes","/sources/*",""],
+  ["Job Sources","job-sources","Null-id rule dedupe","fixed","UNIQUE NULLS NOT DISTINCT","POST /sources/commission-rules",""],
+  ["Job Sources","job-sources","Table DDL missing","fixed","migrations added (also roster-techs)","server",""],
+  ["Company Profile","company-profile","Branded sender email on Android","fixed","Android now has verify/refresh/remove","/company/sender-email",""],
+  ["Network","network","Web connection Accept/Decline","fixed","still wired (Network.jsx:373)","PUT /network/connections/:id/respond",""],
+  ["Reports","reports","Partners tab route","fixed","now reads the P2.34 settlement","GET /reports/partner/:connectionId",""],
+  ["Integrations (QuickBooks)","integrations","Route gating + qbo_connections DDL","fixed","team_settings view/full; CREATE TABLE in migrations","/quickbooks/*",""],
+  ["Review Platforms","review-platforms","Write gating","fixed","team_settings view/full","/settings/review-platforms",""],
+  ["Online Booking","online-booking","Web keys, sections, booking link, DDL, gating","fixed","all still in place","PUT /settings/booking",""]
+ ]},
+ {n:"RESOLVED ✓",title:"Resolved 2026-06-07 (history)",sub:"Granular permissions Phases 1–3 · owner-nav fix · Tier 2.2 · Payroll Option-1 · Tier 3 A/C/D",rows:[
   ["Permissions","team-members","Granular permissions Phases 1–3","fixed","9-section model enforced server-side (requirePermission + own-scope) on every route; 3a UI control/nav hiding on web + Android; the permission grid edits per-actor overrides","utils/permissions.js · /auth/* permissions_resolved",""],
   ["Permissions","team-members","Owner nav blanked (Android)","fixed","a stale empty perms map fail-closed and blanked the owner's nav; fixed with the canUi owner/admin backstop + a /me perms refresh on session start","AuthViewModel · canUi",""],
   ["Job Sources","job-sources","JobSources + ReviewPlatforms write gating (Tier 2.2)","fixed","writes gated job_sources_commissions:full / team_settings:full (ownerOrAdmin)","Phase 2.2",""],
@@ -158,7 +318,7 @@ const TIERS=[
   ["Online Booking","online-booking","Customer /book stub","fixed","the SPA /book (dead stub) now redirects to the working backend /book?company= form (preserving the query) → the bare web-domain URL reaches a real booking page. Backend HTML form + shared link unchanged","SPA /book → backend /book",""],
   ["Membership Plans","membership-plans","Add plan","fixed","web frequency vocab aligned to the DB CHECK (weekly/…/semi_annually/annually); previously semi_annual/annual failed the CHECK → create failed. next-job base now jobs.scheduled_start","POST /memberships/plans",""],
   ["Network","network","Web connection Accept/Decline","fixed","web detail modal now wires recipient-only Accept/Decline → PUT /network/connections/:id/respond (mirrors Android)","networkApi.respond",""],
-  ["Online Booking","online-booking","Config save/load (display name · reminders · service areas)","fixed","web OnlineBooking.jsx refactored to the backend flat schema (company_display_name/company_tagline, flat reminder_*/followup_*, service_areas[].{zip_code,radius_miles}); save+load round-trip, fixes the service_areas 400. Customer /book form stub stays OPEN above.","PUT /settings/booking",""],
+  ["Online Booking","online-booking","Config save/load (display name · reminders · service areas)","fixed","web OnlineBooking.jsx refactored to the backend flat schema (company_display_name/company_tagline, flat reminder_*/followup_*, service_areas[].{zip_code,radius_miles}); save+load round-trip, fixes the service_areas 400. Customer /book form stub stays OPEN above.","PUT /settings/booking",""]
  ]},
 ];
 
@@ -188,7 +348,7 @@ document.getElementById('stats').innerHTML=`
  <div class="stat broken"><div class="n">${totals.broken}</div><div class="l">broken</div></div>
  <div class="stat partial"><div class="n">${totals.partial}</div><div class="l">partial</div></div>
  <div class="stat dead"><div class="n">${totals.dead}</div><div class="l">dead</div></div>
- <div class="stat fixed"><div class="n">${totals.fixed}</div><div class="l">fixed ✓ (this session)</div></div>`;
+ <div class="stat fixed"><div class="n">${totals.fixed}</div><div class="l">fixed ✓ (incl. in code, not deployed)</div></div>`;
 </script>
 </body>
 </html>

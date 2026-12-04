@@ -16,7 +16,7 @@
 | `route_web` | `/payroll` → `Payroll` (Payroll.jsx, 222 lines) |
 | `primary_actors` | owner, manager |
 | `purpose` | Pay the field team. **Highly asymmetric:** web is a thin read-only earnings list (by actor, drill into a report); Android is the full hub, company P&L overview, per-tech balance-owed with bonuses/deductions, pay settings, profit simulator, reimbursements, and a per-job report. Reads `tech_earnings` (the profit engine's output). |
-| `last_verified` | 2026-07-08 · P2.27 step 4b: Android per-actor drill migrated off `/payroll/tech-report` onto the Bundle-4 `/reports/{tech,roster,source}/:id` endpoints (same reference columns + numbers as web). New `ActorReportScreen` (Pay Statement / Source Settlement, reference-column rows + payment-method breakdown); Overview + By-Tech route by `actorType`; By-Tech now includes roster + sources (F-b). Old `TechReportScreen`/`getTechReport` removed. VERIFIED ON-DEVICE (emulator up_test): Rob Roster month = 2 jobs/$1,050/$420 net/$780 all-time reconciles to Overview + web; Google Local Services source = $75/1 job; dates formatted (F-c). Artifacts scratchpad/p27b_*.png. Prior: 2026-07-06 · P2.1h/F9: web `/payroll` now route-gated by `RequirePermission section=accounting_earnings level=view` (mirrors the backend `/payroll/summary` guard) — a role with `accounting_earnings:none` (e.g. dispatcher) gets a clean "Access denied" instead of the shell; a technician (`edit_self`) still passes, matching the backend which serves them the view. Sidebar + mobile BottomNav hide Payroll via `can(accounting_earnings,view)`. Prior: 2026-07-06 · P2.1f/F7: fixed the Android `/payroll/summary` ROSTER branch job-count fan-out (was a jobs×tech_earnings cross-join inflating roster earnings ~8×) — rewritten to LATERAL like the user branch; contract test asserts roster earnings == Σ per-job tech_profit == /reports/earnings. Prior: 2026-06-06 · Option-1 payroll: dead period-lock/finalize machinery RETIRED (4 routes + 4 Android bindings removed); range-based mark-paid added (`POST /payroll/earnings/mark-paid`, reuses `tech_earnings.paid/paid_at`, no periods); `saveJobEarnings` now preserves `paid/paid_at` across recompute. `payroll_periods` table + `payroll_period_id` columns retained-but-inert (no migration). Prior: 2026-05-31 Stage-1 audit, commit 79940c8. |
+| `last_verified` | 2026-12-04 · QA#1-57 fixes in code (not deployed): fixed: QA#56 (not tested: needs deploy); partly fixed: QA#44 (still open: phone2, address, emergency contact, preferred pay and internal notes still have no server storage), QA#45 (still open: gear only shows for techs with earnings in the range); still open: QA#55 (awaiting David's decision). Prior: 2026-12-04 · re-verified vs staging code (QA pass): QA#44, QA#56 broken; QA#55, QA#88 partial; QA#88 delete dead; QA#25 payroll defaults match. Prior: 2026-07-08 · P2.27 step 4b: Android per-actor drill migrated off `/payroll/tech-report` onto the Bundle-4 `/reports/{tech,roster,source}/:id` endpoints (same reference columns + numbers as web). New `ActorReportScreen` (Pay Statement / Source Settlement, reference-column rows + payment-method breakdown); Overview + By-Tech route by `actorType`; By-Tech now includes roster + sources (F-b). Old `TechReportScreen`/`getTechReport` removed. VERIFIED ON-DEVICE (emulator up_test): Rob Roster month = 2 jobs/$1,050/$420 net/$780 all-time reconciles to Overview + web; Google Local Services source = $75/1 job; dates formatted (F-c). Artifacts scratchpad/p27b_*.png. Prior: 2026-07-06 · P2.1h/F9: web `/payroll` now route-gated by `RequirePermission section=accounting_earnings level=view` (mirrors the backend `/payroll/summary` guard) — a role with `accounting_earnings:none` (e.g. dispatcher) gets a clean "Access denied" instead of the shell; a technician (`edit_self`) still passes, matching the backend which serves them the view. Sidebar + mobile BottomNav hide Payroll via `can(accounting_earnings,view)`. Prior: 2026-07-06 · P2.1f/F7: fixed the Android `/payroll/summary` ROSTER branch job-count fan-out (was a jobs×tech_earnings cross-join inflating roster earnings ~8×) — rewritten to LATERAL like the user branch; contract test asserts roster earnings == Σ per-job tech_profit == /reports/earnings. Prior: 2026-06-06 · Option-1 payroll: dead period-lock/finalize machinery RETIRED (4 routes + 4 Android bindings removed); range-based mark-paid added (`POST /payroll/earnings/mark-paid`, reuses `tech_earnings.paid/paid_at`, no periods); `saveJobEarnings` now preserves `paid/paid_at` across recompute. `payroll_periods` table + `payroll_period_id` columns retained-but-inert (no migration). Prior: 2026-05-31 Stage-1 audit, commit 79940c8. |
 
 ### load_sequence
 **Web:** `GET /reports/earnings?from=&to=` (+ `/users/technicians`, `/roster-techs`, `/sources/contacts` to resolve drill-down ids by name). **Android:** `vm.loadSummary(period)` → `GET /payroll/summary` (period = today/week/month/custom); Job-Report tab → `GET /payroll/job-report`; per-actor drill (`ActorReportScreen`) → `GET /reports/{tech,roster,source}/:id?from=&to=` (P2.27 step 4b).
@@ -49,7 +49,7 @@
 - **failure_modes:** none.
 - **parity:** DIVERGENT, web exposes explicit From/To date inputs; Android uses preset period chips (today/week/month/custom) and a different endpoint.
 - **status:** OK
-- **status_note:** n/a
+- **status_note:** QA#25 (payroll part, 2026-12-04): defaults now match, both month-to-date (Payroll.jsx:33-34; PayrollScreens.kt:180,388; server month = 1st to month end in company time, timezone.js:63). Small edge: web uses the browser date. Payments half of QA#25 belongs to the Payments screen.
 ### `payroll.earnings-list`
 - **label:** Earnings by actor (tech / roster / source)
 - **section:** list
@@ -64,8 +64,9 @@
 - **end_state:** Per-actor totals (web: a list + summary table; Android: tech pay cards).
 - **failure_modes:** none.
 - **parity:** DIVERGENT, same underlying table, different endpoints and richness. Web shows name/jobs/total; Android shows sales/material/earnings/bonuses/deductions/balance-owed per tech.
-- **status:** OK
-- **status_note:** Both UNION user + roster + source rows; roster `last_name='(Roster)'`, source `last_name='(Source)'`.
+- **status:** PARTIAL
+- **qa:** QA#55 (OPEN, 2026-12-04): web totals = SUM(te.amount) (reports.js:300,318); Android = SUM(tech_profit) via /payroll/summary (payroll.js:525-575). Hourly techs can show different pay; web has no balance, bonuses or deductions (Payroll.jsx:39, PayrollScreens.kt:188). Decision relayed from David's chat 2026-12-04 (not quoted here): Android's math is the standard, web to match. Gap size not measured.
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#55 still OPEN, awaiting David's decision. Both UNION user + roster + source rows; roster `last_name='(Roster)'`, source `last_name='(Source)'`.
 
 ### `payroll.company-overview`
 - **label:** Company P&L overview (Sales / Material / Source / Tech Payout / Company Profit / Jobs)
@@ -81,7 +82,8 @@
 - **end_state:** Company financial summary.
 - **failure_modes:** none.
 - **parity:** ANDROID-ONLY, web has no company-profit overview (just per-actor earnings).
-- **status:** OK
+- **status:** PARTIAL
+- **qa:** QA#88 (OPEN): P&L is listed as an Android-only payroll gap.
 - **status_note:** n/a
 ### `payroll.actor-drilldown`
 - **label:** Open actor report ("Full Report" / clickable card)
@@ -98,7 +100,7 @@
 - **failure_modes:** web drill-down silently disabled when the name→id lookup misses (no `targetPath`).
 - **parity:** CONVERGED (P2.27 step 4b) — both platforms now drill into the SAME `/reports/{actor}` endpoints with the same numbers; Android's By-Tech tab now lists roster techs + sources (sourced from `payroll/summary`, F-b fixed), previously user-techs only.
 - **status:** OK
-- **status_note:** Web resolves the actor id by matching first/last name against `/users/technicians`, `/roster-techs`, `/sources/contacts` (the earnings rows don't carry ids).
+- **status_note:** Re-checked 2026-12-04: still converged; Android has no /payroll/tech-report call left (comments only, PayrollScreens.kt:238,830). Web resolves the actor id by matching first/last name against `/users/technicians`, `/roster-techs`, `/sources/contacts` (the earnings rows don't carry ids).
 
 ### `payroll.export-csv`
 - **label:** Export CSV
@@ -114,7 +116,8 @@
 - **end_state:** CSV saved.
 - **failure_modes:** none.
 - **parity:** WEB-ONLY, the Android hub has no CSV export.
-- **status:** OK
+- **status:** PARTIAL
+- **qa:** QA#88 (OPEN): web-only payroll gap.
 - **status_note:** n/a
 ### `payroll.bonus-deduct`
 - **label:** Add Bonus / Add Deduction (per tech)
@@ -126,12 +129,25 @@
 - **confirm:** amount + reason dialog.
 - **route_chain:** `POST /payroll/bonuses` · `POST /payroll/deductions` (both ownerOrAdmin)
 - **request_body:** bonus `{ user_id, amount, reason }`; deduction `{ user_id, amount, reason, deduction_type }`
-- **side_effects:** inserts a `tech_bonuses` / `tech_deductions` row (counts toward `pending_bonuses`/`pending_deductions` until a period is paid).
+- **side_effects:** inserts a `tech_bonuses` / `tech_deductions` row (counts toward `pending_bonuses`/`pending_deductions`). Correction 2026-12-04: the period flow that settled them is retired and range Mark Paid only touches `tech_earnings`, so these never settle (QA#56).
 - **end_state:** Balance-owed reflects the adjustment.
 - **failure_modes:** none observed.
 - **parity:** ANDROID-ONLY, web has no bonus/deduction UI.
-- **status:** OK
-- **status_note:** n/a
+- **status:** PARTIAL
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#56 fixed in code 2026-12-04 (not yet deployed): B mark-paid settles pending bonuses/deductions up to the end date, in one transaction; not tested: needs deploy. QA#88 (OPEN): Android only. QA#56 (OPEN): never settled by Mark Paid.
+
+### `payroll.qa88-bonus-delete`
+- **label:** Delete bonus / deduction
+- **section:** tech card
+- **actors:** owner
+- **purpose:** Remove a bonus or deduction entered by mistake.
+- **visibility:** none (no button on web or Android).
+- **route_chain:** `DELETE /payroll/bonuses/:id` · `DELETE /payroll/deductions/:id` (payroll.js:211,267)
+- **side_effects:** would delete the row.
+- **end_state:** not reachable.
+- **parity:** Android binds the routes (ApiService.kt:695,704; CrmRepository.kt:595,598) but no screen calls them; web has no bonus UI.
+- **status:** DEAD
+- **status_note:** QA#88 (OPEN, 2026-12-04): bonuses and deductions can't be deleted anywhere.
 ### `payroll.pay-settings`
 - **label:** Pay Settings (gear, per tech)
 - **section:** tech card
@@ -140,14 +156,14 @@
 - **visibility:** Android tech cards.
 - **precondition:** n/a
 - **confirm:** n/a
-- **route_chain:** `GET /payroll/tech-settings/:userId` (managerUp) · `PUT /payroll/tech-settings/:userId` (ownerOrAdmin) → `TechPaySettingsScreen`
-- **request_body:** (settings form), UNVERIFIED exact body
+- **route_chain:** intended `GET/PUT /payroll/tech-settings/:userId` (payroll.js:792,806). **Actual (2026-12-04):** `TechPaySettingsScreen` loads with `GET /users/:id` and saves with `PUT /users/:id` (TechPaySettingsScreen.kt:47-56, CrmRepository.kt:620-624).
+- **request_body:** first/last name, email, phones, address, emergency contact, worker_type, material_policy, commission_pct, hourly_rate, sub_pct, preferred_pay_method, reimbursement_note, internal_notes. PUT /users only reads name, email, phone, role, color, hourly_rate, commission_pct, password, permissions (users.js:123).
 - **side_effects:** updates the user's pay fields.
 - **end_state:** Pay settings saved.
 - **failure_modes:** none observed.
-- **parity:** ANDROID-ONLY.
-- **status:** OK
-- **status_note:** n/a
+- **parity:** ANDROID-ONLY. QA#45: web has no way to set tech pay (see team-members).
+- **status:** BROKEN
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#44 partly fixed in code 2026-12-04 (not yet deployed): Android pay fields load and save via /payroll/tech-settings; still open: phone2, address, emergency contact, preferred pay and internal notes still have no server storage; not tested: needs a save on staging. QA#45 partly fixed in code 2026-12-04 (not yet deployed): web Payroll gear opens TechPaySettingsModal (/payroll/tech-settings); still open: gear only shows for techs with earnings in the range; tested on web. QA#44 (OPEN, verified): worker_type, material_policy, sub_pct, reimbursement_note and the rest are dropped but the screen says "Profile saved". GET /users/:id doesn't return worker_type/material_policy/sub_pct either (users.js:58-60), so the form opens on defaults. Fix: use the already-wired /payroll/tech-settings routes (ApiService.kt:724,727). QA#88: Android only.
 ### `payroll.simulator`
 - **label:** Simulator
 - **section:** quick-access
@@ -162,7 +178,8 @@
 - **end_state:** Simulated split shown.
 - **failure_modes:** none.
 - **parity:** ANDROID-ONLY.
-- **status:** OK
+- **status:** PARTIAL
+- **qa:** QA#88 (OPEN): Android-only gap.
 - **status_note:** n/a
 ### `payroll.reimbursements`
 - **label:** Reimburse
@@ -178,7 +195,8 @@
 - **end_state:** Reimbursement approved/paid.
 - **failure_modes:** none observed.
 - **parity:** ANDROID-ONLY, web has no reimbursements screen.
-- **status:** OK
+- **status:** PARTIAL
+- **qa:** QA#88 (OPEN): Android-only gap.
 - **status_note:** Reimbursement rows are created by the profit engine on completion (tech_reimbursed material policy).
 
 ### `payroll.job-report`
@@ -195,7 +213,8 @@
 - **end_state:** Per-job rows.
 - **failure_modes:** none.
 - **parity:** ANDROID-ONLY.
-- **status:** OK
+- **status:** PARTIAL
+- **qa:** QA#88 (OPEN): Android-only gap.
 - **status_note:** n/a
 ### `payroll.mark-paid`
 - **label:** Mark range paid (pay run)
@@ -210,9 +229,10 @@
 - **side_effects:** `UPDATE tech_earnings SET paid=true, paid_at=NOW() WHERE company_id AND created_at::date BETWEEN from AND to [AND user_id] AND paid=false`. Returns `{ count, from, to }`. **No `payroll_period_id` involvement.**
 - **end_state:** Earnings in range marked paid; both UIs reload so balance-owed / paid counts update.
 - **failure_modes:** 400 if no range/period; 403 if not owner/admin.
-- **parity:** MATCH — both surfaces, range/period-scoped, confirm-then-reload.
-- **status:** OK
-- **status_note:** 2026-06-06. Replaces the retired `payroll_periods` lock/finalize flow. `paid` survives recompute (saveJobEarnings carries `paid/paid_at` across its DELETE+INSERT), so a later payment/refund/review-approval recompute does not silently un-pay a settled tech.
+- **parity:** MATCH, both surfaces, range/period-scoped, confirm-then-reload.
+- **status:** OK (QA#56 fixed in code 2026-12-04, not yet deployed; was BROKEN). Earlier: BROKEN
+- **qa:** QA#56 (OPEN, 2026-12-04): only `tech_earnings` is updated (payroll.js:132-160). Android balance_owed adds `pending_bonuses` (tech_bonuses NOT paid) minus `pending_deductions` (tech_deductions NOT applied), with no date limit (payroll.js:552-561), and nothing sets those flags any more, so Android still shows a balance after payment. Fix in backend.
+- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#56 fixed in code 2026-12-04 (not yet deployed): B mark-paid settles pending bonuses/deductions up to the end date, in one transaction; not tested: needs deploy. 2026-06-06. Replaces the retired `payroll_periods` lock/finalize flow. `paid` survives recompute (saveJobEarnings carries `paid/paid_at` across its DELETE+INSERT), so a later payment/refund/review-approval recompute does not silently un-pay a settled tech.
 
 ---
 
@@ -224,4 +244,6 @@
 - **`paid` survives recompute (Option-1).** `saveJobEarnings` reads the prior row's `paid/paid_at` before its DELETE and carries them into the new row (utils/profit.js), so a recompute (late payment / refund clawback / review approval) keeps a settled earning marked paid — only the amount changes. First compute (no prior row) is `paid=false`.
 - **`tech_earnings.paid` now has a live writer.** Before, `paid` was read everywhere (balance_owed, paid/unpaid splits) but only the dead period route wrote it. The range mark-paid endpoint is now the single writer, so balance-owed actually decreases when you pay the team.
 - **Web drill-down is name-matched**, `/reports/earnings` rows carry no ids, so web resolves actor ids by matching names against the directory endpoints; a name miss silently disables the drill-down.
-- **UNVERIFIED:** Android `tech-settings` PUT body, `simulate` body. (Android `By Tech` tab VERIFIED 2026-07-08 P2.27 4b: lists all `payroll/summary` actors incl. roster/source, drills via `actorType` to `ActorReportScreen`.)
+- **QA#1-57 fix pass 2026-12-04 (in code, NOT committed or deployed):** fixed: QA#56 (not tested: needs deploy); partly fixed: QA#44 (still open: phone2, address, emergency contact, preferred pay and internal notes still have no server storage), QA#45 (still open: gear only shows for techs with earnings in the range); still open: QA#55 (awaiting David's decision).
+- **QA pass 2026-12-04:** open QA#44 (pay settings wrong route), QA#56 (Mark Paid leaves bonuses/deductions), QA#55 (different math, Android is standard), QA#88 (platform gaps + no bonus delete), QA#45 (no tech pay on web). QA#25 payroll defaults now match. Old `period-finalize` dead item: FIXED (retired).
+- **UNVERIFIED:** `simulate` body. (Android `tech-settings` PUT body answered 2026-12-04: the screen never calls it, QA#44.) (Android `By Tech` tab VERIFIED 2026-07-08 P2.27 4b: lists all `payroll/summary` actors incl. roster/source, drills via `actorType` to `ActorReportScreen`.)

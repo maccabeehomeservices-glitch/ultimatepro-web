@@ -114,7 +114,7 @@
   <header class="mast">
     <div class="eyebrow">UltimatePro · Screen Atlas · Action-Map Schema v1</div>
     <h1>Settings<span class="sub">The settings landing, each row navigates to a config sub-page. Android's "More" doubles as a nav hub. Sub-pages mapped separately.</span></h1>
-    <div class="stamp">VERIFIED<br><b>2026-05-31</b><br>commit · <b>6147cd1</b></div>
+    <div class="stamp">VERIFIED<br><b>2026-12-04</b><br>re-verified vs staging code (QA pass)<br>prior: 2026-05-31 · 6147cd1<br><b>QA#1-57 fixes in code (not deployed)</b></div>
   </header>
 
   <div class="crumb"><a href="index.html">all maps</a> · <a href="phone-atlas.html">phone</a> · <a href="live-map-atlas.html">live map</a> › settings</div>
@@ -129,7 +129,7 @@
       <button class="fbtn" data-f="broken">Broken</button>
       <button class="fbtn" data-f="dead">Dead-code</button>
     </div>
-    <div class="hint">landing only · each row navigates to a sub-page · all 11 web sub-page routes verified registered</div>
+    <div class="hint">landing only · each row navigates to a sub-page · all 12 web sub-page routes verified registered (2026-12-04)</div>
   </div>
 
   <div class="colhead"><span>action</span><span class="c-route">route it calls</span><span class="c-fire">what fires</span><span class="c-res">result</span></div>
@@ -141,8 +141,10 @@
     <ul>
       <li><b>Android "More" ≠ web "Settings".</b> Android's screen is a combined nav hub + settings menu: it adds Views (Calendar / Live Map / Reports), Finance (Estimates / Invoices / Payments), Payroll, Price Book, My Network, Inventory, a "My UltimatePro ID" card, and Sign-Out, none on the web Settings landing (web reaches those via its own nav). Same destinations, different placement.</li>
       <li><b>Notifications is a sub-page on web but inline toggles on Android.</b> Web <code>/settings/notifications</code> is a dedicated screen; Android shows 5 inline toggles writing <b>device-local</b> <code>NotificationPreferences</code> (not server-synced). Not the same surface.</li>
-      <li><b>All 11 web sub-page routes are registered</b> (App.jsx:121–131), every Settings landing link resolves, no 404s. Those 11 sub-pages are the remaining unmapped screens tracked in the index.</li>
+      <li><b>Updated 2026-12-04: all 12 web sub-page routes are registered</b> (App.jsx:130-141, Job Types added in P3.8), every Settings landing link resolves, no 404s. Originally 11 (App.jsx:121–131). Those sub-pages are the remaining unmapped screens tracked in the index.</li>
       <li><b>UNVERIFIED:</b> whether the web app exposes the Android-only items (UCM-ID card, inline notification prefs, in-settings logout) elsewhere; the sub-page internals (out of scope for this landing map).</li>
+      <li><b>QA#1-57 fix pass 2026-12-04 (in code on staging working trees, NOT committed or deployed yet):</b> fixed: QA#16 (not tested on Android yet (emulator sign-in pending)). Older "OPEN" notes on this page are kept as history.</li>
+      <li><b>QA pass 2026-12-04.</b> Open: QA#16 Android "MY ULTRAPRO ID" typo (SettingsScreen.kt:194); QA#118 notification prefs saved only on the device on both apps (also on the Notifications map). Web /settings route gate (team_settings:view) still in place; whether a manager can still reach Job Sources from web was flagged for P2.3 and not re-checked.</li>
     </ul>
   </div>
 
@@ -154,7 +156,7 @@
 
 <script>
 const SECTIONS=[
- {idx:"01",title:"Business sub-pages",items:["company","team","technicians","review-platforms","online-booking","job-sources","membership-plans","custom-fields","automation","integrations"]},
+ {idx:"01",title:"Business sub-pages",items:["company","team","technicians","review-platforms","online-booking","job-sources","job-types","membership-plans","custom-fields","automation","integrations"]},
  {idx:"02",title:"Preferences",items:["notifications","dark-mode","version"]},
  {idx:"03",title:"Android 'More' extras",items:["android-more-shortcuts","android-ucm-id","android-sign-out"]},
 ];
@@ -171,6 +173,8 @@ const A={
  d:{purpose:"Configure the customer self-booking link.",actors:["owner"],vis:"always",chain:[["NAV","/settings/online-booking"]],parity:"MATCH, Android Business → 'Online Booking' (onOnlineBooking). Registered."}},
 "job-sources":{label:"Job Sources",status:"ok",route:"NavLink → /settings/job-sources",fires:"navigate",result:"Job Sources",
  d:{purpose:"Track where jobs come from.",actors:["owner"],vis:"always",chain:[["NAV","/settings/job-sources"]],parity:"MATCH, Android Business → 'Job Sources' (onJobSources). Registered."}},
+"job-types":{label:"Job Types",status:"ok",route:"NavLink → /settings/job-types",fires:"navigate",result:"Job Types",
+ d:{purpose:"Pick the company's trades and the job-type options used on new jobs, filters and booking (P3.8).",actors:["owner"],vis:"always",chain:[["NAV","/settings/job-types"]],parity:"MATCH, Android Business → 'Job Types' (onJobTypes → JobTypesScreen, SettingsScreen.kt:145). Web link Settings.jsx:22, route App.jsx:132. Was in the .md but missing from this page; added 2026-12-04."}},
 "membership-plans":{label:"Membership Plans",status:"ok",route:"NavLink → /settings/membership-plans",fires:"navigate",result:"Membership Plans",
  d:{purpose:"Define recurring service plans.",actors:["owner"],vis:"always",chain:[["NAV","/settings/membership-plans"]],parity:"MATCH, Android Business → 'Membership Plans' (onMembershipPlans). NOTE: the standalone /memberships web nav route was flagged missing earlier; this Settings sub-page route IS registered and works."}},
 "custom-fields":{label:"Custom Fields",status:"ok",route:"NavLink → /settings/custom-fields",fires:"navigate",result:"Custom Fields",
@@ -179,16 +183,16 @@ const A={
  d:{purpose:"Smart automation rules.",actors:["owner"],vis:"always",chain:[["NAV","/settings/automation"]],parity:"MATCH, Android Business → '⚡ Ailot' (onAilot). Target → AutomationRules (registered)."}},
 "integrations":{label:"Integrations",status:"ok",route:"NavLink → /settings/integrations",fires:"navigate",result:"Integrations (QuickBooks)",
  d:{purpose:"Connect QuickBooks Online and other tools.",actors:["owner"],vis:"always",chain:[["NAV","/settings/integrations"]],parity:"MATCH, Android Business → 'Integrations' (onIntegrations). Registered."}},
-"notifications":{label:"Notifications",status:"ok",route:"NavLink → /settings/notifications",fires:"navigate (web) / inline (Android)",result:"Notifications sub-page",caveat:"Android = inline toggles",
- d:{purpose:"Manage notification preferences.",actors:["owner","office"],vis:"always",chain:[["NAV","/settings/notifications"]],parity:"DIVERGENT, web navigates to a Notifications sub-page; Android has NO sub-page, showing inline toggles on 'More' (New Jobs, Job Status Updates, Partner Jobs, New Bookings, Estimate Signed) writing device-local NotificationPreferences via notifPrefs.setX(...). Different surfaces for the same concept. Web nav resolves; Android prefs are device-local, not server-synced."}},
+"notifications":{label:"Notifications",status:"partial",route:"NavLink → /settings/notifications",fires:"navigate (web) / inline (Android)",result:"prefs saved on the device only",caveat:"QA#118 not saved to the server on either app",
+ d:{purpose:"Manage notification preferences.",actors:["owner","office"],vis:"always",chain:[["NAV","/settings/notifications"]],parity:"DIVERGENT, web navigates to a Notifications sub-page; Android has NO sub-page, showing inline toggles on 'More' (New Jobs, Job Status Updates, Partner Jobs, New Bookings, Estimate Signed) writing device-local NotificationPreferences via notifPrefs.setX(...). Different surfaces for the same concept. Web nav resolves; Android prefs are device-local, not server-synced. QA#118 (OPEN, 2026-12-04): web prefs are also only in localStorage (Notifications.jsx:28,43), and per the QA list the backend endpoint is a stub (not re-checked here), so neither app's choices reach the server. Owned in detail by the Notifications screen map."}},
 "dark-mode":{label:"Dark Mode toggle",status:"ok",route:", UI only",fires:"toggle theme",result:"theme toggled",
  d:{purpose:"Toggle dark theme.",actors:["owner","office"],vis:"always (inline toggle, no navigation)",chain:[],parity:"MATCH, both inline toggles on the landing. Web writes localStorage.up_dark_mode + classList.toggle('dark'); Android onToggleDark."}},
 "version":{label:"Version / Built",status:"ok",route:", display only",fires:"show version",result:"version text",
  d:{purpose:"Show app version + build time.",actors:["owner","office"],vis:"footer",chain:[],parity:"MATCH, web __APP_VERSION__ / __BUILD_TIME__ footer; Android BuildConfig.VERSION_NAME (build VERSION_CODE) + BUILD_TIMESTAMP in About."}},
 "android-more-shortcuts":{label:"'More' nav shortcuts",status:"ok",route:"Android callbacks",fires:"navigate",result:"target screen",caveat:"Android-only placement",
  d:{purpose:"On Android, 'More' also links to Calendar, Live Map, Reports, Estimates, Invoices, Payments, Payroll, Price Book, My Network, Inventory.",actors:["owner","office"],vis:"Android only",chain:[],parity:"ANDROID-ONLY (placement), onCalendar/onLiveMap/onReports/onEstimates/onInvoices/onPayments/onPayroll/onPricebook/onNetwork/onInventory. Web reaches these via its bottom nav / dedicated routes, not from Settings."}},
-"android-ucm-id":{label:"My UltimatePro ID",status:"ok",route:"GET network id → copy/share",fires:"copy / Intent.ACTION_SEND",result:"ID copied/shared",caveat:"Android-only",
- d:{purpose:"Show the company's network ID; copy or share it.",actors:["owner"],vis:"Android only",chain:[["GET","/network/my-id (repo.getMyNetworkId)"]],parity:"ANDROID-ONLY, the web Settings landing has no UCM-ID card. ucmId = ultimatecrm_id; copy → clipboard; share → Intent.ACTION_SEND."}},
+"android-ucm-id":{label:"My UltimatePro ID",status:"ok",route:"GET network id → copy/share",fires:"copy / Intent.ACTION_SEND",result:"ID copied/shared",caveat:"QA#16 fixed in code 2026-12-04 (not yet deployed), not tested on Android yet (emulator sign-in pending) · was: QA#16 label typo 'MY ULTRAPRO ID'",
+ d:{purpose:"Show the company's network ID; copy or share it.",actors:["owner"],vis:"Android only",chain:[["GET","/network/my-id (repo.getMyNetworkId)"]],parity:"UPDATE 2026-12-04: QA#16 fixed in code 2026-12-04 (not yet deployed): Android label now reads \"ULTIMATEPRO ID\"; not tested on Android yet (emulator sign-in pending). Earlier: ANDROID-ONLY, the web Settings landing has no UCM-ID card. ucmId = ultimatecrm_id; copy → clipboard; share → Intent.ACTION_SEND. QA#16 (OPEN, 2026-12-04): the card heading reads 'MY ULTRAPRO ID' (SettingsScreen.kt:194); should be 'MY ULTIMATEPRO ID' (the code comment at :192 and the share title at :230 are right)."}},
 "android-sign-out":{label:"Sign Out",status:"ok",route:"confirm → onLogout",fires:"end session",result:"signed out",caveat:"Android-only here",
  d:{purpose:"Log out (with confirm dialog).",actors:["owner","office"],vis:"Android only (on this screen)",chain:[],parity:"ANDROID-ONLY (on this screen), web Settings landing has no Sign-Out row; web logout lives elsewhere in the app chrome."}},
 };
