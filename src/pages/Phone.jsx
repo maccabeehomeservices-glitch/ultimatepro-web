@@ -34,7 +34,14 @@ export default function Phone() {
 
   function formatTime(ts) {
     if (!ts) return '';
-    try { return format(new Date(ts), 'h:mm a'); } catch { return ''; }
+    // QA#14: a bare time ("3:12 PM") hid WHICH day. Today shows the time; older shows the
+    // date too (Android rows show the date).
+    try {
+      const d = new Date(ts);
+      const now = new Date();
+      if (d.toDateString() === now.toDateString()) return format(d, 'h:mm a');
+      return format(d, d.getFullYear() === now.getFullYear() ? 'MMM d, h:mm a' : 'MMM d, yyyy');
+    } catch { return ''; }
   }
 
   const activeRefetch = activeTab === 'messages' ? refetchConv : refetchCalls;
