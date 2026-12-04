@@ -67,7 +67,7 @@ export default function Inventory() {
 
   function getQty(item) {
     const id = item.id || item._id;
-    return itemQtys[id] !== undefined ? itemQtys[id] : Number(item.quantity || item.qty || 0);
+    return itemQtys[id] !== undefined ? itemQtys[id] : Number(item.qty_on_hand ?? item.quantity ?? item.qty ?? 0);
   }
 
   function setQty(item, qty) {
@@ -77,7 +77,7 @@ export default function Inventory() {
 
   function getTruckQty(item) {
     const id = item.id || item._id;
-    return truckItemQtys[id] !== undefined ? truckItemQtys[id] : Number(item.quantity || item.qty || 0);
+    return truckItemQtys[id] !== undefined ? truckItemQtys[id] : Number(item.qty_on_hand ?? item.quantity ?? item.qty ?? 0);
   }
 
   function setTruckQty(item, qty) {
@@ -90,7 +90,9 @@ export default function Inventory() {
     const qty = getQty(item);
     setSaving((prev) => ({ ...prev, [id]: true }));
     try {
-      await mutate('put', `/inventory/warehouse/${id}`, { quantity: qty });
+      // QA#49: the server reads qty_on_hand (it ignored `quantity`, so nothing changed while
+      // the screen said "Quantity updated").
+      await mutate('put', `/inventory/warehouse/${id}`, { qty_on_hand: qty });
       showSnack('Quantity updated', 'success');
       refetchWarehouse();
     } catch {
@@ -117,7 +119,9 @@ export default function Inventory() {
 
   function openRestockModal() {
     setRestockItems(truckStock.map(item => ({
-      id: item.id || item._id,
+      // QA#51: restock lines reference the PRICEBOOK item (this was the truck-stock row id,
+      // which broke the foreign key and fulfilment).
+      id: item.pricebook_item_id,
       name: item.item_name,
       sku: item.sku || '',
       checked: false,
@@ -164,7 +168,8 @@ export default function Inventory() {
       // POST /inventory/transfer was never registered (404).
       await api.post(`/inventory/trucks/${transferTruckId}/send-items`, {
         items: [{
-          pricebook_item_id: transferItem.id || transferItem._id,
+          // QA#50: the pricebook item, not the warehouse row id (the stock check found no row → 400).
+          pricebook_item_id: transferItem.pricebook_item_id,
           qty: transferQty,
           min_qty: 0,
           is_permanent: false,
@@ -210,7 +215,7 @@ export default function Inventory() {
                           variant="outlined"
                           loading={saving[id]}
                           onClick={() => saveWarehouseItem(item)}
-                          disabled={getQty(item) === Number(item.quantity || item.qty || 0)}
+                          disabled={getQty(item) === Number(item.qty_on_hand ?? item.quantity ?? item.qty ?? 0)}
                         >
                           Save
                         </Button>
@@ -291,7 +296,7 @@ export default function Inventory() {
                                 variant="outlined"
                                 loading={savingTruck[id]}
                                 onClick={() => saveTruckItem(item)}
-                                disabled={getTruckQty(item) === Number(item.quantity || item.qty || 0)}
+                                disabled={getTruckQty(item) === Number(item.qty_on_hand ?? item.quantity ?? item.qty ?? 0)}
                               >
                                 Save
                               </Button>
@@ -434,10 +439,10 @@ export default function Inventory() {
                 value={transferQty}
                 onChange={setTransferQty}
                 min={1}
-                max={Number(transferItem.quantity || transferItem.qty || 0)}
+                max={Number(transferItem.qty_on_hand ?? transferItem.quantity ?? transferItem.qty ?? 0)}
               />
               <p className="text-xs text-muted mt-1">
-                Available: {Number(transferItem.quantity || transferItem.qty || 0)}
+                Available: {Number(transferItem.qty_on_hand ?? transferItem.quantity ?? transferItem.qty ?? 0)}
               </p>
             </div>
           </div>
