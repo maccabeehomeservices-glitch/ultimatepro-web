@@ -35,9 +35,13 @@ function sectionTotal(section) {
   return sum(section.services) + sum(section.materials) - sum(section.discounts);
 }
 
-function calcTotal(section, taxRate, taxEnabled) {
-  const sub = sectionTotal(section);
-  return taxEnabled ? sub * (1 + Number(taxRate || 0) / 100) : sub;
+// QA#31: tax is PER LINE ITEM (each item's tax_rate), exactly how the server totals and saves
+// an estimate and how Android shows it. The old estimate-level "Apply Tax" toggle only changed
+// this on-screen total; it was never saved, so the customer saw a different total.
+function calcTotal(section) {
+  const taxOf = (arr) => arr.reduce(
+    (s, i) => s + Number(i.unit_price || 0) * Number(i.quantity || 1) * (Number(i.tax_rate || 0) / 100), 0);
+  return sectionTotal(section) + taxOf(section.services) + taxOf(section.materials);
 }
 
 // Split a flat line_items array (as stored in JSONB) into the
@@ -345,8 +349,8 @@ export default function EstimateBuilder() {
   const activeSetter = gbbMode ? tierSectionSetter(activeTierIdx) : setStdSection;
 
   // Compute totals
-  const stdTotal = calcTotal(stdSection, taxRate, taxEnabled);
-  const tierTotals = tiers.map(t => calcTotal(t, taxRate, taxEnabled));
+  const stdTotal = calcTotal(stdSection);
+  const tierTotals = tiers.map(t => calcTotal(t));
 
   async function handleSave(action) {
     const fe = {};
@@ -876,16 +880,8 @@ export default function EstimateBuilder() {
           />
         </Card>
 
-        {/* Tax */}
-        <Card>
-          <div className="flex items-center justify-between mb-3">
-            <span className="font-medium text-ink">Apply Tax</span>
-            <Toggle checked={taxEnabled} onChange={(e) => setTaxEnabled(e.target.checked)} />
-          </div>
-          {taxEnabled && (
-            <Input label="Tax Rate (%)" type="number" value={taxRate} onChange={(e) => setTaxRate(e.target.value)} placeholder="8.5" />
-          )}
-        </Card>
+        {/* QA#31: no estimate-level tax toggle (Android has none; it was never saved).
+            Tax comes from each line item's tax_rate. */}
 
         {/* Deposit */}
         <Card>

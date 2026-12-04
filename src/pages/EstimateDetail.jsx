@@ -412,6 +412,12 @@ export default function EstimateDetail() {
   if (loading) return <LoadingSpinner fullPage />;
   if (!estimate) return <div className="p-4 text-muted">Estimate not found.</div>;
 
+  // QA#28: same rule as Android (EstimateScreens depositDollarAmt).
+  const isPctDeposit = estimate.deposit_type === 'percentage';
+  const depositDollars = isPctDeposit
+    ? (Number(estimate.total) || 0) * (Number(estimate.deposit_amount) || 0) / 100
+    : (Number(estimate.deposit_amount) || 0);
+
   const isGbb = ['gbb', 'good_better_best'].includes(estimate.presentation_mode) || estimate.gbb_mode;
   const tiers = tiersData?.tiers || (Array.isArray(tiersData) ? tiersData : []);
   const isSigned = Boolean(estimate.signature || estimate.signed_at || estimate.status === 'approved');
@@ -568,7 +574,12 @@ export default function EstimateDetail() {
       {estimate.deposit_required && (
         <Card className="mb-4">
           <p className="text-xs text-muted uppercase font-medium mb-1">Deposit Required</p>
-          <p className="font-semibold text-ink">{formatCurrency(estimate.deposit_amount)}</p>
+          {/* QA#28: deposit_amount is a PERCENT when deposit_type === 'percentage' (it showed "$50"
+              for 50%). Show the dollar figure, plus "50% of total", like Android. */}
+          <p className="font-semibold text-ink">{formatCurrency(depositDollars)}</p>
+          {isPctDeposit && (
+            <p className="text-xs text-muted">{Number(estimate.deposit_amount) || 0}% of total</p>
+          )}
           {estimate.deposit_collected ? (
             <span className="text-xs bg-green-100 text-green-700 px-2 py-0.5 rounded-full font-medium mt-1 inline-block">
               Collected
@@ -763,7 +774,7 @@ export default function EstimateDetail() {
         <div className="space-y-3">
           {estimate.deposit_amount && (
             <p className="text-sm text-ink">
-              Deposit amount: <strong>{formatCurrency(estimate.deposit_amount)}</strong>
+              Deposit amount: <strong>{formatCurrency(depositDollars)}</strong>
             </p>
           )}
 

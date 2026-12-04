@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Receipt, Search, X } from 'lucide-react';
 import { UpPlus } from '../components/ui/icons';
 import { useGet } from '../hooks/useApi';
+import { formatDateOnly } from '../lib/api';
 import { Card, Badge, Button, LoadingSpinner, EmptyState } from '../components/ui';
 
 const filters = [
@@ -104,7 +105,7 @@ export default function Invoices() {
                   <p className="font-semibold text-ink truncate">{`${inv.cust_first || ''} ${inv.cust_last || ''}`.trim() || '-'}</p>
                   {inv.due_date && (
                     <p className="text-xs text-muted">
-                      Due: {new Date(inv.due_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                      Due: {formatDateOnly(inv.due_date)}
                     </p>
                   )}
                 </div>

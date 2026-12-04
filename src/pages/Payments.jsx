@@ -23,9 +23,10 @@ export default function Payments() {
   const [from, setFrom] = useState(() => {
     const d = new Date();
     d.setDate(d.getDate() - 30);
-    return d.toISOString().slice(0, 10);
+    // QA#32: LOCAL calendar dates (toISOString gave the UTC date, a day ahead in the evening).
+    return format(d, 'yyyy-MM-dd');
   });
-  const [to, setTo] = useState(() => new Date().toISOString().slice(0, 10));
+  const [to, setTo] = useState(() => format(new Date(), 'yyyy-MM-dd'));
 
   const url = `/payments?from=${from}&to=${to}&page=1&limit=50`;
   const { data, loading } = useGet(url, [from, to]);

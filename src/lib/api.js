@@ -126,6 +126,27 @@ export const formatDate = (d) => d
   ? new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
   : '—';
 
+// QA#5: DATE-only columns (due_date) arrive as "YYYY-MM-DDT00:00:00.000Z" (UTC midnight).
+// formatDate reads them in the browser's zone, so US users saw the day before. Read the
+// calendar day in UTC instead. Use this for date-only fields, formatDate for timestamps.
+export const formatDateOnly = (d) => {
+  if (!d) return '—';
+  const s = String(d);
+  const dt = new Date(/^\d{4}-\d{2}-\d{2}$/.test(s) ? `${s}T00:00:00Z` : s);
+  return isNaN(dt.getTime())
+    ? '—'
+    : dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+};
+
+// QA#18: one display format for US numbers (Android util/PhoneFormat.kt is the twin).
+// Display only; tel:/sms: links keep the raw number.
+export const formatPhone = (raw) => {
+  if (!raw) return '';
+  let d = String(raw).replace(/\D/g, '');
+  if (d.length === 11 && d.startsWith('1')) d = d.slice(1);
+  return d.length === 10 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : String(raw).trim();
+};
+
 export const formatTime = (t) => t
   ? new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
   : '—';
@@ -174,6 +195,7 @@ export const jobsApi = {
       assigned_roster_tech_id: data.assigned_roster_tech_id,
       scheduled_start: data.scheduled_start,
       scheduled_local: data.scheduled_local,
+      scheduled_end_local: data.scheduled_end_local, // QA#39: arrival-window end (Android sends it)
       scheduled_end: data.scheduled_end,
       lat: data.lat,
       lng: data.lng,
@@ -204,6 +226,7 @@ export const jobsApi = {
       assigned_roster_tech_id: data.assigned_roster_tech_id,
       scheduled_start: data.scheduled_start,
       scheduled_local: data.scheduled_local,
+      scheduled_end_local: data.scheduled_end_local, // QA#39: arrival-window end (Android sends it)
       scheduled_end: data.scheduled_end,
       lat: data.lat,
       lng: data.lng,
@@ -317,8 +340,8 @@ export const customersApi = {
   update: (id, data) =>
     api.put(`/customers/${id}`, data),
 
-  delete: (id) =>
-    api.delete(`/customers/${id}`),
+  // QA#24: no `delete` wrapper. Customers are permanent (the server refuses
+  // DELETE /customers/:id); the old unused wrapper was removed.
 
   getStats: (id) =>
     api.get(`/customers/${id}/stats`),
@@ -818,6 +841,13 @@ export const payrollApi = {
   // Option-1 pay run: mark all earnings in a date range paid (no period lock).
   markEarningsPaid: ({ from, to, user_id }) =>
     api.post('/payroll/earnings/mark-paid', { from, to, user_id }),
+
+  // QA#45: per-tech pay configuration (same route Android's Tech Pay Settings uses).
+  getTechSettings: (userId) =>
+    api.get(`/payroll/tech-settings/${userId}`),
+
+  updateTechSettings: (userId, data) =>
+    api.put(`/payroll/tech-settings/${userId}`, data),
 };
 
 // ─── GPS ──────────────────────────────────────────────────────────────────────

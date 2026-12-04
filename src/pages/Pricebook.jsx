@@ -28,6 +28,7 @@ function formatCurrency(v) {
 const emptyItemForm = () => ({
   name: '', sku: '', description: '', unit_price: '', cost_price: '',
   item_type: 'labor', is_active: true, category_id: '', image_url: '',
+  taxable: false, // QA#57: same default as Android's item form
 });
 
 export default function Pricebook() {
@@ -98,6 +99,7 @@ export default function Pricebook() {
       cost_price: item.cost_price?.toString() || '',
       item_type: normalizeItemType(item.item_type),
       is_active: item.is_active !== false,
+      taxable: item.taxable === true, // QA#57
       category_id: item.category_id || selectedCategory?.id || selectedCategory?._id || '',
       image_url: item.image_url || '',
     });
@@ -427,6 +429,15 @@ export default function Pricebook() {
             onChange={handleItemFormChange}
             placeholder="https://..."
           />
+          {/* QA#57: Taxable switch (Android's item form has one; without it web-made items
+              were never taxed). Sent as pricebook_items.taxable. */}
+          <div className="flex items-center justify-between py-1">
+            <span className="text-sm font-medium text-ink">Taxable</span>
+            <Toggle
+              checked={itemForm.taxable}
+              onChange={e => setItemForm(prev => ({ ...prev, taxable: e.target.checked }))}
+            />
+          </div>
           <div className="flex items-center justify-between py-1">
             <span className="text-sm font-medium text-ink">Active</span>
             <Toggle

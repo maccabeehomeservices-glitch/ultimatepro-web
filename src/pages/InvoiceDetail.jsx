@@ -3,7 +3,7 @@ import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { Pencil, Trash2 } from 'lucide-react';
 import { UpBack, UpPlus } from '../components/ui/icons';
 import { useGet, useMutation } from '../hooks/useApi';
-import api, { invoicesApi, paymentsApi, customersApi } from '../lib/api';
+import api, { invoicesApi, paymentsApi, customersApi, formatDateOnly } from '../lib/api';
 import { Card, Badge, Button, LoadingSpinner, Modal, Input, Select } from '../components/ui';
 import { useSnackbar } from '../components/ui/Snackbar';
 import { useAuth } from '../hooks/useAuth';
@@ -147,6 +147,16 @@ export default function InvoiceDetail() {
       quantity: it.qty ?? it.quantity ?? 1,
       unit_price: it.unit_price ?? it.price ?? 0,
       item_type: it.item_type || 'service',
+      // QA#30: keep the fields the edit form doesn't show, so a save doesn't wipe them
+      // (tax_rate reset to 0 dropped the tax). Same set Android's EditItem sends.
+      taxable: it.taxable ?? false,
+      tax_rate: it.tax_rate ?? 0,
+      image_url: it.image_url ?? null,
+      pricebook_id: it.pricebook_id ?? null,
+      price_overridden: it.price_overridden ?? false,
+      sku: it.sku ?? null,
+      discount_pct: it.discount_pct ?? 0,
+      unit: it.unit ?? 'ea',
     })));
   }
   const updateEditItem = (idx, field, val) =>
@@ -164,6 +174,14 @@ export default function InvoiceDetail() {
         quantity: Number(it.quantity) || 1,
         unit_price: Number(it.unit_price) || 0,
         item_type: it.item_type || 'service',
+        taxable: it.taxable ?? false,
+        tax_rate: Number(it.tax_rate) || 0,
+        image_url: it.image_url ?? null,
+        pricebook_id: it.pricebook_id ?? null,
+        price_overridden: it.price_overridden ?? false,
+        sku: it.sku ?? null,
+        discount_pct: Number(it.discount_pct) || 0,
+        unit: it.unit ?? 'ea',
         total: (Number(it.quantity) || 1) * (Number(it.unit_price) || 0),
       }));
     if (!cleaned.length) { showSnack('An invoice needs at least one line item', 'error'); return; }
@@ -733,7 +751,7 @@ export default function InvoiceDetail() {
         <Card className="mb-4 border border-amber-200 bg-amber-50">
           <p className="text-sm font-medium text-amber-800">This invoice has an outstanding balance.</p>
           {invoice.due_date && (
-            <p className="text-xs text-amber-600 mt-0.5">Due: {formatDate(invoice.due_date)}</p>
+            <p className="text-xs text-amber-600 mt-0.5">Due: {formatDateOnly(invoice.due_date)}</p>
           )}
         </Card>
       )}
@@ -807,7 +825,9 @@ export default function InvoiceDetail() {
         footer={
           <>
             <Button variant="outlined" onClick={() => setPaymentModal(false)}>Cancel</Button>
-            <Button loading={acting} onClick={handlePayment}>Record</Button>
+            {/* QA#29: arrow fn so the click event is NOT passed in as confirmOverpayment (it was
+                truthy, which skipped the server's overpayment check every time). */}
+            <Button loading={acting} onClick={() => handlePayment()}>Record</Button>
           </>
         }
       >
