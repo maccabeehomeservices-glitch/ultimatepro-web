@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { format } from 'date-fns';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, Settings } from 'lucide-react';
 import { UpCard } from '../components/ui/icons';
 import { useGet } from '../hooks/useApi';
 import { Card, LoadingSpinner, EmptyState, Avatar, Button } from '../components/ui';
@@ -9,6 +9,7 @@ import Modal from '../components/ui/Modal';
 import { reportsApi, payrollApi } from '../lib/api';
 import { useSnackbar } from '../components/ui/Snackbar';
 import { useAuth } from '../hooks/useAuth';
+import TechPaySettingsModal from '../components/TechPaySettingsModal';
 
 function downloadBlob(blob, filename) {
   const url = window.URL.createObjectURL(blob);
@@ -35,6 +36,7 @@ export default function Payroll() {
   const [exporting, setExporting] = useState(false);
   const [showMarkPaid, setShowMarkPaid] = useState(false);
   const [marking, setMarking] = useState(false);
+  const [paySettingsFor, setPaySettingsFor] = useState(null); // QA#45: { id, name }
 
   const url = `/reports/earnings?from=${from}&to=${to}`;
   const { data, loading, refetch } = useGet(url, [from, to]);
@@ -198,16 +200,29 @@ export default function Payroll() {
                 </Card>
               );
 
-              if (!clickable) return cardEl;
-              return (
+              // QA#45: team techs get a pay-settings button, like Android's TechPayCard gear.
+              const payUserId = (!tech.is_roster && !tech.is_source) ? resolveUserId(tech) : null;
+              const gear = payUserId && can('accounting_earnings', 'full') ? (
+                <button type="button" aria-label={`Pay settings for ${name}`}
+                  onClick={() => setPaySettingsFor({ id: payUserId, name })}
+                  className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-2xl bg-card border border-hairline text-muted hover:text-ink">
+                  <Settings size={18} />
+                </button>
+              ) : null;
+              const main = !clickable ? cardEl : (
                 <button
-                  key={tech.id || tech._id || i}
                   type="button"
                   onClick={() => navigate(targetPath)}
                   className="block w-full text-left rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue"
                 >
                   {cardEl}
                 </button>
+              );
+              return (
+                <div key={tech.id || tech._id || i} className="flex items-stretch gap-2">
+                  <div className="flex-1 min-w-0">{main}</div>
+                  {gear}
+                </div>
               );
             })}
           </div>
@@ -241,6 +256,12 @@ export default function Payroll() {
           </div>
         </>
       )}
+
+      <TechPaySettingsModal
+        userId={paySettingsFor?.id}
+        name={paySettingsFor?.name}
+        onClose={() => setPaySettingsFor(null)}
+      />
 
       {/* Mark range paid confirm (money action) */}
       <Modal isOpen={showMarkPaid} onClose={() => setShowMarkPaid(false)} title="Mark range paid">
