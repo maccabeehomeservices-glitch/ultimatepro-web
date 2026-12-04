@@ -4,6 +4,7 @@ import { BarChart2 } from 'lucide-react';
 import { useGet } from '../hooks/useApi';
 import { Card, LoadingSpinner, EmptyState, Tabs, Select, Button, Modal, Input } from '../components/ui';
 import { useSnackbar } from '../components/ui/Snackbar';
+import { useAuth } from '../hooks/useAuth';
 import { networkApi, reportsApi, sourcesApi, timesheetsApi } from '../lib/api';
 
 function downloadBlob(blob, filename) {
@@ -86,6 +87,7 @@ export default function Reports() {
   // Send Partner Report modal
   const [showSendModal, setShowSendModal] = useState(false);
   const [sendRecipient, setSendRecipient] = useState('');
+  const { user } = useAuth();
   const [sending, setSending] = useState(false);
 
   // Build the per-job CSV from in-memory partnerReport data + summary totals
@@ -557,12 +559,17 @@ export default function Reports() {
                 if (!selectedConnection) return;
                 setSending(true);
                 try {
-                  await networkApi.sendConnectionReport(
-                    selectedConnection.id || selectedConnection._id,
+                  // QA#52: send the SAME P2.34 settlement this screen shows (/reports/partner),
+                  // not the legacy /network report PDF (which still showed $0).
+                  await reportsApi.sendReport('partner', selectedConnection.id || selectedConnection._id, {
                     from,
                     to,
-                    sendRecipient.trim() || null
-                  );
+                    via: 'email',
+                    format: 'pdf',
+                    // The settlement route defaults to the PARTNER owner's email. Keep the old
+                    // behaviour (it comes to us unless an address is typed): default = my email.
+                    ...((sendRecipient.trim() || user?.email) ? { recipient_email: sendRecipient.trim() || user?.email } : {}),
+                  });
                   showSnack('Report sent', 'success');
                   setShowSendModal(false);
                 } catch (err) {
@@ -585,10 +592,10 @@ export default function Reports() {
             </p>
           </div>
           <div className="text-xs text-muted bg-background rounded-lg p-3">
-            A PDF copy is always sent to your office email. Add a partner address below if you also want them to receive it.
+            The settlement PDF is emailed to you ({user?.email || 'your login email'}). Enter a partner address below to send it to them instead.
           </div>
           <Input
-            label="Also send to (optional)"
+            label="Send to instead (optional)"
             type="email"
             value={sendRecipient}
             onChange={e => setSendRecipient(e.target.value)}

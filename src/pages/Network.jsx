@@ -4,7 +4,7 @@ import { UpCheck } from '../components/ui/icons';
 import { useGet, useMutation } from '../hooks/useApi';
 import { Card, LoadingSpinner, EmptyState, Badge, Button, Input, Modal } from '../components/ui';
 import { useSnackbar } from '../components/ui/Snackbar';
-import { networkApi } from '../lib/api';
+import { networkApi, reportsApi } from '../lib/api';
 import { useAuth } from '../hooks/useAuth';
 
 const SEARCH_TABS = [
@@ -208,8 +208,20 @@ export default function Network() {
     const connId = detailConn?.id || detailConn?._id;
     setReportLoading(true);
     try {
-      const res = await networkApi.getConnectionReport(connId, reportFrom, reportTo);
-      setReportData(res.data?.report || res.data);
+      // QA#53 / QA#96: the P2.34 settlement (/reports/partner), same source as the Reports page
+      // and Android, mapped onto this panel's fields (the legacy report always read 0 here).
+      const data = await reportsApi.getPartnerReport(connId, {
+        from: reportFrom || undefined,
+        to: reportTo || undefined,
+      });
+      const rows = [...(data?.we_sent || []), ...(data?.they_sent || [])];
+      const sum = (k) => rows.reduce((t, r) => t + (Number(r[k]) || 0), 0);
+      setReportData({
+        total_jobs: data?.summary?.total_jobs ?? rows.length,
+        sender_earnings: sum('our_profit'),
+        receiver_earnings: sum('their_profit'),
+        total_revenue: sum('total_sale'),
+      });
     } catch (err) {
       showSnack(err.response?.data?.error || 'Failed to load report', 'error');
     } finally {
@@ -218,7 +230,8 @@ export default function Network() {
   }
 
   const activeTabConfig = SEARCH_TABS.find(t => t.id === searchTab);
-  const activeAgreement = agreements.find(a => a.status === 'active');
+  // QA#54: an agreement the partner accepted has status 'accepted' (server + Android); there is no 'active'.
+  const activeAgreement = agreements.find(a => a.status === 'accepted');
   const pendingAgreement = agreements.find(a => a.status === 'pending');
   const conn = detailData || detailConn;
   const partnerUcmId = conn?.partner_ucm_id || conn?.ucm_id || conn?.ultimatecrm_id || '';
