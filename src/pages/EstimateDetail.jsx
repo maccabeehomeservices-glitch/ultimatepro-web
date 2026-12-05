@@ -20,6 +20,7 @@ function formatCurrency(v) {
 }
 
 function TierCard({ tier, selectable = false, selected, onClick }) {
+  // QA#60: the server sends tier_label and marks the pick via estimate.selected_tier_id.
   const isSel = selected !== undefined ? selected : tier.is_selected;
   const items = tier.line_items || tier.items || [];
   const services = (tier.services || items.filter(i => i.item_type !== 'material' && i.item_type !== 'discount'));
@@ -33,7 +34,7 @@ function TierCard({ tier, selectable = false, selected, onClick }) {
       isSel ? 'border-blue bg-blue-50' : 'border-hairline bg-card'
     }`}>
       <div className="flex items-center justify-between mb-2">
-        <p className="font-bold text-ink">{tier.name || tier.tier_name}</p>
+        <p className="font-bold text-ink">{tier.tier_label || tier.name || tier.tier_name}</p>
         {isSel && (
           <span className="text-xs bg-blue text-white px-2 py-0.5 rounded-full font-medium">✓ Selected</span>
         )}
@@ -113,6 +114,7 @@ export default function EstimateDetail() {
   const [saveContactsToProfile, setSaveContactsToProfile] = useState(true);
   const [sending, setSending] = useState(false);
   const photoInputRef = useRef(null);
+  const cameraInputRef = useRef(null);
 
   // Track which recipients were already on the customer profile when the
   // modal was opened. Newly-added recipients (not in these sets) are
@@ -420,7 +422,12 @@ export default function EstimateDetail() {
 
   const isGbb = ['gbb', 'good_better_best'].includes(estimate.presentation_mode) || estimate.gbb_mode;
   const tiers = tiersData?.tiers || (Array.isArray(tiersData) ? tiersData : []);
-  const isSigned = Boolean(estimate.signature || estimate.signed_at || estimate.status === 'approved');
+  // QA#59/#63: the server stores the signature as customer_signature (+ _date); same test as
+  // Android (isSigned = customer_signature != null). Convert to Invoice needs a signature
+  // (David 2026-12-05), whether the customer signed online or on site.
+  const signatureImg = estimate.customer_signature || estimate.signature_url || null;
+  const signedAt = estimate.customer_signature_date || estimate.signature_date || null;
+  const isSigned = Boolean(signatureImg);
   const lineItems = estimate.line_items || estimate.items || [];
   const total = estimate.total || lineItems.reduce((s, i) => s + (Number(i.total || 0) || Number(i.unit_price || 0) * Number(i.qty || i.quantity || 1)), 0);
 
@@ -506,7 +513,7 @@ export default function EstimateDetail() {
           ) : (
             <div className="space-y-3">
               {tiers.map((tier, i) => (
-                <TierCard key={tier.id || tier._id || i} tier={tier} />
+                <TierCard key={tier.id || tier._id || i} tier={tier} selected={!!estimate.selected_tier_id && estimate.selected_tier_id === tier.id} />
               ))}
             </div>
           )}
@@ -554,17 +561,17 @@ export default function EstimateDetail() {
       )}
 
       {/* Signature display */}
-      {(estimate.signature) && (
+      {signatureImg && (
         <Card className="mb-4">
           <p className="text-xs text-muted uppercase font-medium mb-2">Signature</p>
           <img
-            src={estimate.signature.startsWith('data:') ? estimate.signature : `data:image/png;base64,${estimate.signature}`}
+            src={/^(data:|https?:)/.test(signatureImg) ? signatureImg : `data:image/png;base64,${signatureImg}`}
             alt="Customer signature"
             className="max-h-24 border border-hairline rounded-xl bg-background p-2"
           />
-          {estimate.signed_at && (
+          {signedAt && (
             <p className="text-xs text-muted mt-1">
-              Signed {new Date(estimate.signed_at).toLocaleDateString()}
+              Signed {new Date(signedAt).toLocaleDateString()}
             </p>
           )}
         </Card>
@@ -618,13 +625,17 @@ export default function EstimateDetail() {
           ref={photoInputRef}
           onChange={handlePhotoUpload}
         />
-        <Button
-          variant="ghost"
-          onClick={() => photoInputRef.current?.click()}
-          disabled={uploadingPhoto}
-        >
-          {uploadingPhoto ? 'Uploading...' : '📎 Attach Photo'}
-        </Button>
+        {/* QA#122: a separate Take Photo input (capture) so phones offer the camera; newer
+            Android Chrome opens a gallery-only picker for a plain image input. */}
+        <input type="file" accept="image/*" capture="environment" className="hidden" ref={cameraInputRef} onChange={handlePhotoUpload} />
+        <div className="flex gap-2">
+          <Button variant="outlined" className="flex-1" onClick={() => cameraInputRef.current?.click()} disabled={uploadingPhoto}>
+            {uploadingPhoto ? 'Uploading...' : '📷 Take Photo'}
+          </Button>
+          <Button variant="outlined" className="flex-1" onClick={() => photoInputRef.current?.click()} disabled={uploadingPhoto}>
+            📎 From Gallery
+          </Button>
+        </div>
       </div>
 
       {/* Actions */}
@@ -639,25 +650,27 @@ export default function EstimateDetail() {
             Send for Signature
           </Button>
         )}
-        <Button
-          variant="ghost"
-          onClick={() => {
-            // GBB money guard: a tier must be selected before signing (select-tier
-            // sets the estimate total). Route to the picker if none chosen yet.
-            if (isGbb && !estimate.selected_tier_id) openTierSelect();
-            else setShowSignature(true);
-          }}
-          className="w-full"
-        >
-          ✍️ Get Signature
-        </Button>
+        {!isSigned && (
+          <Button
+            variant="outlined"
+            onClick={() => {
+              // GBB money guard: a tier must be selected before signing (select-tier
+              // sets the estimate total). Route to the picker if none chosen yet.
+              if (isGbb && !estimate.selected_tier_id) openTierSelect();
+              else setShowSignature(true);
+            }}
+            className="w-full"
+          >
+            ✍️ Get Signature
+          </Button>
+        )}
         {showConvert && (
           <Button onClick={handleConvert} loading={acting} className="w-full">
             Convert to Invoice
           </Button>
         )}
         {showCollectDeposit && can('payments_refunds','edit_self') && (
-          <Button variant="outlined" onClick={() => setDepositModal(true)} className="w-full">
+          <Button variant="outlined" onClick={() => { setDepositForm(p => ({ ...p, amount: depositDollars ? depositDollars.toFixed(2) : p.amount })); setDepositModal(true); }} className="w-full">
             Collect Deposit
           </Button>
         )}
