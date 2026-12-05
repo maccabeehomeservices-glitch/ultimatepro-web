@@ -905,6 +905,14 @@ export default function JobDetail() {
                   <p className="text-xs font-medium text-ink truncate px-1">
                     {jobData.job_source_name || jobData.ad_channel_name || 'My Company'}
                   </p>
+                  {/* QA#73: commission badge, same as Android (office roles only) */}
+                  {!isTech && (
+                    <p className={`text-[10px] truncate px-1 ${jobData.resolved_commission_pct != null ? 'text-purple-700' : 'text-muted'}`}>
+                      {jobData.resolved_commission_pct != null
+                        ? `Commission: ${Math.trunc(Number(jobData.resolved_commission_pct))}% (source rule)`
+                        : 'Commission: default rate'}
+                    </p>
+                  )}
                 </button>
                 <button onClick={() => navigate(`/jobs/${id}/edit`)}
                   className="flex-1 text-center py-2 min-h-[44px] hover:bg-background">
@@ -984,6 +992,18 @@ export default function JobDetail() {
               </Card>
             )}
 
+            {/* QA#73: Linked Job card (go-back / follow-up reference), same as Android */}
+            {jobData.linked_job_id && (
+              <Card>
+                <div className="flex items-center justify-between mb-2">
+                  <p className="text-sm font-semibold text-ink">Linked Job</p>
+                  <Button variant="outlined" onClick={() => navigate(`/jobs/${jobData.linked_job_id}`)}>View</Button>
+                </div>
+                {jobData.linked_job_number && <p className="text-sm text-ink"><span className="text-muted">Job #</span> {jobData.linked_job_number}</p>}
+                {jobData.linked_job_title && <p className="text-sm text-ink"><span className="text-muted">Title</span> {jobData.linked_job_title}</p>}
+              </Card>
+            )}
+
             {/* Section 6: Job Site */}
             {address && (
               <Card>
@@ -1010,6 +1030,26 @@ export default function JobDetail() {
                   <Button variant="ghost" onClick={handleNavigate}>
                     Navigate
                   </Button>
+                </div>
+              </Card>
+            )}
+
+            {/* QA#73: Line Items card, same as Android (named items only) */}
+            {(jobData.line_items || []).filter(li => (li?.name || '').trim()).length > 0 && (
+              <Card>
+                <p className="text-sm font-semibold text-ink mb-2">Line Items</p>
+                {(jobData.line_items || []).filter(li => (li?.name || '').trim()).map((li, i) => (
+                  <div key={li.id || i} className="flex items-start justify-between py-1.5 border-b border-hairline last:border-0">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-ink">{li.name}</p>
+                      <p className="text-xs text-muted">{Number(li.quantity ?? li.qty ?? 1)} x {formatCurrency(li.unit_price)}</p>
+                    </div>
+                    <p className="text-sm font-semibold text-ink ml-3">{formatCurrency(li.total ?? (Number(li.quantity ?? 1) * Number(li.unit_price || 0)))}</p>
+                  </div>
+                ))}
+                <div className="flex justify-between pt-2">
+                  <p className="font-bold">Total</p>
+                  <p className="font-bold text-blue">{formatCurrency(jobData.subtotal ?? (jobData.line_items || []).reduce((t, li) => t + Number(li.total ?? (Number(li.quantity ?? 1) * Number(li.unit_price || 0))), 0))}</p>
                 </div>
               </Card>
             )}
@@ -1109,8 +1149,8 @@ export default function JobDetail() {
               )}
             </div>
 
-            {/* Section 10b: Profit Allocation */}
-            <div>
+            {/* Section 10b: Profit Allocation. QA#73: money field, office roles only (same as Android). */}
+            {!isTech && <div>
               <SectionLabel>Profit Allocation</SectionLabel>
               <Card>
                 <div className="flex items-center justify-between">
@@ -1150,7 +1190,7 @@ export default function JobDetail() {
                   <Button variant="outlined" onClick={openProfitModal}>Edit</Button>
                 </div>
               </Card>
-            </div>
+            </div>}
 
             {/* Section 11: Before / After photos — card with bordered boxes (FIX 6) */}
             <Card>
