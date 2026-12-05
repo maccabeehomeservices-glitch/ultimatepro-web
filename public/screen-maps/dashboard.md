@@ -208,3 +208,5 @@
 - **UNVERIFIED:** the exact `MapViewModel`/`DashboardViewModel` request bodies (job/tech pin source); `second_chance` field name differs (`total` web vs `new_count` Android), both read from `GET /reports/dashboard`. **Resolved 2026-12-04:** B sends only `total`, so Android is wrong (QA#78).
 - **QA#1-57 fix pass 2026-12-04 (in code, NOT committed or deployed):** partly fixed: QA#27 (still open: title gap and bell badge position still open (need an on-device look)).
 - **QA pass 2026-12-04 (all OPEN):** QA#78 Android 2nd-Chance always 0; QA#85 "today" KPIs are 30-day counts; QA#115 web Active Techs includes offline techs; QA#27 Android layout/bell badge/"-$0.00".
+
+- **QA part 1, 2026-12-05 (pushed to staging):** QA#27: bell badge on the icon; the blank band above every tab title removed (outer Scaffold insets consumed). VERIFIED on the emulator.

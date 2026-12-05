@@ -78,3 +78,5 @@ Web: `GET /pricebook/categories` on mount; on category open, `GET /pricebook/ite
 ## CROSS-REFERENCES
 - **estimate-builder.md** — pricebook items are pulled into estimate line items via the picker; the estimate DISCOUNT (`item_type='discount'` line) is an estimate-line concept, NOT a pricebook item type (see that map).
 - **profit.js** — `item_type='material'` on job/estimate line items drives material-cost vs sell allocation in the earnings engine (unchanged by P2.14; that is a LINE-ITEM type, independent of the pricebook picker).
+
+- **QA part 1, 2026-12-05 (pushed to staging):** QA#57 category half: pricebook_categories.taxable (migration 0046), create + update save it (VERIFIED). Tax RATE on estimate lines still waits on David.
