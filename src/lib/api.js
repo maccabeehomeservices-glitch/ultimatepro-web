@@ -987,6 +987,11 @@ export const companyApi = {
     api.get('/company/joby-rules'),
   updateJobyRule: (id, data) =>
     api.put(`/company/joby-rules/${id}`, data),
+  // QA#22: rule editor
+  createJobyRule: (data) =>
+    api.post('/company/joby-rules', data),
+  deleteJobyRule: (id) =>
+    api.delete(`/company/joby-rules/${id}`),
   uploadLogo: (formData) =>
     api.post('/company/logo', formData, { headers: { 'Content-Type': 'multipart/form-data' } }),
   // P3.10 Tier 1 — branded email alias in the shared <slug>@ultimatepro.pro namespace.
