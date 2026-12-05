@@ -1,76 +1,120 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { PhoneCall, Phone as PhoneIcon } from 'lucide-react';
-import { UpMessage } from '../components/ui/icons';
+import { Radio, RotateCcw, ChevronRight } from 'lucide-react';
+import { UpMessage, UpRefresh } from '../components/ui/icons';
 import { useGet } from '../hooks/useApi';
 import { Card, Button, LoadingSpinner, EmptyState, Tabs } from '../components/ui';
-import { format } from 'date-fns';
+import { formatPhone } from '../lib/api';
+import { phoneExtraApi, secondChanceSummary, formatWhen } from '../lib/api-phone-extra';
+import { CallLogTab, CsrStatsTab, NumbersTab } from './phone/PhoneTabs';
 
+// Mirrors Android PhoneScreen (ui/phone/PhoneScreens.kt): tabs Call Log / Messages /
+// CSR Stats / Numbers, a Live Queue action in the header, and the Second Chance banner.
 const tabList = [
+  { id: 'calls', label: 'Call Log' },
   { id: 'messages', label: 'Messages' },
-  { id: 'calls', label: 'Calls' },
+  { id: 'csr', label: 'CSR Stats' },
+  { id: 'numbers', label: 'Numbers' },
 ];
 
 export default function Phone() {
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState('messages');
+  // Android opens on Call Log (tab 0).
+  const [activeTab, setActiveTab] = useState('calls');
 
   const { data: convData, loading: convLoading, refetch: refetchConv } = useGet(
     activeTab === 'messages' ? '/sms/conversations' : null, [activeTab]
   );
-  const { data: callsData, loading: callsLoading, refetch: refetchCalls } = useGet(
-    activeTab === 'calls' ? '/phone/calls' : null, [activeTab]
-  );
+
+  // Android load(): call logs + second chance + numbers together.
+  const [calls, setCalls] = useState([]);
+  const [numbers, setNumbers] = useState([]);
+  const [scStats, setScStats] = useState(null);
+  const [hubLoading, setHubLoading] = useState(true);
+  const [csrKey, setCsrKey] = useState(0);
+
+  // hubLoading starts true; handleRefresh sets it again before reloading.
+  const loadHub = useCallback(async () => {
+    const [logs, sc, nums] = await Promise.allSettled([
+      phoneExtraApi.getCallLogs(),
+      phoneExtraApi.getSecondChanceLeads('new'),
+      phoneExtraApi.getPhoneNumbers(),
+    ]);
+    setCalls(logs.status === 'fulfilled' ? (logs.value.data?.calls || []) : []);
+    setScStats(sc.status === 'fulfilled' ? (sc.value.data?.stats || null) : null);
+    setNumbers(nums.status === 'fulfilled' && Array.isArray(nums.value.data) ? nums.value.data : []);
+    setHubLoading(false);
+  }, []);
+
+  useEffect(() => { loadHub(); }, [loadHub]);
 
   const conversations = convData?.conversations || convData || [];
-  const calls = callsData?.calls || callsData || [];
 
   // Auto-refresh conversations every 60 seconds
   useEffect(() => {
     if (activeTab !== 'messages') return;
     const interval = setInterval(() => refetchConv(), 60000);
     return () => clearInterval(interval);
-  }, [activeTab]);
+  }, [activeTab]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  function formatTime(ts) {
-    if (!ts) return '';
-    // QA#14: a bare time ("3:12 PM") hid WHICH day. Today shows the time; older shows the
-    // date too (Android rows show the date).
-    try {
-      const d = new Date(ts);
-      const now = new Date();
-      if (d.toDateString() === now.toDateString()) return format(d, 'h:mm a');
-      return format(d, d.getFullYear() === now.getFullYear() ? 'MMM d, h:mm a' : 'MMM d, yyyy');
-    } catch { return ''; }
+  function handleRefresh() {
+    setHubLoading(true);
+    loadHub();
+    if (activeTab === 'messages') refetchConv();
+    if (activeTab === 'csr') setCsrKey((k) => k + 1);
   }
 
-  const activeRefetch = activeTab === 'messages' ? refetchConv : refetchCalls;
-  const activeLoading = activeTab === 'messages' ? convLoading : callsLoading;
+  const sc = secondChanceSummary(scStats);
+  const refreshing = hubLoading || (activeTab === 'messages' && convLoading);
 
   return (
     <div className="p-4 max-w-3xl mx-auto">
-      <div className="flex items-center justify-between mb-4">
-        <h1 className="text-xl font-bold text-ink">Phone / SMS</h1>
-        <Button
-          variant="ghost"
-          onClick={() => activeRefetch()}
-          disabled={activeLoading}
-        >
-          {activeLoading ? '⟳ Loading...' : '⟳ Refresh'}
-        </Button>
+      <div className="flex items-center justify-between gap-2 mb-4">
+        <h1 className="text-xl font-bold text-ink">Phone System</h1>
+        <div className="flex items-center gap-2">
+          <Button variant="outlined" onClick={() => navigate('/phone/queue')} aria-label="Live Queue">
+            <Radio size={18} className="text-pearl-brass" />
+            <span className="hidden sm:inline">Live Queue</span>
+          </Button>
+          <Button variant="outlined" onClick={handleRefresh} loading={refreshing} aria-label="Refresh">
+            {!refreshing && <UpRefresh size={18} className="text-pearl-brass" />}
+            <span className="hidden sm:inline">Refresh</span>
+          </Button>
+        </div>
       </div>
+
+      {/* Second Chance banner (Android shows it only when there are leads) */}
+      {sc.total > 0 && (
+        <Card onClick={() => navigate('/phone/second-chance')} className="mb-3 !bg-[#A9812E]/10">
+          <div className="flex items-center gap-3 min-h-[44px]">
+            <RotateCcw size={22} className="text-[#A9812E] flex-shrink-0" />
+            <div className="flex-1 min-w-0">
+              <p className="font-bold text-[#A9812E]">{sc.total} Second Chance Leads</p>
+              <p className="text-xs text-muted">
+                {sc.booked} booked{sc.recovery !== null ? ` • ${Math.round(sc.recovery)}% recovery` : ''}
+              </p>
+            </div>
+            <ChevronRight size={20} className="text-[#A9812E] flex-shrink-0" />
+          </div>
+        </Card>
+      )}
 
       <Tabs tabs={tabList} active={activeTab} onChange={setActiveTab} />
 
       <div className="mt-4">
+        {activeTab === 'calls' && <CallLogTab calls={calls} loading={hubLoading} />}
+
         {activeTab === 'messages' && (
           convLoading ? <LoadingSpinner /> :
-          conversations.length === 0 ? (
+          (conversations || []).length === 0 ? (
             <EmptyState icon={UpMessage} title="No conversations" description="SMS conversations will appear here." />
           ) : (
             <div className="space-y-2">
-              {conversations.map((conv) => {
+              {(conversations || []).map((conv) => {
                 const id = conv.id || conv._id || conv.conversation_id;
+                const name = (conv.customer_name || '').trim()
+                  || formatPhone(conv.customer_phone || conv.phone_number)
+                  || 'Unknown';
                 return (
                   <Card key={id} onClick={() => navigate(`/phone/thread/${id}`)}>
                     <div className="flex items-center gap-3">
@@ -79,8 +123,8 @@ export default function Phone() {
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between">
-                          <p className="font-medium text-ink truncate">{conv.customer_name || conv.phone_number || 'Unknown'}</p>
-                          <p className="text-xs text-muted ml-2 flex-shrink-0">{formatTime(conv.last_message_at || conv.updated_at)}</p>
+                          <p className={`text-ink truncate ${conv.unread_count > 0 ? 'font-bold' : 'font-medium'}`}>{name}</p>
+                          <p className="text-xs text-muted ml-2 flex-shrink-0">{formatWhen(conv.last_message_at || conv.updated_at)}</p>
                         </div>
                         <p className="text-sm text-muted truncate">{conv.last_message || ''}</p>
                       </div>
@@ -97,28 +141,9 @@ export default function Phone() {
           )
         )}
 
-        {activeTab === 'calls' && (
-          callsLoading ? <LoadingSpinner /> :
-          calls.length === 0 ? (
-            <EmptyState icon={PhoneCall} title="No call history" description="Call logs will appear here." />
-          ) : (
-            <div className="space-y-2">
-              {calls.map((call, i) => (
-                <Card key={call.id || call._id || i}>
-                  <div className="flex items-center gap-3">
-                    <div className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${call.direction === 'inbound' ? 'bg-green-50' : 'bg-blue-50'}`}>
-                      <PhoneIcon size={18} className={call.direction === 'inbound' ? 'text-green-500' : 'text-blue'} />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="font-medium text-ink truncate">{call.customer_name || call.from || call.to || 'Unknown'}</p>
-                      <p className="text-xs text-muted">{call.direction || 'call'} · {formatTime(call.date || call.created_at)}{call.duration ? ` · ${call.duration}s` : ''}</p>
-                    </div>
-                  </div>
-                </Card>
-              ))}
-            </div>
-          )
-        )}
+        {activeTab === 'csr' && <CsrStatsTab key={csrKey} active />}
+
+        {activeTab === 'numbers' && <NumbersTab numbers={numbers} loading={hubLoading} />}
       </div>
     </div>
   );
