@@ -199,6 +199,28 @@ export default function JobDetail() {
   // ── load before/after photos via /uploads (mirror Android getUploads) ───────
   useEffect(() => { if (id) loadPhotos(); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // QA#73: partner completion banner + Confirm (Android parity: GET /jobs/:id/completion).
+  const [completion, setCompletion] = useState(null);
+  const [showCompletion, setShowCompletion] = useState(false);
+  const [confirmingCompletion, setConfirmingCompletion] = useState(false);
+  const jobStatusForCompletion = (job?.job || job)?.status;
+  useEffect(() => {
+    if (!id || jobStatusForCompletion !== 'completed') { setCompletion(null); return; }
+    api.get(`/jobs/${id}/completion`).then(r => setCompletion(r.data?.id ? r.data : null)).catch(() => setCompletion(null));
+  }, [id, jobStatusForCompletion]);
+  async function handleConfirmCompletion() {
+    setConfirmingCompletion(true);
+    try {
+      await api.post(`/jobs/${id}/completion/confirm`);
+      const r = await api.get(`/jobs/${id}/completion`);
+      setCompletion(r.data?.id ? r.data : null);
+      setShowCompletion(false);
+      showSnack('Completion confirmed', 'success');
+    } catch (err) {
+      showSnack(err?.response?.data?.error || 'Failed to confirm', 'error');
+    } finally { setConfirmingCompletion(false); }
+  }
+
   useEffect(() => {
     if (jobData?.reminder_method != null) setReminderMethod(jobData.reminder_method || '');
   }, [jobData?.reminder_method]);
@@ -869,6 +891,32 @@ export default function JobDetail() {
         {/* ─── DETAILS TAB ──────────────────────────────────────────────────── */}
         {activeTab === 'details' && (
           <>
+            {/* QA#73: completion banner (Android parity) */}
+            {completion && jobData.status === 'completed' && (
+              completion.status === 'confirmed' ? (
+                <div className="rounded-xl bg-green-50 border border-green-200 p-3 flex items-center gap-3">
+                  <CheckCircle size={18} className="text-green-600 shrink-0" />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-semibold text-green-700">Job completion confirmed</p>
+                    {(Number(completion.sender_earns) > 0 || Number(completion.receiver_earns) > 0) && (
+                      <p className="text-xs text-muted">Your share: {formatCurrency(isPartnerSender ? completion.sender_earns : completion.receiver_earns)}</p>
+                    )}
+                  </div>
+                  <Button variant="outlined" onClick={() => setShowCompletion(true)}>Details</Button>
+                </div>
+              ) : (
+                <button onClick={() => setShowCompletion(true)} className="w-full text-left rounded-xl bg-amber-50 border border-amber-200 p-3 flex items-center gap-3 min-h-[44px]">
+                  <span className="text-lg">⏳</span>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-semibold text-amber-800">
+                      {(jobData.sent_to_company_name || jobData.sent_by_company_name) ? `Awaiting confirmation from ${jobData.sent_to_company_name || jobData.sent_by_company_name}` : 'Completion pending review'}
+                    </p>
+                    <p className="text-xs text-muted">Tap to review or confirm</p>
+                  </div>
+                </button>
+              )
+            )}
+
             {/* Section 3: Compact reminder + schedule row */}
             <Card>
               <div className="flex items-center gap-3 flex-wrap">
@@ -1550,6 +1598,33 @@ export default function JobDetail() {
       </Modal>
 
       {/* Status */}
+      {/* QA#73: completion details + Confirm (sender, partner job, pending), Android parity */}
+      <Modal isOpen={showCompletion && !!completion} onClose={() => setShowCompletion(false)} title="Completion Details">
+        {completion && (
+          <div className="space-y-2 text-sm">
+            {jobData?.agreement_id != null && (
+              <div className="rounded-xl border border-hairline p-3 space-y-1">
+                {Number(completion.parts_amount) > 0 && (
+                  <div className="flex justify-between"><span className="text-muted">Parts ({completion.parts_paid_by || '-'})</span><span>-{formatCurrency(completion.parts_amount)}</span></div>
+                )}
+                {Number(completion.cc_fee_amount) > 0 && (
+                  <div className="flex justify-between"><span className="text-muted">CC Fee ({completion.cc_fee_paid_by || '-'})</span><span>-{formatCurrency(completion.cc_fee_amount)}</span></div>
+                )}
+                <div className="flex justify-between border-t border-hairline pt-1"><span className="text-muted">Net after deductions</span><span>{formatCurrency(completion.net_after_deductions)}</span></div>
+                <div className="flex justify-between font-semibold border-t border-hairline pt-1"><span>Sender earns</span><span className="text-blue">{formatCurrency(completion.sender_earns)}</span></div>
+                <div className="flex justify-between font-semibold"><span>Receiver earns</span><span className="text-green-700">{formatCurrency(completion.receiver_earns)}</span></div>
+              </div>
+            )}
+            {completion.submitter_first && <p className="text-xs text-muted">Submitted by: {`${completion.submitter_first} ${completion.submitter_last || ''}`.trim()}</p>}
+            {completion.confirmer_first && <p className="text-xs text-muted">Confirmed by: {`${completion.confirmer_first} ${completion.confirmer_last || ''}`.trim()}</p>}
+            {completion.notes && <p className="text-sm">Notes: {completion.notes}</p>}
+            {completion.status === 'pending' && isPartnerSender && jobData?.agreement_id != null && (
+              <Button className="w-full" loading={confirmingCompletion} onClick={handleConfirmCompletion}>Confirm Completion</Button>
+            )}
+          </div>
+        )}
+      </Modal>
+
       {/* QA#72: confirm photo delete */}
       <Modal isOpen={!!photoToDelete} onClose={() => setPhotoToDelete(null)} title="Delete photo?">
         <p className="text-sm text-muted mb-4">This removes the photo from the job. This cannot be undone.</p>
