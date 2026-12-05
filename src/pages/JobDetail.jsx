@@ -588,8 +588,9 @@ export default function JobDetail() {
   async function confirmDeletePhoto() {
     const p = photoToDelete;
     setPhotoToDelete(null);
-    if (!p?.id) return;
-    try { await api.delete(`/uploads/${p.id}`); await loadPhotos(); showSnack('Photo deleted', 'success'); }
+    const key = p?.filename || p?.id;   // the route matches the file name (as Android sends) or a numeric id
+    if (!key) return;
+    try { await api.delete(`/uploads/${encodeURIComponent(key)}`); await loadPhotos(); showSnack('Photo deleted', 'success'); }
     catch (err) { showSnack(err?.response?.data?.error || 'Failed to delete photo', 'error'); }
   }
 
@@ -1181,7 +1182,7 @@ export default function JobDetail() {
                             <button onClick={() => setLightbox({ photos, index: i })}>
                               <img src={photo?.url || photo} alt="" className="w-16 h-16 object-cover rounded-lg" />
                             </button>
-                            {photo?.id && (
+                            {(photo?.filename || photo?.id) && (
                               <button onClick={() => setPhotoToDelete(photo)} aria-label="Delete photo"
                                 className="absolute -top-1.5 -right-1.5 w-6 h-6 rounded-full bg-black/60 text-white flex items-center justify-center">
                                 <X size={12} />
