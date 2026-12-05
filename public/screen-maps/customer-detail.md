@@ -61,7 +61,7 @@
 - **failure_modes:** none.
 - **parity:** MATCH
 - **status:** BROKEN
-- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#34 fixed in code 2026-12-04 (not yet deployed): web customer form sends type; extra phones/emails saved as contacts; not tested: needs a save on staging. n/a
+- **status_note:** **UPDATE 2026-12-05:** QA#34 VERIFIED on web (create + edit as Commercial with an extra phone and email, no duplicates on re-save) and seen on Android. Follow-up 2026-12-05: extra phones are now formatted like the primary on both apps (web Additional Contacts, Android contact rows); Android membership "Next:" date is formatted (was a raw timestamp); QA#36 VERIFIED on Android. **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#34 fixed in code 2026-12-04 (not yet deployed): web customer form sends type; extra phones/emails saved as contacts; not tested: needs a save on staging. n/a
 - **qa_2026-12-04:** QA#34 OPEN (Verified): the edit form posts `customer_type`/`extra_phones`/`extra_emails` (CustomerForm.jsx:110-113) through `customersApi.update` as-is (api.js:318); B PUT only knows `type` (customers.js:242), so a type change and extra phones/emails are silently dropped. Std: A. QA#86 OPEN: the form sends `null` for any blanked field (CustomerForm.jsx:101-111) and B PUT is `COALESCE($n, col)` on every column (customers.js:230-247), so a field can't be cleared from the form. Android has the same COALESCE limit (QA#86 says neither app can clear).
 
 ### `customer-detail.add-job`
