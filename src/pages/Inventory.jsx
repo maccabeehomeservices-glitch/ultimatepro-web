@@ -1,453 +1,653 @@
-import { useState } from 'react';
-import { Truck, Package, ArrowRight } from 'lucide-react';
-import { useGet, useMutation } from '../hooks/useApi';
-import { Card, LoadingSpinner, EmptyState, Tabs, StepperInput, Button, Select, Modal } from '../components/ui';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Truck, Package, ArrowRight, ClipboardList, Boxes } from 'lucide-react';
+import { UpPlus } from '../components/ui/icons';
+import { Card, LoadingSpinner, EmptyState, Tabs, StepperInput, Button, Select, Modal, Input } from '../components/ui';
 import { useSnackbar } from '../components/ui/Snackbar';
 import { useAuth } from '../hooks/useAuth';
-import api, { inventoryApi } from '../lib/api';
+import { inventoryExtraApi, invErrorMessage, asArray, num } from '../lib/api-inventory-extra';
+import RequestRestockModal from './inventory/RequestRestockModal';
 
+// Mirrors Android InventoryScreen (InventoryScreens.kt, Route.INVENTORY):
+//  - GET /inventory/settings gate; disabled shows "Enable Inventory" (PUT /inventory/settings {enabled:true}).
+//  - Header "Restock Requests" button -> /inventory/restock-requests (Android top-bar Assignment icon).
+//  - Warehouse tab: search, Add (pricebook materials), qty stepper + Save, Edit (min qty).
+//  - Trucks tab: truck cards (View Stock -> /inventory/trucks/:id, Remove), Add Truck.
+// Web-only, kept from the earlier web page: "My Truck" tab (tech's own truck + Request Restock,
+// which Android offers from the Pricebook screen) and the warehouse "Truck" transfer button.
 const tabList = [
   { id: 'warehouse', label: 'Warehouse' },
   { id: 'trucks', label: 'Trucks' },
   { id: 'my_truck', label: 'My Truck' },
-  { id: 'requests', label: 'Restock Requests' },
 ];
 
 export default function Inventory() {
+  const navigate = useNavigate();
   const { showSnack } = useSnackbar();
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState('warehouse');
-  const [selectedTruckId, setSelectedTruckId] = useState('');
-  const [itemQtys, setItemQtys] = useState({});
-  const [saving, setSaving] = useState({});
 
-  // Truck stock editable qty
-  const [truckItemQtys, setTruckItemQtys] = useState({});
-  const [savingTruck, setSavingTruck] = useState({});
+  const [settings, setSettings] = useState(null);
+  const [settingsLoading, setSettingsLoading] = useState(true);
+  const [enabling, setEnabling] = useState(false);
 
-  // Transfer modal
-  const [transferItem, setTransferItem] = useState(null); // warehouse item
-  const [transferTruckId, setTransferTruckId] = useState('');
-  const [transferQty, setTransferQty] = useState(1);
-  const [transferring, setTransferring] = useState(false);
+  const [warehouse, setWarehouse] = useState([]);
+  const [warehouseLoading, setWarehouseLoading] = useState(false);
+  const [trucks, setTrucks] = useState([]);
+  const [trucksLoading, setTrucksLoading] = useState(false);
 
-  // Restock modal
-  const [restockModal, setRestockModal] = useState(false);
-  const [restockItems, setRestockItems] = useState([]);
-  const [restockSending, setRestockSending] = useState(false);
+  const enabled = !!settings?.enabled;
 
-  // Restock requests tab
-  const [requestStatus, setRequestStatus] = useState('pending');
-
-  const { data: warehouseData, loading: warehouseLoading, refetch: refetchWarehouse } = useGet(
-    activeTab === 'warehouse' ? '/inventory/warehouse' : null, [activeTab]
-  );
-  const { data: trucksData, loading: trucksLoading } = useGet('/inventory/trucks');
-  const { data: truckStockData, loading: truckStockLoading, refetch: refetchTruckStock } = useGet(
-    activeTab === 'trucks' && selectedTruckId ? `/inventory/trucks/${selectedTruckId}/stock` : null,
-    [selectedTruckId]
-  );
-  const { data: myTruckData, loading: myTruckLoading } = useGet(
-    activeTab === 'my_truck' && user?.id ? `/inventory/tech-truck/${user.id}` : null,
-    [activeTab, user?.id]
-  );
-  const { data: requestsData } = useGet(
-    activeTab === 'requests' ? `/inventory/restock-requests${requestStatus !== 'all' ? `?status=${requestStatus}` : ''}` : null,
-    [activeTab, requestStatus]
-  );
-  const { mutate } = useMutation();
-
-  const myTruckItems = myTruckData?.items || myTruckData?.stock || (Array.isArray(myTruckData) ? myTruckData : []);
-
-  const warehouseItems = warehouseData?.items || warehouseData || [];
-  const trucks = trucksData?.trucks || trucksData || [];
-  const truckStock = truckStockData?.items || truckStockData || [];
-
-  const truckOptions = trucks.map((t) => ({ value: t.id || t._id, label: t.name || t.truck_name || `Truck ${t.id}` }));
-
-  function getQty(item) {
-    const id = item.id || item._id;
-    return itemQtys[id] !== undefined ? itemQtys[id] : Number(item.qty_on_hand ?? item.quantity ?? item.qty ?? 0);
-  }
-
-  function setQty(item, qty) {
-    const id = item.id || item._id;
-    setItemQtys((prev) => ({ ...prev, [id]: qty }));
-  }
-
-  function getTruckQty(item) {
-    const id = item.id || item._id;
-    return truckItemQtys[id] !== undefined ? truckItemQtys[id] : Number(item.qty_on_hand ?? item.quantity ?? item.qty ?? 0);
-  }
-
-  function setTruckQty(item, qty) {
-    const id = item.id || item._id;
-    setTruckItemQtys((prev) => ({ ...prev, [id]: qty }));
-  }
-
-  async function saveWarehouseItem(item) {
-    const id = item.id || item._id;
-    const qty = getQty(item);
-    setSaving((prev) => ({ ...prev, [id]: true }));
+  const loadWarehouse = useCallback(async () => {
+    setWarehouseLoading(true);
     try {
-      // QA#49: the server reads qty_on_hand (it ignored `quantity`, so nothing changed while
-      // the screen said "Quantity updated").
-      await mutate('put', `/inventory/warehouse/${id}`, { qty_on_hand: qty });
-      showSnack('Quantity updated', 'success');
-      refetchWarehouse();
-    } catch {
-      showSnack('Failed to update', 'error');
+      const r = await inventoryExtraApi.getWarehouse();
+      setWarehouse(asArray(r.data));
+    } catch (err) {
+      showSnack(invErrorMessage(err, 'Failed to load warehouse'), 'error');
     } finally {
-      setSaving((prev) => ({ ...prev, [id]: false }));
+      setWarehouseLoading(false);
     }
-  }
+  }, [showSnack]);
 
-  async function saveTruckItem(item) {
-    const itemId = item.id || item._id;
-    const qty = getTruckQty(item);
-    setSavingTruck((prev) => ({ ...prev, [itemId]: true }));
+  const loadTrucks = useCallback(async () => {
+    setTrucksLoading(true);
     try {
-      await inventoryApi.updateTruckStockItem(selectedTruckId, itemId, qty, item.min_qty);
-      showSnack('Quantity updated', 'success');
-      refetchTruckStock();
-    } catch {
-      showSnack('Failed to update', 'error');
+      const r = await inventoryExtraApi.getTrucks();
+      setTrucks(asArray(r.data));
+    } catch (err) {
+      showSnack(invErrorMessage(err, 'Failed to load trucks'), 'error');
     } finally {
-      setSavingTruck((prev) => ({ ...prev, [itemId]: false }));
+      setTrucksLoading(false);
     }
-  }
+  }, [showSnack]);
 
-  function openRestockModal() {
-    setRestockItems(truckStock.map(item => ({
-      // QA#51: restock lines reference the PRICEBOOK item (this was the truck-stock row id,
-      // which broke the foreign key and fulfilment).
-      id: item.pricebook_item_id,
-      name: item.item_name,
-      sku: item.sku || '',
-      checked: false,
-      qty_requested: 1,
-    })));
-    setRestockModal(true);
-  }
+  useEffect(() => {
+    let alive = true;
+    inventoryExtraApi.getSettings()
+      .then((r) => { if (alive) setSettings(r.data || {}); })
+      .catch(() => { if (alive) setSettings({}); })
+      .finally(() => { if (alive) setSettingsLoading(false); });
+    return () => { alive = false; };
+  }, []);
 
-  async function handleRestockRequest() {
-    const selected = restockItems.filter(i => i.checked);
-    if (selected.length === 0) { showSnack('Select at least one item', 'error'); return; }
-    setRestockSending(true);
+  useEffect(() => {
+    if (enabled) { loadWarehouse(); loadTrucks(); }
+  }, [enabled, loadWarehouse, loadTrucks]);
+
+  async function enableInventory() {
+    setEnabling(true);
     try {
-      await inventoryApi.createRestockRequest(
-        selectedTruckId,
-        selected.map(i => ({
-          pricebook_item_id: i.id,
-          item_name: i.name,
-          qty_requested: i.qty_requested,
-        })),
-        ''
-      );
-      showSnack('Restock request sent to office!', 'success');
-      setRestockModal(false);
-    } catch {
-      showSnack('Failed to send restock request', 'error');
+      const r = await inventoryExtraApi.updateSettings(true);
+      setSettings(r.data || { enabled: true });
+    } catch (err) {
+      showSnack(invErrorMessage(err, 'Failed to enable inventory'), 'error');
     } finally {
-      setRestockSending(false);
-    }
-  }
-
-  function openTransfer(item) {
-    setTransferItem(item);
-    setTransferTruckId(trucks.length === 1 ? (trucks[0].id || trucks[0]._id) : '');
-    setTransferQty(1);
-  }
-
-  async function handleTransfer() {
-    if (!transferTruckId) { showSnack('Select a truck', 'error'); return; }
-    setTransferring(true);
-    try {
-      // Warehouse → truck stock move. Uses the registered send-items endpoint
-      // (truckId in the path, items[] body) — mirrors Android. The old
-      // POST /inventory/transfer was never registered (404).
-      await api.post(`/inventory/trucks/${transferTruckId}/send-items`, {
-        items: [{
-          // QA#50: the pricebook item, not the warehouse row id (the stock check found no row → 400).
-          pricebook_item_id: transferItem.pricebook_item_id,
-          qty: transferQty,
-          min_qty: 0,
-          is_permanent: false,
-        }],
-      });
-      showSnack('Transferred', 'success');
-      setTransferItem(null);
-      refetchWarehouse();
-      if (selectedTruckId === transferTruckId) refetchTruckStock();
-    } catch {
-      showSnack('Failed to transfer', 'error');
-    } finally {
-      setTransferring(false);
+      setEnabling(false);
     }
   }
 
   return (
-    <div className="p-4 max-w-3xl mx-auto">
-      <h1 className="text-xl font-bold text-ink mb-4">Inventory</h1>
-
-      <Tabs tabs={tabList} active={activeTab} onChange={setActiveTab} />
-
-      <div className="mt-4">
-        {activeTab === 'warehouse' && (
-          warehouseLoading ? <LoadingSpinner /> :
-          warehouseItems.length === 0 ? (
-            <EmptyState icon={Package} title="No warehouse items" description="Add items to track warehouse inventory." />
-          ) : (
-            <div className="space-y-2">
-              {warehouseItems.map((item) => {
-                const id = item.id || item._id;
-                return (
-                  <Card key={id}>
-                    <div className="flex items-center justify-between gap-3 flex-wrap">
-                      <div className="flex-1 min-w-0">
-                        <p className="font-medium text-ink">{item.item_name || '-'}</p>
-                        {item.sku && <p className="text-xs text-muted">SKU: {item.sku}</p>}
-                      </div>
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <StepperInput value={getQty(item)} onChange={(v) => setQty(item, v)} min={0} />
-                        <Button
-                          size="sm"
-                          variant="outlined"
-                          loading={saving[id]}
-                          onClick={() => saveWarehouseItem(item)}
-                          disabled={getQty(item) === Number(item.qty_on_hand ?? item.quantity ?? item.qty ?? 0)}
-                        >
-                          Save
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          onClick={() => openTransfer(item)}
-                        >
-                          <ArrowRight size={14} /> Truck
-                        </Button>
-                      </div>
-                    </div>
-                  </Card>
-                );
-              })}
-            </div>
-          )
-        )}
-
-        {activeTab === 'my_truck' && (
-          myTruckLoading ? <LoadingSpinner /> :
-          myTruckItems.length === 0 ? (
-            <EmptyState icon={Truck} title="No stock on your truck" description="Items assigned to your truck will appear here." />
-          ) : (
-            <div className="space-y-2">
-              {myTruckItems.map((item) => {
-                const id = item.id || item._id;
-                return (
-                  <Card key={id}>
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="flex-1 min-w-0">
-                        <p className="font-medium text-ink">{item.item_name || '-'}</p>
-                        {item.sku && <p className="text-xs text-muted">SKU: {item.sku}</p>}
-                      </div>
-                      <div className="text-right">
-                        <p className="font-bold text-ink">{item.qty_on_hand ?? item.quantity ?? item.qty ?? 0}</p>
-                        <p className="text-xs text-muted">on hand</p>
-                        {item.min_qty != null && (item.qty_on_hand ?? item.quantity ?? item.qty ?? 0) < item.min_qty && (
-                          <span className="text-xs bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded-full font-medium">Low Stock</span>
-                        )}
-                      </div>
-                    </div>
-                  </Card>
-                );
-              })}
-            </div>
-          )
-        )}
-
-        {activeTab === 'trucks' && (
-          trucksLoading ? <LoadingSpinner /> : (
-            <div className="space-y-4">
-              <Select
-                label="Select Truck"
-                value={selectedTruckId}
-                onChange={(e) => { setSelectedTruckId(e.target.value); setTruckItemQtys({}); }}
-                options={truckOptions}
-                placeholder="Choose a truck..."
-              />
-              {selectedTruckId && (
-                truckStockLoading ? <LoadingSpinner /> :
-                truckStock.length === 0 ? (
-                  <EmptyState icon={Truck} title="No stock" description="No inventory assigned to this truck." />
-                ) : (
-                  <div className="space-y-2">
-                    {truckStock.map((item) => {
-                      const id = item.id || item._id;
-                      return (
-                        <Card key={id}>
-                          <div className="flex items-center justify-between gap-3 flex-wrap">
-                            <div className="flex-1 min-w-0">
-                              <p className="font-medium text-ink">{item.item_name || '-'}</p>
-                              {item.sku && <p className="text-xs text-muted">SKU: {item.sku}</p>}
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <StepperInput value={getTruckQty(item)} onChange={(v) => setTruckQty(item, v)} min={0} />
-                              <Button
-                                size="sm"
-                                variant="outlined"
-                                loading={savingTruck[id]}
-                                onClick={() => saveTruckItem(item)}
-                                disabled={getTruckQty(item) === Number(item.qty_on_hand ?? item.quantity ?? item.qty ?? 0)}
-                              >
-                                Save
-                              </Button>
-                            </div>
-                          </div>
-                        </Card>
-                      );
-                    })}
-                    <Button variant="outlined" onClick={openRestockModal} className="w-full mt-2">
-                      Request Restock
-                    </Button>
-                  </div>
-                )
-              )}
-              {!selectedTruckId && trucks.length === 0 && (
-                <EmptyState icon={Truck} title="No trucks" description="No trucks configured." />
-              )}
-            </div>
-          )
-        )}
-
-        {activeTab === 'requests' && (
-          <>
-            <div className="flex gap-2 mb-3">
-              {['pending', 'fulfilled', 'all'].map(s => (
-                <button
-                  key={s}
-                  onClick={() => setRequestStatus(s)}
-                  className={requestStatus === s
-                    ? 'px-3 py-1.5 bg-blue text-white rounded-full text-sm font-medium min-h-[36px]'
-                    : 'px-3 py-1.5 bg-card border border-hairline text-ink rounded-full text-sm min-h-[36px]'}
-                >
-                  {s === 'pending' ? 'Pending' : s === 'fulfilled' ? 'Fulfilled' : 'All'}
-                </button>
-              ))}
-            </div>
-
-            {(requestsData?.requests || requestsData || []).length === 0 ? (
-              <div className="text-center text-muted py-8">
-                No {requestStatus === 'all' ? '' : requestStatus + ' '}restock requests yet.
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {(requestsData?.requests || requestsData || []).map(req => (
-                  <div key={req.id} className="bg-card rounded-2xl shadow-sm border border-hairline p-4">
-                    <div className="flex items-center justify-between mb-2">
-                      <div className="flex-1 min-w-0">
-                        <p className="font-semibold text-ink">
-                          {req.truck_name || '-'}
-                        </p>
-                        <p className="text-xs text-muted">
-                          Requested by {req.requested_by_name || '-'} · {req.created_at ? new Date(req.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '-'}
-                        </p>
-                      </div>
-                      <span className={req.status === 'pending'
-                        ? 'px-2 py-0.5 bg-amber-100 text-amber-700 rounded-full text-xs font-medium ml-2 flex-shrink-0'
-                        : 'px-2 py-0.5 bg-green-100 text-green-700 rounded-full text-xs font-medium ml-2 flex-shrink-0'}>
-                        {req.status}
-                      </span>
-                    </div>
-                    {(req.items || []).length > 0 && (
-                      <div className="mt-2 pt-2 border-t border-hairline">
-                        {(req.items || []).map((it, i) => (
-                          <div key={i} className="flex justify-between text-sm py-0.5">
-                            <span className="text-ink">{it.item_name || '-'}</span>
-                            <span className="text-muted">Qty: {it.qty_requested || 0}</span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                    {req.notes && (
-                      <p className="text-xs text-muted mt-2 italic">"{req.notes}"</p>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </>
+    <div className="p-4 max-w-3xl mx-auto pb-24">
+      <div className="flex items-center gap-3 mb-4">
+        <h1 className="flex-1 text-xl font-bold text-ink">Inventory</h1>
+        {enabled && (
+          <Button variant="outlined" onClick={() => navigate('/inventory/restock-requests')}>
+            <ClipboardList size={16} /> Restock Requests
+          </Button>
         )}
       </div>
 
-      {/* Restock Modal */}
-      <Modal
-        isOpen={restockModal}
-        onClose={() => setRestockModal(false)}
-        title="Request Restock"
-        footer={
-          <>
-            <Button variant="outlined" onClick={() => setRestockModal(false)}>Cancel</Button>
-            <Button loading={restockSending} onClick={handleRestockRequest}>Send Request</Button>
-          </>
-        }
-      >
-        <div className="space-y-3">
-          <p className="text-sm text-muted">Select items you need restocked and enter the quantity needed.</p>
-          {restockItems.map((item, i) => (
-            <div key={item.id} className="flex items-center gap-3 py-2 border-b border-hairline last:border-0">
-              <input
-                type="checkbox"
-                checked={item.checked}
-                onChange={e => setRestockItems(prev => prev.map((it, j) => j === i ? { ...it, checked: e.target.checked } : it))}
-                className="w-5 h-5 rounded accent-blue flex-shrink-0"
+      {settingsLoading ? (
+        <LoadingSpinner />
+      ) : !enabled ? (
+        <Card className="max-w-md mx-auto mt-8">
+          <div className="flex flex-col items-center text-center gap-3 py-4">
+            <Boxes size={56} className="text-blue" />
+            <h2 className="text-lg font-bold text-ink">Inventory Management</h2>
+            <p className="text-sm text-muted">Track parts across your warehouse and trucks</p>
+            <Button className="w-full" loading={enabling} onClick={enableInventory}>Enable Inventory</Button>
+          </div>
+        </Card>
+      ) : (
+        <>
+          <Tabs tabs={tabList} active={activeTab} onChange={setActiveTab} />
+          <div className="mt-4">
+            {activeTab === 'warehouse' && (
+              <WarehouseTab
+                items={warehouse}
+                loading={warehouseLoading}
+                trucks={trucks}
+                reload={loadWarehouse}
+                reloadTrucks={loadTrucks}
               />
-              <span className="flex-1 text-sm font-medium text-ink min-w-0 truncate">{item.name}</span>
-              {item.checked && (
-                <StepperInput
-                  value={item.qty_requested}
-                  min={1}
-                  onChange={v => setRestockItems(prev => prev.map((it, j) => j === i ? { ...it, qty_requested: v } : it))}
-                />
-              )}
-            </div>
+            )}
+            {activeTab === 'trucks' && (
+              <TrucksTab trucks={trucks} loading={trucksLoading} reload={loadTrucks} />
+            )}
+            {activeTab === 'my_truck' && <MyTruckTab userId={user?.id} enabled={enabled} />}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+// ─── Warehouse ────────────────────────────────────────────────────────────────
+
+function WarehouseTab({ items, loading, trucks, reload, reloadTrucks }) {
+  const { showSnack } = useSnackbar();
+  const [search, setSearch] = useState('');
+  const [showAdd, setShowAdd] = useState(false);
+  const [editItem, setEditItem] = useState(null);
+  const [transferItem, setTransferItem] = useState(null);
+
+  const filtered = useMemo(() => {
+    const s = search.trim().toLowerCase();
+    return (items || []).filter((it) => !s
+      || (it.item_name || '').toLowerCase().includes(s)
+      || (it.sku || '').toLowerCase().includes(s));
+  }, [items, search]);
+
+  return (
+    <div>
+      <div className="flex items-end gap-2 mb-3">
+        <Input className="flex-1" placeholder="Search items..." value={search} onChange={(e) => setSearch(e.target.value)} />
+        <Button variant="outlined" onClick={() => setShowAdd(true)} aria-label="Add Item">
+          <UpPlus size={16} /> Add
+        </Button>
+      </div>
+
+      {loading && (items || []).length === 0 ? (
+        <LoadingSpinner />
+      ) : filtered.length === 0 ? (
+        <EmptyState
+          icon={Package}
+          title="No warehouse items"
+          action={!search.trim() ? <Button variant="outlined" onClick={() => setShowAdd(true)}>Add first item</Button> : null}
+        />
+      ) : (
+        <div className="space-y-2">
+          {filtered.map((item) => (
+            <WarehouseItemCard
+              key={item.id}
+              item={item}
+              onEdit={() => setEditItem(item)}
+              onTransfer={() => setTransferItem(item)}
+              onSaved={reload}
+              showSnack={showSnack}
+            />
           ))}
         </div>
-      </Modal>
+      )}
 
-      {/* Transfer Modal */}
-      <Modal
-        isOpen={Boolean(transferItem)}
+      <AddWarehouseItemModal isOpen={showAdd} onClose={() => setShowAdd(false)} onSaved={reload} />
+      <EditMinQtyModal item={editItem} onClose={() => setEditItem(null)} onSaved={reload} />
+      <TransferModal
+        item={transferItem}
+        trucks={trucks}
         onClose={() => setTransferItem(null)}
-        title={transferItem ? `Transfer ${transferItem.name}` : 'Transfer'}
+        onDone={() => { reload(); reloadTrucks(); }}
+      />
+    </div>
+  );
+}
+
+function WarehouseItemCard({ item, onEdit, onTransfer, onSaved, showSnack }) {
+  const serverQty = num(item.qty_on_hand);
+  const [localQty, setLocalQty] = useState(serverQty);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => { setLocalQty(serverQty); }, [serverQty]);
+  const dirty = localQty !== serverQty;
+
+  async function save() {
+    setSaving(true);
+    try {
+      // Android updateWarehouseQty: only qty_on_hand.
+      await inventoryExtraApi.updateWarehouseItem(item.id, { qtyOnHand: localQty });
+      showSnack('Quantity updated', 'success');
+      await onSaved();
+    } catch (err) {
+      setLocalQty(serverQty);
+      showSnack(invErrorMessage(err, 'Failed to update quantity. Try again.'), 'error');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Card>
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div className="flex-1 min-w-0">
+          <p className="font-medium text-ink">{item.item_name || '-'}</p>
+          {item.sku && <p className="text-xs text-muted">SKU: {item.sku}</p>}
+          <p className="text-xs text-muted">Min: {num(item.min_qty)}</p>
+        </div>
+        <div className="flex items-center gap-2 flex-wrap">
+          <StepperInput value={localQty} onChange={setLocalQty} min={0} />
+          {dirty && <Button variant="success" loading={saving} onClick={save}>Save</Button>}
+          <Button variant="outlined" onClick={onEdit}>Edit</Button>
+          <Button variant="outlined" onClick={onTransfer}>
+            <ArrowRight size={14} /> Truck
+          </Button>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+// Android AddWarehouseItemDialog: pick a pricebook material, Qty on Hand, Min Qty -> POST /inventory/warehouse.
+function AddWarehouseItemModal({ isOpen, onClose, onSaved }) {
+  const { showSnack } = useSnackbar();
+  const [materials, setMaterials] = useState([]);
+  const [loadingMaterials, setLoadingMaterials] = useState(false);
+  const [search, setSearch] = useState('');
+  const [selected, setSelected] = useState(null);
+  const [qty, setQty] = useState(0);
+  const [minQty, setMinQty] = useState(0);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setSearch(''); setSelected(null); setQty(0); setMinQty(0);
+    setLoadingMaterials(true);
+    inventoryExtraApi.getPricebookMaterials()
+      .then((r) => setMaterials(asArray(Array.isArray(r.data) ? r.data : r.data?.items)))
+      .catch(() => setMaterials([]))
+      .finally(() => setLoadingMaterials(false));
+  }, [isOpen]);
+
+  const filtered = useMemo(() => {
+    const s = search.trim().toLowerCase();
+    return (materials || []).filter((m) => !s
+      || (m.name || '').toLowerCase().includes(s)
+      || (m.sku || '').toLowerCase().includes(s));
+  }, [materials, search]);
+
+  async function submit() {
+    if (!selected) return;
+    setSaving(true);
+    try {
+      await inventoryExtraApi.upsertWarehouseItem(selected.id, qty, minQty);
+      await onSaved();
+      onClose();
+    } catch (err) {
+      showSnack(invErrorMessage(err, 'Failed to add item'), 'error');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title={selected ? (selected.name || 'Item') : 'Add to Warehouse'}
+      footer={
+        <>
+          <Button variant="outlined" onClick={() => (selected ? setSelected(null) : onClose())}>
+            {selected ? 'Back' : 'Cancel'}
+          </Button>
+          {selected && <Button loading={saving} onClick={submit}>Add to Warehouse</Button>}
+        </>
+      }
+    >
+      {!selected ? (
+        <div className="space-y-2">
+          <Input placeholder="Search by name or SKU..." value={search} onChange={(e) => setSearch(e.target.value)} />
+          {loadingMaterials ? (
+            <LoadingSpinner />
+          ) : filtered.length === 0 ? (
+            <p className="text-sm text-muted py-3">
+              {(materials || []).length === 0 ? 'No materials in pricebook yet' : 'No matches'}
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {filtered.map((m) => (
+                <Button key={m.id} variant="outlined" className="w-full text-left" onClick={() => setSelected(m)}>
+                  <span className="flex w-full items-center justify-between gap-2">
+                    <span className="min-w-0 truncate">{m.name || '-'}</span>
+                    {m.sku && <span className="text-xs text-muted flex-shrink-0">SKU: {m.sku}</span>}
+                  </span>
+                </Button>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {selected.sku && <p className="text-xs text-muted">SKU: {selected.sku}</p>}
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-sm text-muted">Qty on Hand</span>
+            <StepperInput value={qty} onChange={setQty} min={0} />
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-sm text-muted">Min Qty</span>
+            <StepperInput value={minQty} onChange={setMinQty} min={0} />
+          </div>
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+// Android EditQtyDialog: edits only the min qty (low stock threshold).
+function EditMinQtyModal({ item, onClose, onSaved }) {
+  const { showSnack } = useSnackbar();
+  const [minQty, setMinQty] = useState(0);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => { if (item) setMinQty(num(item.min_qty)); }, [item]);
+
+  async function submit() {
+    setSaving(true);
+    try {
+      await inventoryExtraApi.updateWarehouseItem(item.id, { minQty });
+      await onSaved();
+      onClose();
+    } catch (err) {
+      showSnack(invErrorMessage(err, 'Failed to save'), 'error');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Modal
+      isOpen={!!item}
+      onClose={onClose}
+      title={item ? `Edit ${item.item_name || 'Item'}` : ''}
+      footer={
+        <>
+          <Button variant="outlined" onClick={onClose}>Cancel</Button>
+          <Button loading={saving} onClick={submit}>Save</Button>
+        </>
+      }
+    >
+      {item && (
+        <div className="space-y-3">
+          <p className="font-semibold text-ink">{item.item_name}</p>
+          {item.sku && <p className="text-xs text-muted">SKU: {item.sku}</p>}
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-sm text-muted">Min Qty (low stock threshold)</span>
+            <StepperInput value={minQty} onChange={setMinQty} min={0} />
+          </div>
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+// Web-only (kept): move a warehouse item onto a chosen truck. Same server call as Android's
+// Send Items: POST /inventory/trucks/:truckId/send-items.
+function TransferModal({ item, trucks, onClose, onDone }) {
+  const { showSnack } = useSnackbar();
+  const [truckId, setTruckId] = useState('');
+  const [qty, setQty] = useState(1);
+  const [sending, setSending] = useState(false);
+  const available = num(item?.qty_on_hand);
+
+  useEffect(() => {
+    if (!item) return;
+    setTruckId((trucks || []).length === 1 ? String(trucks[0].id) : '');
+    setQty(1);
+  }, [item, trucks]);
+
+  async function submit() {
+    if (!truckId) { showSnack('Select a truck', 'error'); return; }
+    setSending(true);
+    try {
+      await inventoryExtraApi.sendItemsToTruck(truckId, [{
+        pricebook_item_id: item.pricebook_item_id,
+        qty,
+        min_qty: 0,
+        is_permanent: false,
+      }]);
+      showSnack('Transferred', 'success');
+      onClose();
+      onDone();
+    } catch (err) {
+      showSnack(invErrorMessage(err, 'Failed to transfer'), 'error');
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <Modal
+      isOpen={!!item}
+      onClose={onClose}
+      title="Transfer to Truck"
+      footer={
+        <>
+          <Button variant="outlined" onClick={onClose}>Cancel</Button>
+          <Button loading={sending} onClick={submit}>Transfer</Button>
+        </>
+      }
+    >
+      {item && (
+        <div className="space-y-4">
+          <p className="font-medium text-ink">{item.item_name || '-'}</p>
+          <Select
+            label="Destination Truck"
+            value={truckId}
+            onChange={(e) => setTruckId(e.target.value)}
+            options={[{ value: '', label: 'Select a truck...' }, ...(trucks || []).map((t) => ({ value: String(t.id), label: t.name || 'Truck' }))]}
+          />
+          <div>
+            <p className="text-sm font-medium text-ink mb-1">Quantity</p>
+            <StepperInput value={qty} onChange={setQty} min={1} max={Math.max(available, 1)} />
+            <p className="text-xs text-muted mt-1">Available: {available}</p>
+          </div>
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+// ─── Trucks ───────────────────────────────────────────────────────────────────
+
+function TrucksTab({ trucks, loading, reload }) {
+  const navigate = useNavigate();
+  const { showSnack } = useSnackbar();
+  const [showAdd, setShowAdd] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+
+  async function deleteTruck() {
+    setDeleting(true);
+    try {
+      await inventoryExtraApi.deleteTruck(confirmDelete.id);
+      setConfirmDelete(null);
+      await reload();
+    } catch (err) {
+      showSnack(invErrorMessage(err, 'Failed to remove truck'), 'error');
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  return (
+    <div>
+      <div className="flex justify-end mb-3">
+        <Button onClick={() => setShowAdd(true)}><UpPlus size={16} /> Add Truck</Button>
+      </div>
+
+      {loading && (trucks || []).length === 0 ? (
+        <LoadingSpinner />
+      ) : (trucks || []).length === 0 ? (
+        <EmptyState
+          icon={Truck}
+          title="No trucks configured"
+          action={<Button variant="outlined" onClick={() => setShowAdd(true)}>Add first truck</Button>}
+        />
+      ) : (
+        <div className="space-y-2">
+          {(trucks || []).map((t) => (
+            <Card key={t.id}>
+              <div className="flex items-center gap-3 flex-wrap">
+                <Truck size={32} className="text-blue flex-shrink-0" />
+                <div className="flex-1 min-w-[150px]">
+                  <p className="font-semibold text-ink">{t.name || '-'}</p>
+                  {t.assigned_to_name && <p className="text-xs text-muted">Assigned: {t.assigned_to_name}</p>}
+                  <div className="flex gap-2 text-xs">
+                    <span className="text-muted">{num(t.item_count)} items</span>
+                    {num(t.low_stock_count) > 0 && <span className="text-[#DC2626]">{num(t.low_stock_count)} low</span>}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button variant="outlined" onClick={() => navigate(`/inventory/trucks/${t.id}`)}>View Stock</Button>
+                  <Button variant="danger" onClick={() => setConfirmDelete(t)}>Remove</Button>
+                </div>
+              </div>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      <AddTruckModal isOpen={showAdd} onClose={() => setShowAdd(false)} onSaved={reload} />
+
+      <Modal
+        isOpen={!!confirmDelete}
+        onClose={() => setConfirmDelete(null)}
+        title="Remove Truck"
         footer={
           <>
-            <Button variant="outlined" onClick={() => setTransferItem(null)}>Cancel</Button>
-            <Button loading={transferring} onClick={handleTransfer}>Transfer</Button>
+            <Button variant="outlined" onClick={() => setConfirmDelete(null)}>Cancel</Button>
+            <Button variant="danger" loading={deleting} onClick={deleteTruck}>Remove</Button>
           </>
         }
       >
-        {transferItem && (
-          <div className="space-y-4">
-            <Select
-              label="Destination Truck"
-              value={transferTruckId}
-              onChange={(e) => setTransferTruckId(e.target.value)}
-              options={[{ value: '', label: 'Select a truck...' }, ...truckOptions]}
-            />
-            <div>
-              <p className="text-sm font-medium text-ink mb-1">Quantity</p>
-              <StepperInput
-                value={transferQty}
-                onChange={setTransferQty}
-                min={1}
-                max={Number(transferItem.qty_on_hand ?? transferItem.quantity ?? transferItem.qty ?? 0)}
-              />
-              <p className="text-xs text-muted mt-1">
-                Available: {Number(transferItem.qty_on_hand ?? transferItem.quantity ?? transferItem.qty ?? 0)}
-              </p>
-            </div>
-          </div>
-        )}
+        <p className="text-sm text-ink">Remove "{confirmDelete?.name}"? Stock records will be kept.</p>
       </Modal>
+    </div>
+  );
+}
+
+// Android AddTruckDialog: name + free-text tech name. Body matches CrmRepository.createTruck:
+// { name, assigned_to_id: null, assigned_to_type: name ? 'tech' : null, assigned_to_name }.
+function AddTruckModal({ isOpen, onClose, onSaved }) {
+  const { showSnack } = useSnackbar();
+  const [name, setName] = useState('');
+  const [assignedName, setAssignedName] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => { if (isOpen) { setName(''); setAssignedName(''); } }, [isOpen]);
+
+  async function submit() {
+    if (!name.trim()) { showSnack('Truck name is required', 'error'); return; }
+    const assigned = assignedName.trim();
+    setSaving(true);
+    try {
+      await inventoryExtraApi.createTruck(name.trim(), null, assigned ? 'tech' : null, assigned || null);
+      await onSaved();
+      onClose();
+    } catch (err) {
+      showSnack(invErrorMessage(err, 'Failed to add truck'), 'error');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Add Truck"
+      footer={
+        <>
+          <Button variant="outlined" onClick={onClose}>Cancel</Button>
+          <Button loading={saving} onClick={submit}>Save</Button>
+        </>
+      }
+    >
+      <div className="space-y-3">
+        <Input label="Truck Name *" value={name} onChange={(e) => setName(e.target.value)} />
+        <Input label="Assigned to (tech name)" value={assignedName} onChange={(e) => setAssignedName(e.target.value)} />
+        <p className="text-xs text-muted">
+          To assign to a tech, enter their name. The truck will be linked when the tech's user ID is set from Settings.
+        </p>
+      </div>
+    </Modal>
+  );
+}
+
+// ─── My Truck (web-only, kept) ────────────────────────────────────────────────
+// Same lookup Android uses for its Pricebook "Request Restock" shortcut:
+// GET /inventory/tech-truck/:userId (truck row or null), then GET /inventory/trucks/:id/stock.
+function MyTruckTab({ userId, enabled }) {
+  const { showSnack } = useSnackbar();
+  const [truck, setTruck] = useState(null);
+  const [stock, setStock] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [showRestock, setShowRestock] = useState(false);
+
+  useEffect(() => {
+    if (!userId) { setLoading(false); return undefined; }
+    let alive = true;
+    (async () => {
+      setLoading(true);
+      try {
+        const r = await inventoryExtraApi.getTechTruck(userId);
+        const t = r.data && r.data.id ? r.data : null;
+        if (!alive) return;
+        setTruck(t);
+        if (t) {
+          const s = await inventoryExtraApi.getTruckStock(t.id);
+          if (alive) setStock(asArray(s.data));
+        } else {
+          setStock([]);
+        }
+      } catch (err) {
+        showSnack(invErrorMessage(err, 'Failed to load your truck'), 'error');
+      } finally {
+        if (alive) setLoading(false);
+      }
+    })();
+    return () => { alive = false; };
+  }, [userId, showSnack]);
+
+  if (loading) return <LoadingSpinner />;
+  if (!truck) {
+    return <EmptyState icon={Truck} title="No truck assigned" description="A truck assigned to you will appear here." />;
+  }
+
+  return (
+    <div>
+      <div className="flex items-center gap-3 mb-3 flex-wrap">
+        <p className="flex-1 font-semibold text-ink">{truck.name}</p>
+        {enabled && (
+          <Button variant="outlined" onClick={() => setShowRestock(true)}>Request Restock</Button>
+        )}
+      </div>
+      {(stock || []).length === 0 ? (
+        <EmptyState icon={Package} title="No stock on your truck" description="Items assigned to your truck will appear here." />
+      ) : (
+        <div className="space-y-2">
+          {(stock || []).map((item) => (
+            <Card key={item.id}>
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex-1 min-w-0">
+                  <p className="font-medium text-ink">{item.item_name || '-'}</p>
+                  {item.sku && <p className="text-xs text-muted">SKU: {item.sku}</p>}
+                  <p className="text-xs text-muted">Min: {num(item.min_qty)}</p>
+                </div>
+                <div className="text-right">
+                  <p className="font-bold text-ink">{num(item.qty_on_hand)}</p>
+                  <p className="text-xs text-muted">on hand</p>
+                  {item.is_low_stock && <p className="text-xs font-medium text-[#DC2626]">Low Stock</p>}
+                </div>
+              </div>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      <RequestRestockModal
+        isOpen={showRestock}
+        onClose={() => setShowRestock(false)}
+        truck={truck}
+        truckStock={stock}
+      />
     </div>
   );
 }

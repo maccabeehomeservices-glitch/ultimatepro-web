@@ -34,6 +34,13 @@ import Payroll from './pages/Payroll';
 import Pricebook from './pages/Pricebook';
 import Network from './pages/Network';
 import Inventory from './pages/Inventory';
+import Reimbursements from './pages/payroll/Reimbursements';
+import ProfitSimulator from './pages/payroll/ProfitSimulator';
+import SecondChance from './pages/phone/SecondChance';
+import LiveQueue from './pages/phone/LiveQueue';
+import TruckStock from './pages/inventory/TruckStock';
+import RestockRequests from './pages/inventory/RestockRequests';
+import RestockRequestDetail from './pages/inventory/RestockRequestDetail';
 import Settings from './pages/Settings';
 import ImportWizard from './pages/ImportWizard';
 
@@ -49,6 +56,7 @@ import UserManagement from './pages/settings/UserManagement';
 import CustomFields from './pages/settings/CustomFields';
 import AutomationRules from './pages/settings/AutomationRules';
 import Integrations from './pages/settings/Integrations';
+import TaxSettings from './pages/settings/TaxSettings';
 import Privacy from './pages/Privacy';
 import Terms from './pages/Terms';
 import Book from './pages/Book';
@@ -111,6 +119,8 @@ export default function App() {
                     <Route path="/payments" element={<Wrap><Payments /></Wrap>} />
                   </Route>
                   <Route path="/phone" element={<Wrap><Phone /></Wrap>} />
+                  <Route path="/phone/second-chance" element={<Wrap><SecondChance /></Wrap>} />
+                  <Route path="/phone/queue" element={<Wrap><LiveQueue /></Wrap>} />
                   <Route path="/phone/thread/:id" element={<Wrap><SmsThread /></Wrap>} />
                   <Route path="/phone/sms/:id" element={<Wrap><SmsThread /></Wrap>} />
                   <Route element={<RequirePermission section="reports" />}>
@@ -121,10 +131,15 @@ export default function App() {
                   </Route>
                   <Route element={<RequirePermission section="accounting_earnings" />}>
                     <Route path="/payroll" element={<Wrap><Payroll /></Wrap>} />
+                    <Route path="/payroll/reimbursements" element={<Wrap><Reimbursements /></Wrap>} />
+                    <Route path="/payroll/simulator" element={<Wrap><ProfitSimulator /></Wrap>} />
                   </Route>
                   <Route path="/pricebook" element={<Wrap><Pricebook /></Wrap>} />
                   <Route path="/network" element={<Wrap><Network /></Wrap>} />
                   <Route path="/inventory" element={<Wrap><Inventory /></Wrap>} />
+                  <Route path="/inventory/trucks/:truckId" element={<Wrap><TruckStock /></Wrap>} />
+                  <Route path="/inventory/restock-requests" element={<Wrap><RestockRequests /></Wrap>} />
+                  <Route path="/inventory/restock-requests/:requestId" element={<Wrap><RestockRequestDetail /></Wrap>} />
                   <Route element={<RequirePermission section="team_settings" />}>
                     <Route path="/settings" element={<Wrap><Settings /></Wrap>} />
                     <Route path="/settings/technicians" element={<Wrap><RosterTechs /></Wrap>} />
@@ -139,6 +154,7 @@ export default function App() {
                     <Route path="/settings/custom-fields" element={<Wrap><CustomFields /></Wrap>} />
                     <Route path="/settings/automation" element={<Wrap><AutomationRules /></Wrap>} />
                     <Route path="/settings/integrations" element={<Wrap><Integrations /></Wrap>} />
+                    <Route path="/settings/tax" element={<Wrap><TaxSettings /></Wrap>} />
                   </Route>
                   <Route path="/leads" element={<Wrap><Leads /></Wrap>} />
                   <Route path="/import" element={<Wrap><ImportWizard /></Wrap>} />
