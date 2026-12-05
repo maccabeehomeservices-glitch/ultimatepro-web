@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { format } from 'date-fns';
 import {
-  Edit, Camera, X, ChevronLeft, ChevronRight,
+  Edit, Camera, X, ChevronLeft, ChevronRight, Image as ImageIcon,
   Trash2, Navigation, CheckCircle,
 } from 'lucide-react';
 import { UpBack, UpSend, UpPin, UpChevronDown } from '../components/ui/icons';
@@ -113,8 +113,7 @@ export default function JobDetail() {
   const [afterPhotos, setAfterPhotos]       = useState([]);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [lightbox, setLightbox]             = useState(null);
-  const beforeInputRef = useRef(null);
-  const afterInputRef  = useRef(null);
+  const [photoToDelete, setPhotoToDelete] = useState(null);   // QA#72
 
   // Send To
   const [sendToRecipients, setSendToRecipients] = useState([]);
@@ -126,6 +125,8 @@ export default function JobDetail() {
   // History
   const [jobHistory, setJobHistory]   = useState([]);
   const [historyLoading, setHistoryLoading] = useState(false);
+  const [histNotes, setHistNotes]     = useState([]);   // QA#69
+  const [histPhotos, setHistPhotos]   = useState([]);   // QA#69
   const [partnerActing, setPartnerActing]   = useState(false);
   const [histOpen, setHistOpen]   = useState({});
   const [pastJobs, setPastJobs]   = useState([]);
@@ -377,6 +378,12 @@ export default function JobDetail() {
         setJobEstimates(hist.estimates || []);
         setJobInvoices(hist.invoices || []);
       }
+      // QA#69: Notes / Photos come from the customer's OTHER jobs (same call), like Android.
+      if (['notes','photos'].includes(section) && jobData?.customer_id) {
+        const res = await api.get(`/customers/${jobData.customer_id}/history`, { params: { exclude_job_id: id } });
+        setHistNotes(res.data?.notes || []);
+        setHistPhotos(res.data?.photos || []);
+      }
     } catch {}
     finally { setHistLoading(prev => ({ ...prev, [section]: false })); }
   }
@@ -575,6 +582,15 @@ export default function JobDetail() {
       showSnack('Photo uploaded', 'success');
     } catch (err) { showSnack(err?.response?.data?.error || 'Failed to upload photo', 'error'); }
     finally { setUploadingPhoto(false); e.target.value = ''; }
+  }
+
+  // QA#72: delete a Before/After photo after a confirm (DELETE /uploads/:id, same route Android uses).
+  async function confirmDeletePhoto() {
+    const p = photoToDelete;
+    setPhotoToDelete(null);
+    if (!p?.id) return;
+    try { await api.delete(`/uploads/${p.id}`); await loadPhotos(); showSnack('Photo deleted', 'success'); }
+    catch (err) { showSnack(err?.response?.data?.error || 'Failed to delete photo', 'error'); }
   }
 
   async function handleSendMessage(e) {
@@ -1139,53 +1155,46 @@ export default function JobDetail() {
             <Card>
               <h3 className="text-xs font-semibold text-blue uppercase tracking-wider mb-3">Photos</h3>
               <div className="grid grid-cols-2 gap-4">
-                {/* Before box */}
-                <div className="border border-hairline rounded-xl p-3 min-h-[120px]">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-semibold text-muted uppercase">Before</span>
-                    <button onClick={() => beforeInputRef.current?.click()} disabled={uploadingPhoto}
-                      className="text-blue min-h-[32px] flex items-center">
-                      <Camera size={14} />
-                    </button>
+                {/* QA#122 + QA#72: same as Android: Camera (opens the camera on a phone) and
+                    Gallery buttons per box, and a confirm-then-delete on each photo. */}
+                {[["before", beforePhotos], ["after", afterPhotos]].map(([kind, photos]) => (
+                  <div key={kind} className="border border-hairline rounded-xl p-3 min-h-[120px]">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-xs font-semibold text-muted uppercase">{kind === "before" ? "Before" : "After"}</span>
+                      <div className="flex items-center gap-1">
+                        <label className={`text-blue min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg hover:bg-blue-50 ${uploadingPhoto ? "opacity-50 pointer-events-none" : "cursor-pointer"}`} title="Take photo" aria-label={`Take ${kind} photo`}>
+                          <Camera size={16} />
+                          <input type="file" accept="image/*" capture="environment" className="hidden"
+                            disabled={uploadingPhoto} onChange={e => handlePhotoUpload(e, kind)} />
+                        </label>
+                        <label className={`text-blue min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg hover:bg-blue-50 ${uploadingPhoto ? "opacity-50 pointer-events-none" : "cursor-pointer"}`} title="Choose from gallery" aria-label={`Choose ${kind} photo from gallery`}>
+                          <ImageIcon size={16} />
+                          <input type="file" accept="image/*" className="hidden"
+                            disabled={uploadingPhoto} onChange={e => handlePhotoUpload(e, kind)} />
+                        </label>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {photos.length > 0 ? (
+                        photos.slice(0,3).map((photo, i) => (
+                          <div key={photo?.id || i} className="relative">
+                            <button onClick={() => setLightbox({ photos, index: i })}>
+                              <img src={photo?.url || photo} alt="" className="w-16 h-16 object-cover rounded-lg" />
+                            </button>
+                            {photo?.id && (
+                              <button onClick={() => setPhotoToDelete(photo)} aria-label="Delete photo"
+                                className="absolute -top-1.5 -right-1.5 w-6 h-6 rounded-full bg-black/60 text-white flex items-center justify-center">
+                                <X size={12} />
+                              </button>
+                            )}
+                          </div>
+                        ))
+                      ) : (
+                        <p className="text-xs text-muted text-center w-full py-4">{kind === "before" ? "No before photos" : "No after photos"}</p>
+                      )}
+                    </div>
                   </div>
-                  <input ref={beforeInputRef} type="file" accept="image/*" className="hidden"
-                    onChange={e => handlePhotoUpload(e, 'before')} />
-                  <div className="flex flex-wrap gap-2">
-                    {beforePhotos.length > 0 ? (
-                      beforePhotos.slice(0,3).map((photo, i) => (
-                        <button key={i} onClick={() => setLightbox({ photos: beforePhotos, index: i })}>
-                          <img src={photo?.url || photo} alt="" className="w-16 h-16 object-cover rounded-lg" />
-                        </button>
-                      ))
-                    ) : (
-                      <p className="text-xs text-muted text-center w-full py-4">No before photos</p>
-                    )}
-                  </div>
-                </div>
-
-                {/* After box */}
-                <div className="border border-hairline rounded-xl p-3 min-h-[120px]">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-semibold text-muted uppercase">After</span>
-                    <button onClick={() => afterInputRef.current?.click()} disabled={uploadingPhoto}
-                      className="text-blue min-h-[32px] flex items-center">
-                      <Camera size={14} />
-                    </button>
-                  </div>
-                  <input ref={afterInputRef} type="file" accept="image/*" className="hidden"
-                    onChange={e => handlePhotoUpload(e, 'after')} />
-                  <div className="flex flex-wrap gap-2">
-                    {afterPhotos.length > 0 ? (
-                      afterPhotos.slice(0,3).map((photo, i) => (
-                        <button key={i} onClick={() => setLightbox({ photos: afterPhotos, index: i })}>
-                          <img src={photo?.url || photo} alt="" className="w-16 h-16 object-cover rounded-lg" />
-                        </button>
-                      ))
-                    ) : (
-                      <p className="text-xs text-muted text-center w-full py-4">No after photos</p>
-                    )}
-                  </div>
-                </div>
+                ))}
               </div>
             </Card>
 
@@ -1291,9 +1300,7 @@ export default function JobDetail() {
               { key: 'photos',    label: '📸 Photos'    },
             ].map(({ key, label }) => (
               <Card key={key}>
-                <button onClick={() => key === 'notes' || key === 'photos'
-                  ? setHistOpen(prev => ({ ...prev, [key]: !prev[key] }))
-                  : toggleHistSection(key)}
+                <button onClick={() => toggleHistSection(key)}
                   className="w-full flex items-center justify-between min-h-[44px]">
                   <span className="font-semibold text-ink text-sm">{label}</span>
                   <UpChevronDown size={16} className={`text-muted transition-transform ${histOpen[key] ? 'rotate-180' : ''}`} />
@@ -1349,39 +1356,29 @@ export default function JobDetail() {
                       </div>
                     )}
                     {key === 'notes' && (
-                      notes
-                        ? <p className="text-sm text-ink whitespace-pre-wrap">{notes}</p>
-                        : <p className="text-sm text-muted text-center py-2">No notes added</p>
+                      histLoading[key] ? <LoadingSpinner /> :
+                      histNotes.length === 0 ? <p className="text-sm text-muted text-center py-2">No notes on other jobs</p> :
+                      <div className="space-y-3">
+                        {histNotes.map(n => (
+                          <button key={n.id} onClick={() => navigate(`/jobs/${n.job_id}`)} className="w-full text-left hover:bg-background rounded-lg px-1 py-1">
+                            <p className="text-xs text-muted">#{n.job_number}{n.job_title ? ` · ${n.job_title}` : ''}{n.created_at ? ` · ${formatDate(n.created_at)}` : ''}</p>
+                            <p className="text-sm text-ink whitespace-pre-wrap">{n.content}</p>
+                          </button>
+                        ))}
+                      </div>
                     )}
                     {key === 'photos' && (
-                      beforePhotos.length === 0 && afterPhotos.length === 0 ? (
-                        <p className="text-sm text-muted text-center py-2">No photos added</p>
-                      ) : (
-                        <div className="grid grid-cols-2 gap-3">
-                          <div>
-                            <p className="text-xs font-semibold text-muted uppercase mb-2">Before</p>
-                            <div className="space-y-1">
-                              {beforePhotos.map((photo, i) => (
-                                <button key={i} onClick={() => setLightbox({ photos: beforePhotos, index: i })}
-                                  className="aspect-square w-full rounded-xl overflow-hidden bg-background">
-                                  <img src={photo?.url||photo} alt="" className="w-full h-full object-cover" />
-                                </button>
-                              ))}
-                            </div>
-                          </div>
-                          <div>
-                            <p className="text-xs font-semibold text-muted uppercase mb-2">After</p>
-                            <div className="space-y-1">
-                              {afterPhotos.map((photo, i) => (
-                                <button key={i} onClick={() => setLightbox({ photos: afterPhotos, index: i })}
-                                  className="aspect-square w-full rounded-xl overflow-hidden bg-background">
-                                  <img src={photo?.url||photo} alt="" className="w-full h-full object-cover" />
-                                </button>
-                              ))}
-                            </div>
-                          </div>
-                        </div>
-                      )
+                      histLoading[key] ? <LoadingSpinner /> :
+                      histPhotos.length === 0 ? <p className="text-sm text-muted text-center py-2">No photos on other jobs</p> :
+                      <div className="grid grid-cols-3 gap-2">
+                        {histPhotos.map((photo, i) => (
+                          <button key={photo.id || i} onClick={() => setLightbox({ photos: histPhotos, index: i })}
+                            className="aspect-square w-full rounded-xl overflow-hidden bg-background relative">
+                            <img src={photo.url} alt="" className="w-full h-full object-cover" />
+                            <span className="absolute bottom-0 left-0 right-0 text-[10px] text-white bg-black/50 px-1 truncate">#{photo.job_number} · {photo.purpose === 'after_photo' ? 'After' : 'Before'}</span>
+                          </button>
+                        ))}
+                      </div>
                     )}
                   </div>
                 )}
@@ -1512,6 +1509,15 @@ export default function JobDetail() {
       </Modal>
 
       {/* Status */}
+      {/* QA#72: confirm photo delete */}
+      <Modal isOpen={!!photoToDelete} onClose={() => setPhotoToDelete(null)} title="Delete photo?">
+        <p className="text-sm text-muted mb-4">This removes the photo from the job. This cannot be undone.</p>
+        <div className="flex gap-3">
+          <Button variant="outlined" onClick={() => setPhotoToDelete(null)} className="flex-1">Cancel</Button>
+          <Button variant="danger" onClick={confirmDeletePhoto} className="flex-1">Delete</Button>
+        </div>
+      </Modal>
+
       <Modal isOpen={statusModal} onClose={() => setStatusModal(false)} title="Update Status">
         <div className="space-y-2">
           {JOB_STATUSES.map(s => (
