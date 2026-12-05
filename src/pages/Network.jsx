@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Copy, Handshake, Search } from 'lucide-react';
 import { UpCheck } from '../components/ui/icons';
 import { useGet, useMutation } from '../hooks/useApi';
-import { Card, LoadingSpinner, EmptyState, Badge, Button, Input, Modal } from '../components/ui';
+import { Card, LoadingSpinner, EmptyState, Badge, Button, Input, Modal, Toggle } from '../components/ui';
 import { useSnackbar } from '../components/ui/Snackbar';
 import { networkApi, reportsApi } from '../lib/api';
 import { useAuth } from '../hooks/useAuth';
@@ -25,6 +25,9 @@ export default function Network() {
   // Detail modal
   const [detailConn, setDetailConn] = useState(null);
   const [detailData, setDetailData] = useState(null);
+  // QA#41: partner job permissions for the open connection (money / edits only).
+  const [partnerPerms, setPartnerPerms] = useState(null);
+  const [savingPerms, setSavingPerms] = useState(false);
   const [agreements, setAgreements] = useState([]);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailView, setDetailView] = useState('main'); // 'main' | 'propose' | 'report' | 'pause'
@@ -100,6 +103,7 @@ export default function Network() {
 
   async function openDetail(conn) {
     setDetailConn(conn);
+    setPartnerPerms(conn.my_partner_permissions || { collect_payments: true, edit_details: false, cancel_job: false });
     setDetailView('main');
     setDetailData(null);
     setAgreements([]);
@@ -117,6 +121,22 @@ export default function Network() {
     } finally {
       setDetailLoading(false);
     }
+  }
+
+  async function togglePartnerPerm(key, value) {
+    const id = conn?.id || conn?._id;
+    const prev = partnerPerms;
+    setPartnerPerms(p => ({ ...p, [key]: value }));
+    setSavingPerms(true);
+    try {
+      const res = await networkApi.setPartnerPermissions(id, { [key]: value });
+      setPartnerPerms(res.data?.my_partner_permissions || { ...prev, [key]: value });
+      refetchConnections();
+      showSnack('Partner permissions saved', 'success');
+    } catch (err) {
+      setPartnerPerms(prev);
+      showSnack(err.response?.data?.error || 'Failed to save permissions', 'error');
+    } finally { setSavingPerms(false); }
   }
 
   function closeDetail() {
@@ -470,6 +490,20 @@ export default function Network() {
                       {responding ? '...' : 'Decline'}
                     </Button>
                   </div>
+                </div>
+              </div>
+            )}
+
+            {/* QA#41: partner job permissions (same toggles on Android) */}
+            {partnerPerms && (
+              <div>
+                <p className="text-xs font-semibold text-blue uppercase tracking-wider mb-2">Partner Permissions</p>
+                <div className="rounded-xl border border-hairline p-3 space-y-3">
+                  <p className="text-xs text-muted">On jobs you send this partner. Notes, photos and job history are always allowed.</p>
+                  {[['collect_payments', 'Collect payments'], ['edit_details', 'Edit job details'], ['cancel_job', 'Cancel the job']].map(([key, label]) => (
+                    <Toggle key={key} label={label} checked={!!partnerPerms[key]} disabled={savingPerms}
+                      onChange={(v) => togglePartnerPerm(key, typeof v === 'boolean' ? v : !partnerPerms[key])} />
+                  ))}
                 </div>
               </div>
             )}

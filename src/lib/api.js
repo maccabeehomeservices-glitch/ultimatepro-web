@@ -589,6 +589,10 @@ export const networkApi = {
   pause: (id) =>
     api.put(`/network/connections/${id}/pause`),
 
+  // QA#41: what this company lets the partner do on jobs it sends them (money / edits).
+  setPartnerPermissions: (id, perms) =>
+    api.put(`/network/connections/${id}/partner-permissions`, perms),
+
   proposeAgreement: (connection_id, sender_keeps_pct, receiver_keeps_pct, review_goes_to, notes) =>
     api.post('/network/agreements', { connection_id, sender_keeps_pct, receiver_keeps_pct, review_goes_to, notes }),
 
