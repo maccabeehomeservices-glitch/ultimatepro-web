@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { DollarSign } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useGet } from '../hooks/useApi';
-import { Card, LoadingSpinner, EmptyState } from '../components/ui';
+import { Card, LoadingSpinner, EmptyState, Button } from '../components/ui';
 import { format } from 'date-fns';
 
 function formatCurrency(v) {
@@ -28,8 +28,10 @@ export default function Payments() {
   });
   const [to, setTo] = useState(() => format(new Date(), 'yyyy-MM-dd'));
 
-  const url = `/payments?from=${from}&to=${to}&page=1&limit=50`;
-  const { data, loading } = useGet(url, [from, to]);
+  // QA#64: paging (Load more grows the page size 50 at a time; resets when the range changes).
+  const [limit, setLimit] = useState(50);
+  const url = `/payments?from=${from}&to=${to}&page=1&limit=${limit}`;
+  const { data, loading } = useGet(url, [from, to, limit]);
   const payments = data?.payments || (Array.isArray(data) ? data : []);
 
   return (
@@ -44,7 +46,7 @@ export default function Payments() {
             <input
               type="date"
               value={from}
-              onChange={(e) => setFrom(e.target.value)}
+              onChange={(e) => { setFrom(e.target.value); setLimit(50); }}
               className="w-full rounded-xl border border-hairline px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue min-h-[44px]"
             />
           </div>
@@ -53,7 +55,7 @@ export default function Payments() {
             <input
               type="date"
               value={to}
-              onChange={(e) => setTo(e.target.value)}
+              onChange={(e) => { setTo(e.target.value); setLimit(50); }}
               className="w-full rounded-xl border border-hairline px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue min-h-[44px]"
             />
           </div>
@@ -106,6 +108,11 @@ export default function Payments() {
               </div>
             </Card>
           ))}
+          {Number(data?.total) > payments.length && (
+            <Button variant="outlined" className="w-full" loading={loading} onClick={() => setLimit(l => l + 50)}>
+              Load more ({payments.length} of {data.total})
+            </Button>
+          )}
         </div>
       )}
     </div>

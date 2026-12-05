@@ -24,6 +24,10 @@ const PAYMENT_METHODS = [
   { value: 'check', label: 'Check' },
   { value: 'credit_card', label: 'Credit Card' },
   { value: 'ach', label: 'ACH / Bank Transfer' },
+  // QA#65: same list as Android and the server (zelle / venmo / cashapp separate).
+  { value: 'zelle', label: 'Zelle' },
+  { value: 'venmo', label: 'Venmo' },
+  { value: 'cashapp', label: 'Cash App' },
   { value: 'other', label: 'Other' },
 ];
 
@@ -611,10 +615,40 @@ export default function InvoiceDetail() {
                 </div>
               );
             })}
-            <div className="mt-3 pt-3 border-t border-hairline flex justify-between">
+            {/* QA#62: same summary as Android (subtotal, tax, total, deposit, paid, balance). */}
+            <div className="mt-3 pt-3 border-t border-hairline space-y-1 text-sm">
+              <div className="flex justify-between"><span>Subtotal</span><span>{formatCurrency(invoice.subtotal)}</span></div>
+              <div className="flex justify-between"><span>Tax</span><span>{formatCurrency(invoice.tax_total)}</span></div>
+            </div>
+            <div className="mt-2 pt-2 border-t border-hairline flex justify-between">
               <p className="font-bold">Total</p>
               <p className="font-bold text-xl text-blue">{formatCurrency(invoice.total)}</p>
             </div>
+            {(() => {
+              const paid = Number(invoice.amount_paid) || 0;
+              const dep = Number(invoice.deposit_paid) || 0;
+              const extra = paid - dep;
+              const bal = Number(invoice.balance_due ?? (Number(invoice.total || 0) - paid));
+              return (
+                <div className="mt-1 space-y-1 text-sm">
+                  {dep > 0 && (
+                    <div className="flex justify-between text-green-700">
+                      <span>Deposit paid{invoice.deposit_paid_at ? ` (${String(invoice.deposit_paid_at).slice(0, 10)})` : ''}</span>
+                      <span className="font-semibold">-{formatCurrency(dep)}</span>
+                    </div>
+                  )}
+                  {dep > 0 ? (extra > 0.01 && (
+                    <div className="flex justify-between text-green-700"><span>Paid</span><span>{formatCurrency(extra)}</span></div>
+                  )) : (paid > 0 && (
+                    <div className="flex justify-between text-green-700"><span>Paid</span><span>{formatCurrency(paid)}</span></div>
+                  ))}
+                  <div className="flex justify-between font-bold">
+                    <span>Balance Due</span>
+                    <span className={bal > 0 ? 'text-red-600' : 'text-green-700'}>{formatCurrency(bal)}</span>
+                  </div>
+                </div>
+              );
+            })()}
           </>
         ) : (
           <>
@@ -706,7 +740,7 @@ export default function InvoiceDetail() {
           {payments.map((p, i) => (
             <div key={i} className="flex items-center justify-between py-2 border-b border-hairline last:border-0">
               <div>
-                <p className="text-sm font-medium text-ink">{p.method || 'Payment'}</p>
+                <p className="text-sm font-medium text-ink">{PAYMENT_METHODS.find(m => m.value === p.method)?.label || (p.method ? p.method.replace(/_/g, ' ') : 'Payment')}</p>
                 <p className="text-xs text-muted">{formatDate(p.date || p.created_at)}</p>
               </div>
               <p className="font-semibold text-green-600">{formatCurrency(p.amount)}</p>
