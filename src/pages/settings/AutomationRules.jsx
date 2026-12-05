@@ -122,7 +122,7 @@ export default function AutomationRules() {
         await companyApi.updateJobyRule(editing.id, body);
         showSnack('Rule saved', 'success');
       } else {
-        await companyApi.createJobyRule({ ...body, type: body.sms_template ? 'send_sms' : 'send_email' });
+        await companyApi.createJobyRule({ ...body, type: 'alert' });   // joby_rules_type_check: auto_dispatch | alert | reminder | cancel_flow
         showSnack('Rule created', 'success');
       }
       setEditing(null);
