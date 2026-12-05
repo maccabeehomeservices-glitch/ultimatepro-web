@@ -351,7 +351,7 @@ export default function JobDetail() {
   }
 
   async function handleTechPermToggle(key, value) {
-    const updated = { ...techPerms, [key]: value };
+    const updated = { ...(techPerms || {}), [key]: value };
     setTechPerms(updated);
     setTechPermSaving(true);
     try {
@@ -1199,7 +1199,7 @@ export default function JobDetail() {
                   {TECH_PERM_KEYS.map(([key, label]) => (
                     <div key={key} className="flex items-center justify-between py-2 min-h-[44px]">
                       <span className="text-sm text-ink">{label}</span>
-                      <Toggle checked={!!techPerms[key]} onChange={e => handleTechPermToggle(key, e.target.checked)} />
+                      <Toggle checked={!!techPerms?.[key]} onChange={e => handleTechPermToggle(key, e.target.checked)} />
                     </div>
                   ))}
                 </div>

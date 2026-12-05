@@ -289,7 +289,7 @@ export default function CustomerDetail() {
               {contacts.filter(c => c.type === 'phone').map(c => (
                 <div key={c.id} className="flex items-center gap-2 py-1">
                   <Phone size={14} className="text-muted flex-shrink-0" />
-                  <span className="text-sm text-ink flex-1">{c.value}</span>
+                  <span className="text-sm text-ink flex-1">{formatPhone(c.value)}</span>
                   <button onClick={() => handleDeleteContact(c.id)} className="p-1 text-muted hover:text-red-500 min-h-[32px] min-w-[32px] flex items-center justify-center">
                     <X size={14} />
                   </button>
