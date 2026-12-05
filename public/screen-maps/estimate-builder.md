@@ -313,3 +313,9 @@
 - Non-issues: after the P2.14 CHECK tightening there are no null-typed pricebook items; custom one-off lines aren't pricebook items so the filter doesn't affect them.
 
 - **QA part 1, 2026-12-05 (pushed to staging):** QA#58 (Android edit with no job), QA#59 (web signature fields), QA#63 (convert needs a signature: server 400 + both apps hide Convert until signed), QA#6 (PDF name has the company name) fixed and VERIFIED on staging; QA#60 (tier_label titles + selected_tier_id marking) and QA#61 (deposit pre-filled) fixed in code, not tested live (no matching estimate). Web estimate attachments: Take Photo + From Gallery (QA#122). Web Get Signature hidden once signed (Android parity).
+
+### `estimate-builder.tax-by-area` (OPEN, next fix batch)
+- **label:** Tax by job address
+- **status:** partial. Tax rates + "Add tax" are live on staging on both apps (QA#57, 2026-12-05).
+- **open (David 2026-12-05):** each tax area = name + cities it covers (Google autocomplete) + rate + its own Tax labor switch (global switch moves into the area pop-up). Estimates and invoices take the job's city, find its area and apply that rate, shown as "Tax, Hampton Roads 6%". City in no area: no default rate; show "outside your tax areas" and a "Set tax rate" button; the typed % applies to that job and is added to the tax areas in Settings. Tax Rates screen: visible Edit and Delete on each area.
+- **endpoints:** GET/PUT /company/tax-settings
