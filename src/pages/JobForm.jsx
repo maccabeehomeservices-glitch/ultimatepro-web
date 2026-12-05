@@ -125,6 +125,9 @@ export default function JobForm() {
   const [customerResults, setCustomerResults]     = useState([]);
   const [showCustomerDropdown, setShowCustomerDropdown] = useState(false);
   const [selectedCustomer, setSelectedCustomer]   = useState(null);
+  // QA#68: a NEW customer from a pasted ticket is only staged here and created at Save (same as
+  // Android createJobWithCustomer), so an abandoned form never leaves an orphan customer.
+  const [pendingCustomer, setPendingCustomer]     = useState(null);
   const [showQuickCreate, setShowQuickCreate]     = useState(false);
   const [quickCreatePrefill, setQuickCreatePrefill] = useState({});
   const [extraPhones, setExtraPhones]             = useState([]);
@@ -212,17 +215,18 @@ export default function JobForm() {
         if (parsed.match_type === 'phone') {
           selectCustomer(ec);                                   // strong phone match → auto-attach
         } else {
-          setDuplicateModal({ matched: ec, parsedName, parsedPhone }); // name-only → surface the choice (default Create New)
+          setDuplicateModal({ matched: ec, parsedName, parsedPhone, parsed }); // name-only → surface the choice (default Create New)
         }
       } else if (parsedName || parsedPhone) {
         const parts = parsedName.split(' ');
-        customersApi.create({
+        stageNewCustomer({
           first_name: parts[0] || fallbackCustomerName(parsedPhone),
           last_name: parts.slice(1).join(' ') || '',
-          phone: parsedPhone || '',
+          phone: parsedPhone || null,
           phone2: (parsed.phone_numbers?.[1] || '').replace(/\D/g,'') || null,  // P2.35: 2nd phone → phone2, not notes
+          email: parsed.email || null,
           type: 'residential',
-        }).then(r => selectCustomer(r.data?.customer || r.data)).catch(() => setCustomerSearch(parsed.customer_name||''));
+        });
       }
     }
     const preCustomer = location.state?.customer;
@@ -344,6 +348,7 @@ export default function JobForm() {
 
   function selectCustomer(customer) {
     const name = `${customer.first_name||''} ${customer.last_name||''}`.trim() || customer.name || '';
+    setPendingCustomer(null);
     setSelectedCustomer(customer);
     setForm(prev => ({
       ...prev,
@@ -354,6 +359,17 @@ export default function JobForm() {
       state:   prev.state   || customer.state   || '',
       zip:     prev.zip     || customer.zip     || '',
     }));
+    setCustomerSearch(name);
+    setShowCustomerDropdown(false);
+    setFieldErrors(prev => ({ ...prev, customer_id: '' }));
+  }
+
+  // QA#68: show a parsed new customer as selected without creating it yet.
+  function stageNewCustomer(data) {
+    const name = `${data.first_name||''} ${data.last_name||''}`.trim();
+    setPendingCustomer(data);
+    setSelectedCustomer({ ...data, _pending: true });
+    setForm(prev => ({ ...prev, customer_id: '', customer_name: name }));
     setCustomerSearch(name);
     setShowCustomerDropdown(false);
     setFieldErrors(prev => ({ ...prev, customer_id: '' }));
@@ -406,28 +422,24 @@ export default function JobForm() {
     if (firstName || parsedPhone) {
       try {
         const fallbackName = fallbackCustomerName(parsedPhone);
-        const createRes = await customersApi.create({
+        const staged = {
           first_name: firstName || fallbackName,
           last_name: lastName || '',
           phone: parsedPhone || null,
           phone2: secondPhone,
           email: p.email || null,
           type: 'residential',
-        });
-        const created = createRes.data?.customer || createRes.data;
+        };
         const displayName = `${firstName} ${lastName}`.trim() || fallbackName;
-        return { customer: created, action: 'created', message: `New customer: ${displayName}` };
+        return { customer: staged, action: 'staged', message: `New customer: ${displayName} (saved with the job)` };
       } catch {}
     }
 
-    try {
-      const walkinRes = await customersApi.create({
-        first_name: parsedName || 'Walk-in', last_name: '',
-        phone: parsedPhone || null, phone2: secondPhone, type: 'residential',
-      });
-      const walkin = walkinRes.data?.customer || walkinRes.data;
-      return { customer: walkin, action: 'created', message: parsedName ? `Customer: ${parsedName}` : 'Walk-in customer created' };
-    } catch {}
+    if (parsedName || parsedPhone) {
+      const staged = { first_name: parsedName || 'Walk-in', last_name: '',
+        phone: parsedPhone || null, phone2: secondPhone, type: 'residential' };
+      return { customer: staged, action: 'staged', message: parsedName ? `Customer: ${parsedName} (saved with the job)` : 'Walk-in customer (saved with the job)' };
+    }
 
     return { customer: null, action: 'failed', message: parsedName ? `Could not save customer "${parsedName}" — added to notes` : null };
   }
@@ -454,10 +466,13 @@ export default function JobForm() {
         matched: result.customer,
         parsedName: p.customer_name || '',
         parsedPhone: (p.phone || p.phone_numbers?.[0] || '').replace(/\D/g, ''),
+        parsed: p,
       });
       return;
     }
-    if (result.customer) {
+    if (result.action === 'staged' && result.customer) {
+      stageNewCustomer(result.customer);
+    } else if (result.customer) {
       selectCustomer(result.customer);
     } else {
       const customerInfo = [p.customer_name, p.phone, p.email].filter(Boolean).join(' | ');
@@ -480,18 +495,18 @@ export default function JobForm() {
     const dm = duplicateModal;
     setDuplicateModal(null);
     if (!dm) return;
-    showSnack('Creating new customer...', 'info');
-    try {
-      const parts = (dm.parsedName || '').trim().split(' ');
-      const res = await customersApi.create({
-        first_name: parts[0] || fallbackCustomerName(dm.parsedPhone),
-        last_name: parts.slice(1).join(' ') || '',
-        phone: dm.parsedPhone || null,
-        type: 'residential',
-      });
-      selectCustomer(res.data?.customer || res.data);
-      showSnack('New customer created', 'success');
-    } catch { showSnack('Failed to create customer', 'error'); }
+    // QA#68: keep phone2 / email (address comes from the form at Save), same as Android.
+    const parts = (dm.parsedName || '').trim().split(' ');
+    const pp = dm.parsed || {};
+    stageNewCustomer({
+      first_name: parts[0] || fallbackCustomerName(dm.parsedPhone),
+      last_name: parts.slice(1).join(' ') || '',
+      phone: dm.parsedPhone || null,
+      phone2: (pp.phone_numbers?.[1] || '').replace(/\D/g, '') || null,
+      email: pp.email || null,
+      type: 'residential',
+    });
+    showSnack('New customer will be saved with the job', 'info');
   }
 
   async function handleParseTicket() {
@@ -588,8 +603,9 @@ export default function JobForm() {
   // dispatch/arrived actions, where it belongs — not at job creation.
   async function notifyTech(jobId) {
     if (form.assign_cat === 'self') return;
-    // Backend notify-tech accepts 'sms' or 'email' (no 'both'); prefer SMS when selected.
-    const method = form.notify_sms ? 'sms' : (form.notify_email ? 'email' : null);
+    // QA#100: backend notify-tech accepts 'sms' | 'email' | 'both' (P2.36); same as Android.
+    const method = form.notify_sms && form.notify_email ? 'both'
+      : form.notify_sms ? 'sms' : (form.notify_email ? 'email' : null);
     if (!method) return;
     const techId = form.assigned_roster_tech_id || form.assigned_tech_id || null;
     try { await rosterTechsApi.notifyTech(jobId, techId, method); } catch {}
@@ -598,12 +614,25 @@ export default function JobForm() {
   // ── submit ─────────────────────────────────────────────────────────────────
   async function handleSubmit(e, sendMode = false) {
     if (e) e.preventDefault();
-    if (!form.customer_id) { setFieldErrors({ customer_id: 'Customer is required' }); return; }
+    if (!form.customer_id && !pendingCustomer) { setFieldErrors({ customer_id: 'Customer is required' }); return; }
 
     setSaving(true);
     setSendAfterSave(sendMode);
     try {
       const payload = buildPayload(sendMode);
+      // QA#68: create the staged new customer now, with the job's address (Android parity).
+      if (!payload.customer_id && pendingCustomer && !isEdit) {
+        const cRes = await customersApi.create({
+          ...pendingCustomer,
+          address: form.address || null, city: form.city || null,
+          state: form.state || null, zip: form.zip || null,
+        });
+        const created = cRes.data?.customer || cRes.data;
+        payload.customer_id = created?.id;
+        setPendingCustomer(null);
+        if (created) selectCustomer(created);
+        if (!payload.customer_id) throw new Error('Could not create the customer');
+      }
 
       if (isEdit) {
         await jobsApi.update(id, payload);
@@ -799,7 +828,7 @@ export default function JobForm() {
                 {selectedCustomer.phone && <p className="text-xs text-muted">{selectedCustomer.phone}</p>}
               </div>
               <button type="button"
-                onClick={() => { setSelectedCustomer(null); setForm(prev => ({ ...prev, customer_id: '', customer_name: '' })); setCustomerSearch(''); }}
+                onClick={() => { setSelectedCustomer(null); setPendingCustomer(null); setForm(prev => ({ ...prev, customer_id: '', customer_name: '' })); setCustomerSearch(''); }}
                 className="p-1.5 text-muted hover:text-red-500 rounded-lg">
                 <X size={16} />
               </button>
