@@ -1,15 +1,24 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { format } from 'date-fns';
-import { ChevronRight, Settings } from 'lucide-react';
-import { UpCard } from '../components/ui/icons';
-import { useGet } from '../hooks/useApi';
-import { Card, LoadingSpinner, EmptyState, Avatar, Button } from '../components/ui';
-import Modal from '../components/ui/Modal';
+import { CheckCircle, Receipt, Calculator } from 'lucide-react';
+import { UpRefresh, UpExport } from '../components/ui/icons';
+import { Card, LoadingSpinner, Button, Modal, Select, Tabs, Input } from '../components/ui';
 import { reportsApi, payrollApi } from '../lib/api';
+import { payrollExtraApi, buildPeriodParams } from '../lib/api-payroll-extra';
 import { useSnackbar } from '../components/ui/Snackbar';
 import { useAuth } from '../hooks/useAuth';
 import TechPaySettingsModal from '../components/TechPaySettingsModal';
+import PayrollOverviewTab from './payroll/PayrollOverviewTab';
+import PayrollJobReportTab from './payroll/PayrollJobReportTab';
+import PayrollByTechTab from './payroll/PayrollByTechTab';
+import { AddAmountModal, PERIODS, periodLabel, actorName } from './payroll/payrollShared';
+
+// Payroll & Reports hub. Mirrors Android PayrollScreens.kt PayrollScreen:
+// period picker (Today / This Week / This Month / Custom), Mark range paid, Refresh,
+// Simulator + Reimburse quick-access, and Overview / Job Report / By Tech tabs, all
+// driven by GET /payroll/summary and GET /payroll/job-report (same routes as Android).
+// Export CSV is web-only and kept from the previous web page.
 
 function downloadBlob(blob, filename) {
   const url = window.URL.createObjectURL(blob);
@@ -22,261 +31,234 @@ function downloadBlob(blob, filename) {
   window.URL.revokeObjectURL(url);
 }
 
-function formatCurrency(v) {
-  return '$' + Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
+const TABS = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'jobs', label: 'Job Report' },
+  { id: 'bytech', label: 'By Tech' },
+];
 
 export default function Payroll() {
   const { showSnack } = useSnackbar();
   const { can } = useAuth();
   const navigate = useNavigate();
+  const canWrite = can('accounting_earnings', 'full');
+
   const today = new Date();
-  const [from, setFrom] = useState(format(new Date(today.getFullYear(), today.getMonth(), 1), 'yyyy-MM-dd'));
-  const [to, setTo] = useState(format(today, 'yyyy-MM-dd'));
+  const [period, setPeriod] = useState('month'); // P2.20: month-to-date default, same as Android
+  const [customFrom, setCustomFrom] = useState(format(new Date(today.getFullYear(), today.getMonth(), 1), 'yyyy-MM-dd'));
+  const [customTo, setCustomTo] = useState(format(today, 'yyyy-MM-dd'));
+  const [tab, setTab] = useState('overview');
+
+  const [summary, setSummary] = useState(null);
+  const [summaryLoading, setSummaryLoading] = useState(true);
+  const [jobReport, setJobReport] = useState(null);
+  const [jobReportLoading, setJobReportLoading] = useState(false);
+
   const [exporting, setExporting] = useState(false);
   const [showMarkPaid, setShowMarkPaid] = useState(false);
   const [marking, setMarking] = useState(false);
   const [paySettingsFor, setPaySettingsFor] = useState(null); // QA#45: { id, name }
+  const [bonusFor, setBonusFor] = useState(null);
+  const [deductFor, setDeductFor] = useState(null);
 
-  const url = `/reports/earnings?from=${from}&to=${to}`;
-  const { data, loading, refetch } = useGet(url, [from, to]);
+  const customReady = period !== 'custom' || (customFrom && customTo);
+  const params = buildPeriodParams(period, customFrom, customTo);
+  const paramsKey = JSON.stringify(params);
+
+  const loadSummary = useCallback(async () => {
+    if (!customReady) return;
+    setSummaryLoading(true);
+    try {
+      const res = await payrollExtraApi.getSummary(JSON.parse(paramsKey));
+      setSummary(res.data || null);
+    } catch (err) {
+      showSnack(err?.response?.data?.error || 'Failed to load payroll', 'error');
+    } finally {
+      setSummaryLoading(false);
+    }
+  }, [paramsKey, customReady, showSnack]);
+
+  const loadJobReport = useCallback(async () => {
+    if (!customReady) return;
+    setJobReportLoading(true);
+    try {
+      const res = await payrollExtraApi.getJobReport(JSON.parse(paramsKey));
+      setJobReport(res.data || null);
+    } catch (err) {
+      showSnack(err?.response?.data?.error || 'Failed to load job report', 'error');
+    } finally {
+      setJobReportLoading(false);
+    }
+  }, [paramsKey, customReady, showSnack]);
+
+  useEffect(() => { loadSummary(); }, [loadSummary]);
+  useEffect(() => { if (tab === 'jobs') loadJobReport(); }, [tab, loadJobReport]);
+
+  function refresh() {
+    loadSummary();
+    if (tab === 'jobs') loadJobReport();
+  }
+
+  // The server echoes the resolved window (company timezone) as summary.period.
+  const range = summary?.period || {};
+  const rangeFrom = range.from || '';
+  const rangeTo = range.to || '';
 
   async function handleMarkPaid() {
     setMarking(true);
     try {
-      const res = await payrollApi.markEarningsPaid({ from, to });
+      const res = await payrollApi.markEarningsPaid({ from: rangeFrom, to: rangeTo });
       setShowMarkPaid(false);
-      showSnack(res.data?.message || 'Earnings marked paid', 'success');
-      refetch();
+      const n = Number(res.data?.count);
+      showSnack(Number.isFinite(n) ? `Marked ${n} earning(s) paid` : (res.data?.message || 'Earnings marked paid'), 'success');
+      refresh();
     } catch (err) {
       showSnack(err.response?.data?.error || 'Failed to mark paid', 'error');
     } finally { setMarking(false); }
   }
 
-  // /reports/earnings groups by id but doesn't expose the underlying ids
-  // (u.id / rt.id / js.id). Resolve them by name from each actor's directory
-  // endpoint so the Payroll cards can drill into:
-  //   /reports/team/:userId   (Bundle 4.6a — team rows)
-  //   /reports/roster/:id     (Bundle 4.6b — roster rows)
-  //   /reports/source/:id     (Bundle 4.6b — source rows)
-  const { data: techsResp }   = useGet('/users/technicians', []);
-  const { data: rosterResp }  = useGet('/roster-techs', []);
-  const { data: sourcesResp } = useGet('/sources/contacts', []);
-
-  const techDirectory = useMemo(() => {
-    const raw = techsResp?.technicians || (Array.isArray(techsResp) ? techsResp : []);
-    const m = new Map();
-    for (const t of raw) {
-      const key = `${(t.first_name || '').trim().toLowerCase()}|${(t.last_name || '').trim().toLowerCase()}`;
-      const id = t.id || t._id;
-      if (id) m.set(key, id);
-    }
-    return m;
-  }, [techsResp]);
-
-  // Roster + source rows in /reports/earnings carry the actor's display name
-  // in first_name (rt.name / js.name) and the last_name is a literal tag
-  // string ('(Roster)' / '(Source)'). Match on first_name alone here.
-  const rosterDirectory = useMemo(() => {
-    const raw = rosterResp?.roster_techs || rosterResp?.techs
-      || (Array.isArray(rosterResp) ? rosterResp : []);
-    const m = new Map();
-    for (const r of raw) {
-      const key = (r.name || '').trim().toLowerCase();
-      const id = r.id || r._id;
-      if (key && id) m.set(key, id);
-    }
-    return m;
-  }, [rosterResp]);
-
-  const sourceDirectory = useMemo(() => {
-    const raw = sourcesResp?.contacts || sourcesResp?.sources
-      || (Array.isArray(sourcesResp) ? sourcesResp : []);
-    const m = new Map();
-    for (const s of raw) {
-      const key = (s.name || '').trim().toLowerCase();
-      const id = s.id || s._id;
-      if (key && id) m.set(key, id);
-    }
-    return m;
-  }, [sourcesResp]);
-
-  function resolveUserId(row) {
-    const key = `${(row.first_name || '').trim().toLowerCase()}|${(row.last_name || '').trim().toLowerCase()}`;
-    return techDirectory.get(key) || null;
-  }
-  function resolveRosterId(row) {
-    return rosterDirectory.get((row.first_name || '').trim().toLowerCase()) || null;
-  }
-  function resolveSourceId(row) {
-    return sourceDirectory.get((row.first_name || '').trim().toLowerCase()) || null;
+  async function handleExport() {
+    if (!rangeFrom || !rangeTo) return;
+    try {
+      setExporting(true);
+      const res = await reportsApi.exportEarnings(rangeFrom, rangeTo);
+      downloadBlob(res.data, `payroll-${rangeFrom}-to-${rangeTo}.csv`);
+      showSnack('Report downloaded!', 'success');
+    } catch { showSnack('Export failed', 'error'); }
+    finally { setExporting(false); }
   }
 
-  const rawTechs = data?.earnings || data?.technicians || data?.payroll || data;
-  const techs = Array.isArray(rawTechs) ? rawTechs : [];
+  async function handleAddBonus(amount, reason) {
+    try {
+      await payrollExtraApi.addBonus({ user_id: bonusFor.id, amount, reason });
+      setBonusFor(null);
+      showSnack('Bonus added', 'success');
+      loadSummary();
+    } catch (err) {
+      showSnack(err?.response?.data?.error || 'Failed to add bonus', 'error');
+    }
+  }
+
+  async function handleAddDeduction(amount, reason) {
+    try {
+      await payrollExtraApi.addDeduction({ user_id: deductFor.id, amount, reason, deduction_type: 'other' });
+      setDeductFor(null);
+      showSnack('Deduction added', 'success');
+      loadSummary();
+    } catch (err) {
+      showSnack(err?.response?.data?.error || 'Failed to add deduction', 'error');
+    }
+  }
 
   return (
-    <div className="p-4 max-w-3xl mx-auto">
-      <div className="flex items-center justify-between mb-4">
-        <h1 className="text-xl font-bold text-ink">Payroll</h1>
-        <div className="flex gap-2">
-          {can('accounting_earnings','full') && (
-          <Button onClick={() => setShowMarkPaid(true)}>
-            ✓ Mark Paid
-          </Button>
+    <div className="p-4 max-w-3xl mx-auto pb-24">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <h1 className="text-xl font-bold text-ink">Payroll &amp; Reports</h1>
+        <div className="flex flex-wrap gap-2">
+          {canWrite && (
+            <Button variant="success" onClick={() => setShowMarkPaid(true)} disabled={!rangeFrom || !rangeTo}>
+              <CheckCircle size={16} /> Mark Paid
+            </Button>
           )}
-          <button
-            onClick={async () => {
-              try {
-                setExporting(true);
-                const res = await reportsApi.exportEarnings(from, to);
-                downloadBlob(res.data, `payroll-${from}-to-${to}.csv`);
-                showSnack('Report downloaded!', 'success');
-              } catch { showSnack('Export failed', 'error'); }
-              finally { setExporting(false); }
-            }}
-            disabled={exporting}
-            className="px-4 py-2 border border-blue text-blue rounded-xl text-sm font-medium flex items-center gap-2 hover:bg-blue-50 disabled:opacity-50 min-h-[44px]"
-          >
-            {exporting ? '⟳ Exporting...' : '📥 Export CSV'}
-          </button>
+          <Button variant="outlined" onClick={refresh} aria-label="Refresh">
+            <UpRefresh size={16} /> Refresh
+          </Button>
+          <Button variant="outlined" onClick={handleExport} loading={exporting} disabled={!rangeFrom || !rangeTo}>
+            {!exporting && <UpExport size={16} />} {exporting ? 'Exporting...' : 'Export CSV'}
+          </Button>
         </div>
       </div>
 
-      {/* Date Range */}
-      <Card className="mb-4">
-        <div className="flex gap-3">
-          <div className="flex-1">
-            <label className="block text-xs font-medium text-muted mb-1">From</label>
-            <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="w-full rounded-xl border border-hairline px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue min-h-[44px]" />
-          </div>
-          <div className="flex-1">
-            <label className="block text-xs font-medium text-muted mb-1">To</label>
-            <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="w-full rounded-xl border border-hairline px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue min-h-[44px]" />
-          </div>
+      {/* Period (Android: period picker sheet in the top bar) */}
+      <Card className="mb-3">
+        <div className="[&_select]:text-[16px] [&_input]:text-[16px]">
+          <Select
+            label="Period"
+            value={period}
+            onChange={(e) => setPeriod(e.target.value)}
+            options={PERIODS}
+          />
+          {period === 'custom' && (
+            <div className="flex gap-3 mt-3">
+              <Input label="From" type="date" value={customFrom} onChange={(e) => setCustomFrom(e.target.value)} />
+              <Input label="To" type="date" value={customTo} onChange={(e) => setCustomTo(e.target.value)} />
+            </div>
+          )}
         </div>
+        {rangeFrom && rangeTo && (
+          <p className="text-[12px] text-muted mt-2">{periodLabel(period)}: {rangeFrom} to {rangeTo}</p>
+        )}
       </Card>
 
-      {loading ? (
+      {/* Quick-access row (Android: Simulator / Reimburse) */}
+      <div className="flex gap-2 mb-3">
+        <Button className="flex-1" onClick={() => navigate('/payroll/simulator')}>
+          <Calculator size={16} /> Simulator
+        </Button>
+        <Button className="flex-1" onClick={() => navigate('/payroll/reimbursements')}>
+          <Receipt size={16} /> Reimburse
+        </Button>
+      </div>
+
+      <div className="mb-3">
+        <Tabs tabs={TABS} active={tab} onChange={setTab} />
+      </div>
+
+      {tab === 'jobs' ? (
+        <PayrollJobReportTab report={jobReport} loading={jobReportLoading} />
+      ) : summaryLoading ? (
         <LoadingSpinner />
-      ) : techs.length === 0 ? (
-        <EmptyState icon={UpCard} title="No payroll data" description="Payroll summary will appear here." />
+      ) : tab === 'bytech' ? (
+        <PayrollByTechTab summary={summary} />
       ) : (
-        <>
-          <div className="space-y-2 mb-4">
-            {techs.map((tech, i) => {
-              const name = `${tech.first_name || ''} ${tech.last_name || ''}`.trim() || 'Unknown tech';
-              const actorColor = tech.color || '#1A73E8';
-
-              // Bundle 4.6a (team) + 4.6b (roster/source) drill-downs.
-              let targetPath = null;
-              if (tech.is_roster) {
-                const rid = resolveRosterId(tech);
-                if (rid) targetPath = `/reports/roster/${rid}`;
-              } else if (tech.is_source) {
-                const sid = resolveSourceId(tech);
-                if (sid) targetPath = `/reports/source/${sid}`;
-              } else {
-                const uid = resolveUserId(tech);
-                if (uid) targetPath = `/reports/team/${uid}`;
-              }
-              const clickable = !!targetPath;
-
-              const cardEl = (
-                <Card key={tech.id || tech._id || i}>
-                  <div className="flex items-center gap-3">
-                    <Avatar name={name} size="md" color={actorColor} />
-                    <div className="flex-1 min-w-0">
-                      <p className="font-semibold text-ink truncate">{name}</p>
-                      <p className="text-sm text-muted">
-                        {tech.job_count || 0} jobs · {tech.type || (tech.is_source ? 'source' : tech.is_roster ? 'roster' : 'tech')}
-                      </p>
-                    </div>
-                    <p className="font-bold text-lg" style={{ color: actorColor }}>
-                      {formatCurrency(Number(tech.total || 0))}
-                    </p>
-                    {clickable && <ChevronRight size={18} className="text-muted -mr-1" />}
-                  </div>
-                </Card>
-              );
-
-              // QA#45: team techs get a pay-settings button, like Android's TechPayCard gear.
-              const payUserId = (!tech.is_roster && !tech.is_source) ? resolveUserId(tech) : null;
-              const gear = payUserId && can('accounting_earnings', 'full') ? (
-                <button type="button" aria-label={`Pay settings for ${name}`}
-                  onClick={() => setPaySettingsFor({ id: payUserId, name })}
-                  className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-2xl bg-card border border-hairline text-muted hover:text-ink">
-                  <Settings size={18} />
-                </button>
-              ) : null;
-              const main = !clickable ? cardEl : (
-                <button
-                  type="button"
-                  onClick={() => navigate(targetPath)}
-                  className="block w-full text-left rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue"
-                >
-                  {cardEl}
-                </button>
-              );
-              return (
-                <div key={tech.id || tech._id || i} className="flex items-stretch gap-2">
-                  <div className="flex-1 min-w-0">{main}</div>
-                  {gear}
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Summary Table */}
-          <div className="bg-card rounded-2xl shadow overflow-hidden">
-            <table className="w-full">
-              <thead>
-                <tr className="border-b border-hairline bg-background">
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-muted">Technician</th>
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-muted">Jobs</th>
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-muted">Earnings</th>
-                </tr>
-              </thead>
-              <tbody>
-                {techs.map((tech, i) => {
-                  const name = `${tech.first_name || ''} ${tech.last_name || ''}`.trim() || 'Unknown tech';
-                  const actorColor = tech.color || '#1A73E8';
-                  return (
-                    <tr key={i} className="border-b border-hairline last:border-0">
-                      <td className="px-4 py-2.5 text-sm font-medium text-ink">{name}</td>
-                      <td className="px-4 py-2.5 text-sm text-ink">{tech.job_count || 0}</td>
-                      <td className="px-4 py-2.5 text-sm font-semibold" style={{ color: actorColor }}>
-                        {formatCurrency(Number(tech.total || 0))}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </>
+        <PayrollOverviewTab
+          summary={summary}
+          canWrite={canWrite}
+          onBonus={(t) => setBonusFor({ id: t.id, name: actorName(t) })}
+          onDeduct={(t) => setDeductFor({ id: t.id, name: actorName(t) })}
+          onSettings={(t) => setPaySettingsFor({ id: t.id, name: actorName(t) })}
+        />
       )}
 
       <TechPaySettingsModal
         userId={paySettingsFor?.id}
         name={paySettingsFor?.name}
-        onClose={() => setPaySettingsFor(null)}
+        onClose={(saved) => { setPaySettingsFor(null); if (saved) loadSummary(); }}
+      />
+
+      <AddAmountModal
+        isOpen={!!bonusFor}
+        title={`Add Bonus for ${bonusFor?.name || ''}`}
+        confirmLabel="Add Bonus"
+        confirmVariant="success"
+        onConfirm={handleAddBonus}
+        onClose={() => setBonusFor(null)}
+      />
+
+      <AddAmountModal
+        isOpen={!!deductFor}
+        title={`Add Deduction for ${deductFor?.name || ''}`}
+        confirmLabel="Add Deduction"
+        confirmVariant="danger"
+        onConfirm={handleAddDeduction}
+        onClose={() => setDeductFor(null)}
       />
 
       {/* Mark range paid confirm (money action) */}
-      <Modal isOpen={showMarkPaid} onClose={() => setShowMarkPaid(false)} title="Mark range paid">
-        <p className="text-ink mb-6">
-          Mark all earnings from <strong>{from}</strong> to <strong>{to}</strong> as paid? This records that the team was paid for this range and lowers balance owed. Earnings can still recompute if a payment or refund lands later.
+      <Modal
+        isOpen={showMarkPaid}
+        onClose={() => { if (!marking) setShowMarkPaid(false); }}
+        title="Mark range paid?"
+        footer={(
+          <>
+            <Button variant="outlined" onClick={() => setShowMarkPaid(false)} disabled={marking}>Cancel</Button>
+            <Button variant="success" onClick={handleMarkPaid} loading={marking}>Mark Paid</Button>
+          </>
+        )}
+      >
+        <p className="text-ink">
+          Mark all earnings in <strong>{periodLabel(period)}</strong> ({rangeFrom} to {rangeTo}) as paid? This records that the team was paid for this range and lowers balance owed. Earnings can still recompute if a payment or refund lands later.
         </p>
-        <div className="flex gap-3">
-          <button onClick={() => setShowMarkPaid(false)}
-            className="flex-1 py-3 border border-hairline rounded-xl font-semibold text-ink min-h-[44px]">
-            Cancel
-          </button>
-          <Button onClick={handleMarkPaid} disabled={marking} className="flex-1">
-            {marking ? 'Marking…' : 'Mark Paid'}
-          </Button>
-        </div>
       </Modal>
     </div>
   );
