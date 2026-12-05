@@ -960,6 +960,9 @@ export const uploadsApi = {
 export const companyApi = {
   get: () =>
     api.get('/company'),
+  // QA#57: tax rates per area + labor taxable
+  getTaxSettings: () => api.get('/company/tax-settings'),
+  updateTaxSettings: (data) => api.put('/company/tax-settings', data),
   update: (data) =>
     api.put('/company', data),
   // P3.8 per-trade job types

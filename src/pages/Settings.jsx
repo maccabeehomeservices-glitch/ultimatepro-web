@@ -20,6 +20,7 @@ const settingsItems = [
   { to: '/settings/online-booking', icon: Globe, label: 'Online Booking' },
   { to: '/settings/job-sources', icon: Tag, label: 'Job Sources' },
   { to: '/settings/job-types', icon: Wrench, label: 'Job Types' },
+  { to: '/settings/tax', icon: Tag, label: 'Tax Rates' },
   { to: '/settings/membership-plans', icon: UpCard, label: 'Membership Plans' },
   { to: '/settings/notifications', icon: UpBell, label: 'Notifications' },
 ];

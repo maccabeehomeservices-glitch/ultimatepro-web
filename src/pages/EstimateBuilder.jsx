@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { Trash2, Search, UserCheck, X, Copy } from 'lucide-react';
 import { UpBack, UpPlus } from '../components/ui/icons';
-import { estimatesApi, customersApi } from '../lib/api';
+import { estimatesApi, customersApi, companyApi } from '../lib/api';
 import { useGet } from '../hooks/useApi';
 import { Button, Input, Card, Toggle, StepperInput, Modal, LoadingSpinner } from '../components/ui';
 import { useSnackbar } from '../components/ui/Snackbar';
@@ -44,6 +44,25 @@ function calcTotal(section) {
   return sectionTotal(section) + taxOf(section.services) + taxOf(section.materials);
 }
 
+// QA#57 (David 2026-12-05): "Add tax" applies the company rules. Parts/materials are taxed,
+// labor only when Settings > Tax Rates says labor is taxed, discounts never. Applied to every
+// line however it was added, so totals and the saved estimate always follow the rules.
+// Android EstimateScreens.kt applyTaxRules() does the same.
+function withTax(section, rate, laborTaxable) {
+  const r = Number(rate) > 0 ? Number(rate) : 0;
+  const set = (arr, on) => (arr || []).map(it => ({ ...it, tax_rate: on ? r : 0, taxable: on && r > 0 }));
+  return {
+    ...section,
+    services: set(section.services, laborTaxable),
+    materials: set(section.materials, true),
+    discounts: set(section.discounts, false),
+  };
+}
+function maxTaxRate(items) {
+  const m = Math.max(0, ...(items || []).map(it => Number(it.tax_rate) || 0));
+  return m > 0 ? m : null;
+}
+
 // Split a flat line_items array (as stored in JSONB) into the
 // services/materials/discounts buckets the UI uses.
 function splitLineItemsByType(items) {
@@ -79,6 +98,15 @@ export default function EstimateBuilder() {
   const [terms, setTerms] = useState('');
   const [taxEnabled, setTaxEnabled] = useState(false);
   const [taxRate, setTaxRate] = useState('8.5');
+  // QA#57: applied tax rate (null = no tax) + company tax settings
+  const [appliedTax, setAppliedTax] = useState(null);
+  const [taxSettings, setTaxSettings] = useState(null);
+  const [showTaxPicker, setShowTaxPicker] = useState(false);
+  useEffect(() => {
+    companyApi.getTaxSettings().then(r => setTaxSettings(r.data)).catch(() => setTaxSettings({ labor_taxable: false, rates: [], default_rate_id: null }));
+  }, []);
+  const laborTaxable = !!taxSettings?.labor_taxable;
+  const taxed = (sec) => withTax(sec, appliedTax, laborTaxable);
   const [depositRequired, setDepositRequired] = useState(false);
   const [depositAmount, setDepositAmount] = useState('');
   const [depositType, setDepositType] = useState('flat');
@@ -132,6 +160,7 @@ export default function EstimateBuilder() {
       } else {
         const items = e.line_items || e.items || [];
         setStdSection(splitLineItemsByType(items));
+        setAppliedTax(maxTaxRate(items));
       }
     }
   }, [isEdit, existingData]);
@@ -164,6 +193,7 @@ export default function EstimateBuilder() {
             ...splitLineItemsByType(t.line_items),
           }));
         setTiers(loaded);
+        setAppliedTax(maxTaxRate(apiTiers.flatMap(t => t.line_items || [])));
         setActiveTierIdx(0);
       } catch (err) {
         console.error('[EstimateBuilder] failed to load tiers:', err);
@@ -349,18 +379,23 @@ export default function EstimateBuilder() {
   const activeSetter = gbbMode ? tierSectionSetter(activeTierIdx) : setStdSection;
 
   // Compute totals
-  const stdTotal = calcTotal(stdSection);
-  const tierTotals = tiers.map(t => calcTotal(t));
+  const stdTotal = calcTotal(taxed(stdSection));
+  const tierTotals = tiers.map(t => calcTotal(taxed(t)));
+  const taxOfSection = (sec) => calcTotal(taxed(sec)) - sectionTotal(sec);
+  const appliedRateName = (taxSettings?.rates || []).find(r => Number(r.rate) === Number(appliedTax))?.name;
 
   async function handleSave(action) {
     const fe = {};
     if (!customerId) fe.customer_id = 'Please select or create a customer';
     const cleanLineItems = (arr) => (arr || []).filter(it => (it.name || '').trim().length > 0);
+    const stdSec = taxed(stdSection);
+    const tierSecs = tiers.map(t => taxed(t));
+    const activeSec = tierSecs[activeTierIdx] || tierSecs[0];
 
     const cleanedItems = gbbMode ? [] : [
-      ...cleanLineItems(stdSection.services).map(it => ({ ...it, item_type: 'labor' })),
-      ...cleanLineItems(stdSection.materials).map(it => ({ ...it, item_type: 'material' })),
-      ...cleanLineItems(stdSection.discounts).map(it => ({ ...it, item_type: 'discount' })),
+      ...cleanLineItems(stdSec.services).map(it => ({ ...it, item_type: 'labor' })),
+      ...cleanLineItems(stdSec.materials).map(it => ({ ...it, item_type: 'material' })),
+      ...cleanLineItems(stdSec.discounts).map(it => ({ ...it, item_type: 'discount' })),
     ];
     if (!gbbMode && cleanedItems.length === 0) {
       showSnack('Add at least one line item before saving', 'error');
@@ -387,9 +422,9 @@ export default function EstimateBuilder() {
       // saveTiers call.
       const seedItems = gbbMode
         ? [
-            ...cleanLineItems(activeTier.services).map(it => ({ ...it, item_type: 'labor' })),
-            ...cleanLineItems(activeTier.materials).map(it => ({ ...it, item_type: 'material' })),
-            ...cleanLineItems(activeTier.discounts).map(it => ({ ...it, item_type: 'discount' })),
+            ...cleanLineItems(activeSec.services).map(it => ({ ...it, item_type: 'labor' })),
+            ...cleanLineItems(activeSec.materials).map(it => ({ ...it, item_type: 'material' })),
+            ...cleanLineItems(activeSec.discounts).map(it => ({ ...it, item_type: 'discount' })),
           ]
         : cleanedItems;
 
@@ -441,7 +476,7 @@ export default function EstimateBuilder() {
       // Save GBB tiers separately. Backend POST /:id/tiers replaces all
       // tiers for the estimate and stamps presentation_mode='gbb'.
       if (gbbMode && estimateId) {
-        const tiersPayload = tiers.map(tier => ({
+        const tiersPayload = tierSecs.map(tier => ({
           tier_label: (tier.label || '').trim() || 'Option',
           description: tier.description || '',
           line_items: [
@@ -854,6 +889,12 @@ export default function EstimateBuilder() {
               ${sectionTotal(activeSection).toFixed(2)}
             </span>
           </div>
+          {appliedTax != null && (
+            <div className="flex items-center justify-between">
+              <span className="text-sm text-muted">Tax ({appliedTax}%)</span>
+              <span className="text-sm text-ink">${taxOfSection(activeSection).toFixed(2)}</span>
+            </div>
+          )}
         </Card>
 
         {/* Notes */}
@@ -880,8 +921,40 @@ export default function EstimateBuilder() {
           />
         </Card>
 
-        {/* QA#31: no estimate-level tax toggle (Android has none; it was never saved).
-            Tax comes from each line item's tax_rate. */}
+        {/* QA#57: Add tax (company rules). Saved as each line's tax_rate, same as Android. */}
+        <Card>
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="font-medium text-ink">Tax</p>
+              <p className="text-sm text-muted">
+                {appliedTax == null ? 'No tax on this estimate'
+                  : `${appliedRateName ? appliedRateName + ' ' : ''}${appliedTax}% on materials${laborTaxable ? ' and labor' : ''}`}
+              </p>
+            </div>
+            <div className="flex gap-2 shrink-0">
+              {appliedTax != null && <Button variant="outlined" onClick={() => setAppliedTax(null)}>Remove</Button>}
+              <Button variant="outlined" onClick={() => setShowTaxPicker(true)}>{appliedTax == null ? 'Add tax' : 'Change'}</Button>
+            </div>
+          </div>
+        </Card>
+        <Modal isOpen={showTaxPicker} onClose={() => setShowTaxPicker(false)} title="Add tax">
+          {(taxSettings?.rates || []).length === 0 ? (
+            <div className="space-y-3">
+              <p className="text-sm text-muted">No tax rates set up yet. Add them in Settings, Tax Rates.</p>
+              <Button className="w-full" onClick={() => navigate('/settings/tax')}>Open Tax Rates</Button>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {(taxSettings?.rates || []).map(r => (
+                <Button key={r.id} variant={Number(r.rate) === Number(appliedTax) ? 'primary' : 'outlined'} className="w-full justify-between"
+                  onClick={() => { setAppliedTax(Number(r.rate) > 0 ? Number(r.rate) : null); setShowTaxPicker(false); }}>
+                  <span>{r.name}{r.id === taxSettings.default_rate_id ? ' (default)' : ''}</span><span>{r.rate}%</span>
+                </Button>
+              ))}
+              <p className="text-xs text-muted pt-1">Materials are taxed. Labor is {laborTaxable ? '' : 'not '}taxed (Settings, Tax Rates).</p>
+            </div>
+          )}
+        </Modal>
 
         {/* Deposit */}
         <Card>
