@@ -5,6 +5,7 @@ import { UpPlus } from '../components/ui/icons';
 import { Card, LoadingSpinner, EmptyState, Tabs, StepperInput, Button, Select, Modal, Input } from '../components/ui';
 import { useSnackbar } from '../components/ui/Snackbar';
 import { useAuth } from '../hooks/useAuth';
+import { usersApi } from '../lib/api';
 import { inventoryExtraApi, invErrorMessage, asArray, num } from '../lib/api-inventory-extra';
 import RequestRestockModal from './inventory/RequestRestockModal';
 
@@ -523,22 +524,31 @@ function TrucksTab({ trucks, loading, reload }) {
   );
 }
 
-// Android AddTruckDialog: name + free-text tech name. Body matches CrmRepository.createTruck:
-// { name, assigned_to_id: null, assigned_to_type: name ? 'tech' : null, assigned_to_name }.
+// Android AddTruckDialog: name + "Assigned to" team-member picker (QA#89: the truck is linked
+// by user id, which is what My Truck and Restock look up). Body matches CrmRepository.createTruck.
 function AddTruckModal({ isOpen, onClose, onSaved }) {
   const { showSnack } = useSnackbar();
   const [name, setName] = useState('');
-  const [assignedName, setAssignedName] = useState('');
+  const [memberId, setMemberId] = useState('');
+  const [members, setMembers] = useState([]);
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => { if (isOpen) { setName(''); setAssignedName(''); } }, [isOpen]);
+  useEffect(() => {
+    if (!isOpen) return;
+    setName(''); setMemberId('');
+    usersApi.list()
+      .then((r) => setMembers(asArray(r.data).filter((u) => u.is_active !== false)))
+      .catch(() => setMembers([]));
+  }, [isOpen]);
+
+  const fullName = (u) => `${u.first_name || ''} ${u.last_name || ''}`.trim();
 
   async function submit() {
     if (!name.trim()) { showSnack('Truck name is required', 'error'); return; }
-    const assigned = assignedName.trim();
+    const m = members.find((u) => String(u.id) === memberId);
     setSaving(true);
     try {
-      await inventoryExtraApi.createTruck(name.trim(), null, assigned ? 'tech' : null, assigned || null);
+      await inventoryExtraApi.createTruck(name.trim(), m ? m.id : null, m ? 'tech' : null, m ? fullName(m) : null);
       await onSaved();
       onClose();
     } catch (err) {
@@ -556,16 +566,18 @@ function AddTruckModal({ isOpen, onClose, onSaved }) {
       footer={
         <>
           <Button variant="outlined" onClick={onClose}>Cancel</Button>
-          <Button loading={saving} onClick={submit}>Save</Button>
+          <Button loading={saving} disabled={!name.trim()} onClick={submit}>Save</Button>
         </>
       }
     >
       <div className="space-y-3">
         <Input label="Truck Name *" value={name} onChange={(e) => setName(e.target.value)} />
-        <Input label="Assigned to (tech name)" value={assignedName} onChange={(e) => setAssignedName(e.target.value)} />
-        <p className="text-xs text-muted">
-          To assign to a tech, enter their name. The truck will be linked when the tech's user ID is set from Settings.
-        </p>
+        <Select
+          label="Assigned to"
+          value={memberId}
+          onChange={(e) => setMemberId(e.target.value)}
+          options={[{ value: '', label: 'No one' }, ...members.map((u) => ({ value: String(u.id), label: fullName(u) }))]}
+        />
       </div>
     </Modal>
   );
