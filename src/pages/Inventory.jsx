@@ -451,6 +451,7 @@ function TrucksTab({ trucks, loading, reload }) {
   const navigate = useNavigate();
   const { showSnack } = useSnackbar();
   const [showAdd, setShowAdd] = useState(false);
+  const [editing, setEditing] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
@@ -497,6 +498,7 @@ function TrucksTab({ trucks, loading, reload }) {
                 </div>
                 <div className="flex items-center gap-2">
                   <Button variant="outlined" onClick={() => navigate(`/inventory/trucks/${t.id}`)}>View Stock</Button>
+                  <Button variant="outlined" onClick={() => setEditing(t)}>Edit</Button>
                   <Button variant="danger" onClick={() => setConfirmDelete(t)}>Remove</Button>
                 </div>
               </div>
@@ -506,6 +508,7 @@ function TrucksTab({ trucks, loading, reload }) {
       )}
 
       <AddTruckModal isOpen={showAdd} onClose={() => setShowAdd(false)} onSaved={reload} />
+      <AddTruckModal isOpen={!!editing} truck={editing} onClose={() => setEditing(null)} onSaved={reload} />
 
       <Modal
         isOpen={!!confirmDelete}
@@ -526,7 +529,8 @@ function TrucksTab({ trucks, loading, reload }) {
 
 // Android AddTruckDialog: name + "Assigned to" team-member picker (QA#89: the truck is linked
 // by user id, which is what My Truck and Restock look up). Body matches CrmRepository.createTruck.
-function AddTruckModal({ isOpen, onClose, onSaved }) {
+// With `truck` it edits that truck instead (rename, reassign, or "No one" to unassign; David 2026-12-07).
+function AddTruckModal({ isOpen, truck, onClose, onSaved }) {
   const { showSnack } = useSnackbar();
   const [name, setName] = useState('');
   const [memberId, setMemberId] = useState('');
@@ -535,24 +539,26 @@ function AddTruckModal({ isOpen, onClose, onSaved }) {
 
   useEffect(() => {
     if (!isOpen) return;
-    setName(''); setMemberId('');
+    setName(truck?.name || ''); setMemberId(truck?.assigned_to_id ? String(truck.assigned_to_id) : '');
     usersApi.list()
       .then((r) => setMembers(asArray(r.data).filter((u) => u.is_active !== false)))
       .catch(() => setMembers([]));
-  }, [isOpen]);
+  }, [isOpen, truck]);
 
   const fullName = (u) => `${u.first_name || ''} ${u.last_name || ''}`.trim();
 
   async function submit() {
     if (!name.trim()) { showSnack('Truck name is required', 'error'); return; }
-    const m = members.find((u) => String(u.id) === memberId);
+    const m = members.find((u) => String(u.id) === memberId)
+      || (truck && memberId && memberId === String(truck.assigned_to_id) ? { id: truck.assigned_to_id, first_name: truck.assigned_to_name || '' } : null);
     setSaving(true);
     try {
-      await inventoryExtraApi.createTruck(name.trim(), m ? m.id : null, m ? 'tech' : null, m ? fullName(m) : null);
+      if (truck) await inventoryExtraApi.updateTruck(truck.id, name.trim(), m ? m.id : null, m ? fullName(m) : null);
+      else await inventoryExtraApi.createTruck(name.trim(), m ? m.id : null, m ? 'tech' : null, m ? fullName(m) : null);
       await onSaved();
       onClose();
     } catch (err) {
-      showSnack(invErrorMessage(err, 'Failed to add truck'), 'error');
+      showSnack(invErrorMessage(err, truck ? 'Failed to save truck' : 'Failed to add truck'), 'error');
     } finally {
       setSaving(false);
     }
@@ -562,7 +568,7 @@ function AddTruckModal({ isOpen, onClose, onSaved }) {
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Add Truck"
+      title={truck ? 'Edit Truck' : 'Add Truck'}
       footer={
         <>
           <Button variant="outlined" onClick={onClose}>Cancel</Button>
@@ -576,7 +582,10 @@ function AddTruckModal({ isOpen, onClose, onSaved }) {
           label="Assigned to"
           value={memberId}
           onChange={(e) => setMemberId(e.target.value)}
-          options={[{ value: '', label: 'No one' }, ...members.map((u) => ({ value: String(u.id), label: fullName(u) }))]}
+          options={[{ value: '', label: 'No one' }, ...members.map((u) => ({ value: String(u.id), label: fullName(u) })),
+            // keep a current assignee who is no longer an active member, so Save does not unassign by accident
+            ...(truck?.assigned_to_id && !members.some((u) => String(u.id) === String(truck.assigned_to_id))
+              ? [{ value: String(truck.assigned_to_id), label: truck.assigned_to_name || 'Current assignee' }] : [])]}
         />
       </div>
     </Modal>

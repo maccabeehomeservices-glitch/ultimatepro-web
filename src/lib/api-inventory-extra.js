@@ -32,6 +32,14 @@ export const inventoryExtraApi = {
       assigned_to_type: assignedToType ?? null,
       assigned_to_name: assignedToName ?? null,
     }),
+  // Rename and reassign. assigned_to_id is always sent, so null unassigns (backend replaces the assignment).
+  updateTruck: (id, name, assignedToId, assignedToName) =>
+    api.put(`/inventory/trucks/${id}`, {
+      name,
+      assigned_to_id: assignedToId ?? null,
+      assigned_to_type: assignedToId ? 'tech' : null,
+      assigned_to_name: assignedToName ?? null,
+    }),
   deleteTruck: (id) => api.delete(`/inventory/trucks/${id}`),
 
   // Truck stock
