@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { Trash2, Search, UserCheck, X, Copy } from 'lucide-react';
 import { UpBack, UpPlus } from '../components/ui/icons';
-import { estimatesApi, customersApi, companyApi } from '../lib/api';
+import api, { estimatesApi, customersApi, companyApi } from '../lib/api';
 import { useGet } from '../hooks/useApi';
 import { Button, Input, Card, Toggle, StepperInput, Modal, LoadingSpinner } from '../components/ui';
 import { useSnackbar } from '../components/ui/Snackbar';
@@ -99,13 +99,22 @@ export default function EstimateBuilder() {
   const [taxEnabled, setTaxEnabled] = useState(false);
   const [taxRate, setTaxRate] = useState('8.5');
   // QA#57: applied tax rate (null = no tax) + company tax settings
-  const [appliedTax, setAppliedTax] = useState(null);
+  // David's 77 (tax by job address): taxArea = { name, rate, labor } when "Add tax" is on (the
+  // MASTER switch; off = no tax at all). The job's city picks the area; a city in no area gets
+  // "Set tax rate". appliedTax / laborTaxable below are derived from it.
+  const [taxArea, setTaxArea] = useState(null);
+  const appliedTax = taxArea ? Number(taxArea.rate) : null;
+  const setAppliedTax = (r) => setTaxArea(r == null || !(Number(r) > 0) ? null : { name: null, rate: Number(r), labor: null });
+  const [taxLookup, setTaxLookup] = useState(null);   // { city, state } when the city is in no area
+  const [taxLookupRate, setTaxLookupRate] = useState('');
+  const [taxBusy, setTaxBusy] = useState(false);
   const [taxSettings, setTaxSettings] = useState(null);
   const [showTaxPicker, setShowTaxPicker] = useState(false);
   useEffect(() => {
     companyApi.getTaxSettings().then(r => setTaxSettings(r.data)).catch(() => setTaxSettings({ labor_taxable: false, rates: [], default_rate_id: null }));
   }, []);
-  const laborTaxable = !!taxSettings?.labor_taxable;
+  // the area's labor rule; legacy estimates (taxed before areas) fall back to the company switch
+  const laborTaxable = taxArea && typeof taxArea.labor === 'boolean' ? taxArea.labor : !!taxSettings?.labor_taxable;
   const taxed = (sec) => withTax(sec, appliedTax, laborTaxable);
   const [depositRequired, setDepositRequired] = useState(false);
   const [depositAmount, setDepositAmount] = useState('');
@@ -160,7 +169,9 @@ export default function EstimateBuilder() {
       } else {
         const items = e.line_items || e.items || [];
         setStdSection(splitLineItemsByType(items));
-        setAppliedTax(maxTaxRate(items));
+        if (e.tax_enabled === true) setTaxArea({ name: e.tax_area_name || null, rate: Number(e.tax_rate) || 0, labor: e.tax_labor === true });
+        else if (e.tax_enabled === false) setTaxArea(null);
+        else setAppliedTax(maxTaxRate(items));
       }
     }
   }, [isEdit, existingData]);
@@ -193,7 +204,10 @@ export default function EstimateBuilder() {
             ...splitLineItemsByType(t.line_items),
           }));
         setTiers(loaded);
-        setAppliedTax(maxTaxRate(apiTiers.flatMap(t => t.line_items || [])));
+        { const ee = existingData?.estimate || existingData || {};   // David's 77: stored decision wins
+          if (ee.tax_enabled === true) setTaxArea({ name: ee.tax_area_name || null, rate: Number(ee.tax_rate) || 0, labor: ee.tax_labor === true });
+          else if (ee.tax_enabled === false) setTaxArea(null);
+          else setAppliedTax(maxTaxRate(apiTiers.flatMap(t => t.line_items || []))); }
         setActiveTierIdx(0);
       } catch (err) {
         console.error('[EstimateBuilder] failed to load tiers:', err);
@@ -382,7 +396,39 @@ export default function EstimateBuilder() {
   const stdTotal = calcTotal(taxed(stdSection));
   const tierTotals = tiers.map(t => calcTotal(taxed(t)));
   const taxOfSection = (sec) => calcTotal(taxed(sec)) - sectionTotal(sec);
-  const appliedRateName = (taxSettings?.rates || []).find(r => Number(r.rate) === Number(appliedTax))?.name;
+  const appliedRateName = taxArea?.name || (taxSettings?.rates || []).find(r => Number(r.rate) === Number(appliedTax))?.name;
+
+  // David's 77: Add tax → the job's city (or the customer's when there is no job) picks the area.
+  async function jobCity() {
+    const e = existingData?.estimate || existingData || {};
+    if (e.job_city) return { city: e.job_city, state: e.job_state || '' };
+    const jobId = e.job_id || prefilledJobId;
+    if (jobId) { try { const j = (await api.get(`/jobs/${jobId}`)).data; const jj = j.job || j; if (jj?.city) return { city: jj.city, state: jj.state || '' }; } catch { /* fall through */ } }
+    if (e.cust_city) return { city: e.cust_city, state: e.cust_state || '' };
+    if (customerId) { try { const c = (await api.get(`/customers/${customerId}`)).data; const cc = c.customer || c; if (cc?.city) return { city: cc.city, state: cc.state || '' }; } catch { /* none */ } }
+    return null;
+  }
+  async function addTax() {
+    setTaxBusy(true);
+    try {
+      const loc = await jobCity();
+      if (!loc) { setTaxLookup({ city: '', state: '' }); setTaxLookupRate(''); return; }
+      const r = (await api.get('/company/tax-area', { params: loc })).data;
+      if (r?.area) setTaxArea({ name: r.area.name, rate: Number(r.area.rate), labor: !!r.area.labor_taxable });
+      else { setTaxLookup(loc); setTaxLookupRate(''); }
+    } catch (err) { showSnack(err?.response?.data?.error || 'Could not look up the tax area', 'error'); }
+    finally { setTaxBusy(false); }
+  }
+  async function setRateForCity() {
+    setTaxBusy(true);
+    try {
+      const r = (await api.post('/company/tax-areas/quick', { city: taxLookup.city, state: taxLookup.state, rate: Number(taxLookupRate) })).data;
+      setTaxArea({ name: r.area.name, rate: Number(r.area.rate), labor: !!r.area.labor_taxable });
+      setTaxLookup(null);
+      showSnack(`${r.area.name} added to your tax areas`, 'success');
+    } catch (err) { showSnack(err?.response?.data?.error || 'Could not set the tax rate', 'error'); }
+    finally { setTaxBusy(false); }
+  }
 
   async function handleSave(action) {
     const fe = {};
@@ -457,6 +503,15 @@ export default function EstimateBuilder() {
         const res = await estimatesApi.create(basePayload);
         estimateId = res.data?.estimate?.id || res.data?.id;
         showSnack('Estimate created', 'success');
+      }
+
+      // David's 77: store the Add tax decision (area, rate, labor) on the estimate.
+      if (estimateId) {
+        try {
+          await api.put(`/estimates/${estimateId}/tax`, taxArea
+            ? { tax_enabled: true, tax_area_name: taxArea.name, tax_rate: Number(taxArea.rate), tax_labor: laborTaxable }
+            : { tax_enabled: false });
+        } catch { /* the lines already carry the rates */ }
       }
 
       // P2.38: persist deposit settings (they were previously dropped on save, so the
@@ -891,7 +946,7 @@ export default function EstimateBuilder() {
           </div>
           {appliedTax != null && (
             <div className="flex items-center justify-between">
-              <span className="text-sm text-muted">Tax ({appliedTax}%)</span>
+              <span className="text-sm text-muted">{appliedRateName ? `Tax, ${appliedRateName} ${appliedTax}%` : `Tax (${appliedTax}%)`}</span>
               <span className="text-sm text-ink">${taxOfSection(activeSection).toFixed(2)}</span>
             </div>
           )}
@@ -932,26 +987,47 @@ export default function EstimateBuilder() {
               </p>
             </div>
             <div className="flex gap-2 shrink-0">
-              {appliedTax != null && <Button variant="outlined" onClick={() => setAppliedTax(null)}>Remove</Button>}
-              <Button variant="outlined" onClick={() => setShowTaxPicker(true)}>{appliedTax == null ? 'Add tax' : 'Change'}</Button>
+              {appliedTax != null && <Button variant="outlined" onClick={() => setTaxArea(null)}>Remove</Button>}
+              {appliedTax == null && <Button variant="outlined" loading={taxBusy} onClick={addTax}>Add tax</Button>}
+              {appliedTax != null && <Button variant="outlined" onClick={() => setShowTaxPicker(true)}>Change</Button>}
             </div>
           </div>
         </Card>
-        <Modal isOpen={showTaxPicker} onClose={() => setShowTaxPicker(false)} title="Add tax">
+        {/* David's 77: the job's city is in no tax area */}
+        <Modal isOpen={!!taxLookup} onClose={() => setTaxLookup(null)} title="Set tax rate">
+          {taxLookup && (
+            <div className="space-y-3">
+              <p className="text-sm text-ink">
+                {taxLookup.city ? <>{taxLookup.city}{taxLookup.state ? `, ${taxLookup.state}` : ''} is outside your tax areas.</> : 'This job has no city, so no tax area matches.'}
+              </p>
+              {taxLookup.city && (<>
+                <Input label="Tax rate for this city (%)" type="number" value={taxLookupRate} onChange={e => setTaxLookupRate(e.target.value)} />
+                <p className="text-xs text-muted">It applies to this job and is added to Settings, Tax Areas.</p>
+              </>)}
+              <div className="flex gap-2 justify-end">
+                <Button variant="outlined" onClick={() => setTaxLookup(null)}>Cancel</Button>
+                {taxLookup.city && (
+                  <Button loading={taxBusy} disabled={taxLookupRate === '' || !(Number(taxLookupRate) >= 0 && Number(taxLookupRate) <= 100)} onClick={setRateForCity}>Set tax rate</Button>
+                )}
+              </div>
+            </div>
+          )}
+        </Modal>
+        <Modal isOpen={showTaxPicker} onClose={() => setShowTaxPicker(false)} title="Change tax area">
           {(taxSettings?.rates || []).length === 0 ? (
             <div className="space-y-3">
-              <p className="text-sm text-muted">No tax rates set up yet. Add them in Settings, Tax Rates.</p>
-              <Button className="w-full" onClick={() => navigate('/settings/tax')}>Open Tax Rates</Button>
+              <p className="text-sm text-muted">No tax areas set up yet. Add them in Settings, Tax Areas.</p>
+              <Button className="w-full" onClick={() => navigate('/settings/tax')}>Open Tax Areas</Button>
             </div>
           ) : (
             <div className="space-y-2">
               {(taxSettings?.rates || []).map(r => (
                 <Button key={r.id} variant={Number(r.rate) === Number(appliedTax) ? 'primary' : 'outlined'} className="w-full justify-between"
-                  onClick={() => { setAppliedTax(Number(r.rate) > 0 ? Number(r.rate) : null); setShowTaxPicker(false); }}>
+                  onClick={() => { setTaxArea({ name: r.name, rate: Number(r.rate), labor: !!r.labor_taxable }); setShowTaxPicker(false); }}>
                   <span>{r.name}{r.id === taxSettings.default_rate_id ? ' (default)' : ''}</span><span>{r.rate}%</span>
                 </Button>
               ))}
-              <p className="text-xs text-muted pt-1">Materials are taxed. Labor is {laborTaxable ? '' : 'not '}taxed (Settings, Tax Rates).</p>
+              <p className="text-xs text-muted pt-1">Materials are always taxed. Each area sets whether labor is taxed (Settings, Tax Areas).</p>
             </div>
           )}
         </Modal>
