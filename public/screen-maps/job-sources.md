@@ -255,3 +255,6 @@ Both load all three feeds: `GET /sources/contacts` (job_sources, active only, by
 - **QA#1-57 fix pass 2026-12-04 (in code, NOT committed or deployed):** fixed: QA#11 (not tested on Android yet (emulator sign-in pending)), QA#46 (not tested on Android yet (emulator sign-in pending)).
 - **QA pass 2026-12-04: QA#46 OPEN (cause QA#11).** Android reads both % columns with `as? Number` (CrmRepository.kt:818,905), gets 0, shows 0, and writes 0 back on edit. Std: web.
 - **Report endpoints exist but aren't on this screen.** `sourcesApi.getReport` / `exportReport` (and `GET /sources/report[/export]`) power the Reports screen, not Job Sources, no dead buttons here.
+
+## 2026-12-11 batch (G6)
+- **Delete rule FIXED (Android):** asks first ("Delete this rule?"), like web.

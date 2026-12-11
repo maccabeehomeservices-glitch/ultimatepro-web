@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { UpBack, UpSend, UpCard } from '../components/ui/icons';
-import { reportsApi, formatMoney } from '../lib/api';
+import api, { reportsApi, formatMoney } from '../lib/api';
+import { useAuth } from '../hooks/useAuth';
+import Modal from '../components/ui/Modal';
 import { Card, LoadingSpinner, EmptyState, Avatar, Button } from '../components/ui';
 import { useSnackbar } from '../components/ui/Snackbar';
 import SendReportModal from '../components/SendReportModal';
@@ -67,6 +69,18 @@ export default function TeamReport() {
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(true);
   const [sendOpen, setSendOpen] = useState(false);
+  // QA#88: delete an unpaid bonus / unapplied deduction (server refuses paid/applied ones).
+  const { can } = useAuth();
+  const canWrite = can('accounting_earnings', 'full');
+  const [reloadKey, setReloadKey] = useState(0);
+  const [toDelete, setToDelete] = useState(null);   // { kind: 'bonuses'|'deductions', row }
+  async function confirmDelete() {
+    try {
+      await api.delete(`/payroll/${toDelete.kind}/${toDelete.row.id}`);
+      showSnack(toDelete.kind === 'bonuses' ? 'Bonus deleted' : 'Deduction deleted', 'success');
+      setToDelete(null); setReloadKey(k => k + 1);
+    } catch (err) { showSnack(err?.response?.data?.error || 'Could not delete', 'error'); }
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -90,7 +104,7 @@ export default function TeamReport() {
       cancelled = true;
     };
     // period values are primitives so this fires on chip change.
-  }, [userId, period.from, period.to]);
+  }, [userId, period.from, period.to, reloadKey]);
 
   const actor      = report?.actor      || {};
   const summary    = report?.summary    || {};
@@ -196,6 +210,11 @@ export default function TeamReport() {
                       <td className="px-4 py-2.5 text-right font-semibold text-green-600 whitespace-nowrap">
                         +{formatMoney(b.amount)}
                       </td>
+                      <td className="px-2 py-1 text-right w-[1%]">
+                        {canWrite && !b.paid && b.id && (
+                          <Button variant="ghost-danger" onClick={() => setToDelete({ kind: 'bonuses', row: b })} aria-label="Delete bonus">Delete</Button>
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -224,6 +243,11 @@ export default function TeamReport() {
                       <td className="px-4 py-2.5 text-right font-semibold text-red-600 whitespace-nowrap">
                         -{formatMoney(d.amount)}
                       </td>
+                      <td className="px-2 py-1 text-right w-[1%]">
+                        {canWrite && !d.applied && d.id && (
+                          <Button variant="ghost-danger" onClick={() => setToDelete({ kind: 'deductions', row: d })} aria-label="Delete deduction">Delete</Button>
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -233,6 +257,13 @@ export default function TeamReport() {
         </>
       )}
 
+      <Modal isOpen={!!toDelete} onClose={() => setToDelete(null)} title={toDelete?.kind === 'bonuses' ? 'Delete bonus?' : 'Delete deduction?'}>
+        <p className="text-sm text-ink mb-4">{toDelete?.row?.reason || 'This entry'} ({formatMoney(toDelete?.row?.amount)}) will be removed. This cannot be undone.</p>
+        <div className="flex gap-2 justify-end">
+          <Button variant="outlined" onClick={() => setToDelete(null)}>Cancel</Button>
+          <Button variant="danger" onClick={confirmDelete}>Delete</Button>
+        </div>
+      </Modal>
       <SendReportModal
         isOpen={sendOpen}
         onClose={() => setSendOpen(false)}

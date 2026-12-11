@@ -122,3 +122,6 @@ Both: `GET /roster-techs` → `SELECT * FROM roster_techs WHERE company_id = $1 
 - **CC-fee % is roster-only.** Unlike `users` (which has `commission_pct` but no `cc_fee_pct`), roster techs carry a `cc_fee_pct`, this screen is the only place it's edited.
 - **Title mismatch:** web "Roster Technicians" vs Android "Technicians" (cosmetic). Both manage the same `roster_techs` table.
 - **PARTLY FIXED (2026-12-04): writes also use `requirePermission('team_settings','full')`** (roster-techs.js:17,32,53); regex check remains. Original: **Gating is inline regex** (`req.userRole.match(/owner|admin/)`), not the shared `ownerOrAdmin` middleware used elsewhere, behaviourally equivalent here, but a different pattern.
+
+## 2026-12-11 batch (G6)
+- **% bounds FIXED (web):** commission clamped 0-100 and CC fee 0-10 on save, same caps as Android.

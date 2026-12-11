@@ -109,7 +109,9 @@ export default function UserManagement() {
       for (const s of (permSchema?.sections || [])) {
         if (gridPerms[s] && gridPerms[s] !== tpl[s]) overrides[s] = gridPerms[s]
       }
-      const permissions = Object.keys(overrides).length ? overrides : null
+      // QA#95: an edit with no overrides sends {} (reset to the role template). null was ignored
+      // by the server (COALESCE), so a reset kept the old overrides. A new user still sends null.
+      const permissions = Object.keys(overrides).length ? overrides : (editingUser ? {} : null)
 
       if (editingUser) {
         await api.put(`/users/${editingUser.id}`, {

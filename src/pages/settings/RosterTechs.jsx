@@ -37,7 +37,9 @@ export default function RosterTechs() {
   async function handleSave() {
     if (!form.name.trim()) { showSnack('Name is required', 'error'); return; }
     try {
-      const payload = { ...form, commission_pct: Number(form.commission_pct) || 0, cc_fee_pct: Number(form.cc_fee_pct) || 0 };
+      // Roster % bounds: same caps as Android (commission 0-100, CC fee 0-10).
+      const clamp = (v, max) => Math.min(max, Math.max(0, Number(v) || 0));
+      const payload = { ...form, commission_pct: clamp(form.commission_pct, 100), cc_fee_pct: clamp(form.cc_fee_pct, 10) };
       if (editItem) {
         await mutate('put', `/roster-techs/${editItem.id || editItem._id}`, payload);
         showSnack('Technician updated', 'success');
