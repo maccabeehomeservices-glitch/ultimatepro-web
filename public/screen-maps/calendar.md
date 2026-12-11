@@ -147,3 +147,4 @@
 - **Monday week start (QA#119, David's 71): every calendar and date picker starts the week on Monday on both apps. Web: new components/ui/DateField.jsx replaces every native date input (Jobs custom range, New Job date, Invoice due date, Payments, Reports, Network, Payroll via Input type=date) and Calendar.jsx month grid uses weekStartsOn 1. Android: every DatePicker uses ui/common/MondayDatePicker.kt (rememberMondayDatePickerState + MondayDatePicker, which shows the picker under a Monday-first locale). This Week / Last Week math was already Monday-Sunday on both apps; the backend has no week math. VERIFIED: web picker header Mon..Sun, calendar Mon..Sun; Android picker Monday..Sunday and a picked date saves.**
 
 - **QA#115 FIXED (web):** day list shows the customer name (cust_first/cust_last). VERIFIED (July 15: Customer3 Demo).
+- **Android calendar grid VERIFIED Monday-first on the emulator (M T W T F S S).**
