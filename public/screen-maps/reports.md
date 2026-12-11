@@ -202,3 +202,6 @@
 - **UNVERIFIED:** `SendReportModal` / `ExportReportMenu` exact request bodies; whether `report_column_preferences` is settable anywhere; Android `TimesheetReportScreen` specifics.
 - **QA#1-57 fix pass 2026-12-04 (in code, NOT committed or deployed):** fixed: QA#52 (web build OK, not click-tested yet), QA#53 (tested on web (web panel); Android not tested yet (emulator sign-in pending)), QA#54 (tested on web; server half needs deploy).
 - **2026-12-04 QA pass (all OPEN):** QA#52 (web partner Send emails the legacy PDF), QA#53 (partner totals from different endpoints), QA#94 (Android: no Sources date range, CSVs default to 30 days, no timesheet CSV).
+
+## 2026-12-11 batch (G7)
+- **QA#94 FIXED (Android):** Reports has the web period chips (This Week, This Month, Last Month, YTD, Custom with the Monday picker); the Sources report and every CSV export (revenue, jobs, earnings) send that from/to, and a line shows the period (cards were This Month while the CSV was the server's last 30 days). Timesheet Report has an Export CSV button (GET /timesheets/report?format=csv, same file as web). VERIFIED: Last Month = Nov 1 to Nov 30, 2026; revenue CSV saved to Downloads.

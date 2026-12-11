@@ -129,3 +129,6 @@ Both: `GET /company/custom-fields` (no entity param) → `SELECT * FROM custom_f
 - **Entity & type coverage differ.** Web supports all 4 entities (`job/customer/estimate/invoice`) and all 8 field types; Android supports only 3 entities (no `invoice`) and 5 types (`text/number/dropdown/date/checkbox`), missing `select/textarea/phone/email`. Invoice fields are invisible on Android.
 - **Definitions vs values.** This screen edits `custom_fields` (definitions). The captured values live in the entity's `custom_fields` JSONB, confirmed for jobs (`jobs.custom_fields`, jobs.js:370/701). Deleting a definition (soft) hides the input but leaves any stored values in the entity JSONB intact.
 - **Soft delete, no real reactivation path.** `DELETE` sets `active=false` and the list only loads `active=true`, so a removed field can't be reopened to flip it back (Android's Active toggle is moot for already-removed fields). `sort_order` exists but neither surface has UI to set it (always 0).
+
+## 2026-12-11 batch (G7)
+- **QA#48 VERIFIED in code:** Android edit sends options only for a dropdown and maps it to the server's select type, so web-made choices are kept; type and entity are not changeable after create on either app (server PUT reads label/options/required/sort_order/active only).

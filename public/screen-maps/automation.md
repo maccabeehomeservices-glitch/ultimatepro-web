@@ -146,3 +146,6 @@ _2026-12-04 line refs: estimates.js:723; jobs.js:516, 924, 1011 (status map), 14
 - **QA#1 duplicate reminder (2026-12-04, OPEN).** Default 24h rule (job_assigned, -1440) fires at assignment because only positive delays are queued (joby.js:120-145); the cron reminder from Online Booking settings (cron.js:142-238) also sends. Two texts per job.
 - **2026-12-04 re-check:** CRUD UI still absent (QA#22); web label maps still wrong (AutomationRules.jsx:11 `estimate_signed`, :20 `create_invoice`); `executeRule` still ignores `type`. All OPEN.
 - **Delayed rules depend on cron.** `delay_minutes>0` writes a `joby_pending` notification row to be processed later (`utils/cron.js`); immediate rules fire inline. The toggle/list screens don't surface pending/queued state.
+
+## 2026-12-11 batch (G7)
+- **Web labels FIXED (Dec 5 rule editor):** web trigger list = Android AILOT_TRIGGERS (the fired events) with the same legacy labels; the wrong estimate_signed/create_invoice maps are gone. Still open (old, server design): executeRule does not use type or dispatch_logic.
