@@ -41,7 +41,17 @@ export default function Notifications() {
   // only a cache so the page renders before the request returns.
   useEffect(() => {
     api.get('/settings/notifications')
-      .then(r => { if (r.data) { setPrefs(r.data); try { localStorage.setItem(NOTIF_KEY, JSON.stringify(r.data)); } catch { /* cache only */ } } })
+      .then(async r => {
+        if (!r.data) return;
+        if (r.data.stored === false) {
+          // first sync: keep this browser's switches and push them up instead of resetting them
+          const local = loadPrefs();
+          const saved = await api.put('/settings/notifications', local).catch(() => null);
+          if (saved?.data) setPrefs(saved.data);
+          return;
+        }
+        setPrefs(r.data); try { localStorage.setItem(NOTIF_KEY, JSON.stringify(r.data)); } catch { /* cache only */ }
+      })
       .catch(() => {});
   }, []);
 
