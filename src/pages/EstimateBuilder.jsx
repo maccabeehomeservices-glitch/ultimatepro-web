@@ -1010,6 +1010,19 @@ export default function EstimateBuilder() {
                   <Button loading={taxBusy} disabled={taxLookupRate === '' || !(Number(taxLookupRate) >= 0 && Number(taxLookupRate) <= 100)} onClick={setRateForCity}>Set tax rate</Button>
                 )}
               </div>
+              {!taxLookup.city && (
+                <div className="space-y-2">
+                  {(taxSettings?.rates || []).map(r => (
+                    <Button key={r.id} variant="outlined" className="w-full justify-between"
+                      onClick={() => { setTaxArea({ name: r.name, rate: Number(r.rate), labor: !!r.labor_taxable }); setTaxLookup(null); }}>
+                      <span>{r.name}</span><span>{r.rate}%</span>
+                    </Button>
+                  ))}
+                  <Input label="Or a rate for this estimate only (%)" type="number" value={taxLookupRate} onChange={e => setTaxLookupRate(e.target.value)} />
+                  <Button className="w-full" disabled={taxLookupRate === '' || !(Number(taxLookupRate) >= 0 && Number(taxLookupRate) <= 100)}
+                    onClick={() => { setTaxArea({ name: null, rate: Number(taxLookupRate), labor: !!taxSettings?.labor_taxable }); setTaxLookup(null); }}>Use this rate</Button>
+                </div>
+              )}
             </div>
           )}
         </Modal>

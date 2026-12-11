@@ -122,7 +122,7 @@ export default function TeamReport() {
   return (
     <div className="p-4 max-w-3xl mx-auto">
       {/* Header */}
-      <Button variant="outlined" onClick={() => navigate(-1)}>
+      <Button variant="outlined" className="mb-3" onClick={() => navigate(-1)}>
         <UpBack size={16} />
         Back
       </Button>

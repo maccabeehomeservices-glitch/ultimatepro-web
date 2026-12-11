@@ -82,7 +82,7 @@ export default function SourceReport() {
 
   return (
     <div className="p-4 max-w-4xl mx-auto">
-      <Button variant="outlined" onClick={() => navigate(-1)}>
+      <Button variant="outlined" className="mb-3" onClick={() => navigate(-1)}>
         <UpBack size={16} />
         Back
       </Button>

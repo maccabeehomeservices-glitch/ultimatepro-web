@@ -2,8 +2,8 @@
 // estimate's Add tax decision; an invoice made with no estimate gets the same control here. The
 // job's city (else the customer's) picks the tax area; a city in no area gets "Set tax rate".
 // When tax is on, the server taxes every line by the area rule, including items added later.
-import { useState } from 'react';
-import api from '../lib/api';
+import { useState, useEffect } from 'react';
+import api, { companyApi } from '../lib/api';
 import { Card, Button, Input, Modal } from './ui';
 import { useSnackbar } from './ui/Snackbar';
 
@@ -12,6 +12,8 @@ export default function InvoiceTaxCard({ invoice, onChanged }) {
   const [busy, setBusy] = useState(false);
   const [lookup, setLookup] = useState(null);   // { city, state } when the city is in no area
   const [rate, setRate] = useState('');
+  const [areas, setAreas] = useState([]);
+  useEffect(() => { if (lookup && !lookup.city) companyApi.getTaxSettings().then(r => setAreas(r.data?.rates || [])).catch(() => {}); }, [lookup]);
   if (!invoice) return null;
   const locked = ['paid', 'void', 'cancelled'].includes(invoice.status);
   const on = invoice.tax_enabled === true;
@@ -79,6 +81,19 @@ export default function InvoiceTaxCard({ invoice, onChanged }) {
               <Button variant="outlined" onClick={() => setLookup(null)}>Cancel</Button>
               {lookup.city && <Button loading={busy} disabled={rate === '' || !(Number(rate) >= 0 && Number(rate) <= 100)} onClick={setRateForCity}>Set tax rate</Button>}
             </div>
+            {!lookup.city && (
+              <div className="space-y-2">
+                {areas.map(a => (
+                  <Button key={a.id} variant="outlined" className="w-full justify-between" loading={busy}
+                    onClick={async () => { setBusy(true); try { await apply(a); setLookup(null); } finally { setBusy(false); } }}>
+                    <span>{a.name}</span><span>{a.rate}%</span>
+                  </Button>
+                ))}
+                <Input label="Or a rate for this invoice only (%)" type="number" value={rate} onChange={e => setRate(e.target.value)} />
+                <Button className="w-full" loading={busy} disabled={rate === '' || !(Number(rate) >= 0 && Number(rate) <= 100)}
+                  onClick={async () => { setBusy(true); try { await apply({ name: null, rate: Number(rate), labor_taxable: false }); setLookup(null); } finally { setBusy(false); } }}>Use this rate</Button>
+              </div>
+            )}
           </div>
         )}
       </Modal>
