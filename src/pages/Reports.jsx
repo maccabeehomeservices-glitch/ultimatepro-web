@@ -6,6 +6,7 @@ import { Card, LoadingSpinner, EmptyState, Tabs, Select, Button, Modal, Input } 
 import { useSnackbar } from '../components/ui/Snackbar';
 import { useAuth } from '../hooks/useAuth';
 import { networkApi, reportsApi, sourcesApi, timesheetsApi } from '../lib/api';
+import DateField from '../components/ui/DateField';
 
 function downloadBlob(blob, filename) {
   const url = window.URL.createObjectURL(blob);
@@ -224,8 +225,7 @@ export default function Reports() {
         <div className="flex gap-3">
           <div className="flex-1">
             <label className="block text-xs font-medium text-muted mb-1">From</label>
-            <input
-              type="date"
+            <DateField
               value={from}
               onChange={e => { setFrom(e.target.value); setDateRange('custom'); }}
               className="w-full rounded-xl border border-hairline px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue min-h-[44px]"
@@ -233,8 +233,7 @@ export default function Reports() {
           </div>
           <div className="flex-1">
             <label className="block text-xs font-medium text-muted mb-1">To</label>
-            <input
-              type="date"
+            <DateField
               value={to}
               onChange={e => { setTo(e.target.value); setDateRange('custom'); }}
               className="w-full rounded-xl border border-hairline px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue min-h-[44px]"

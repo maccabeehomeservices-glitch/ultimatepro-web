@@ -8,11 +8,12 @@ import { Modal, LoadingSpinner, Badge } from '../components/ui';
 import { statusColor } from '../lib/api';
 import { formatInJobZone } from '../lib/timezone';
 
-const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+// David 2026-12-11 (QA#119): weeks start on Monday on every calendar, same as Android.
+const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 function buildCalendarDays(currentMonth) {
-  const start = startOfWeek(startOfMonth(currentMonth));
-  const end = endOfWeek(endOfMonth(currentMonth));
+  const start = startOfWeek(startOfMonth(currentMonth), { weekStartsOn: 1 });
+  const end = endOfWeek(endOfMonth(currentMonth), { weekStartsOn: 1 });
   const days = [];
   let day = start;
   while (day <= end) {

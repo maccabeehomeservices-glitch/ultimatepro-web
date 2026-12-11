@@ -142,3 +142,6 @@
 - **QA pass 2026-12-04 (all OPEN):** QA#38 bare `to=` date (Android days mostly empty, web drops last-day jobs); QA#115 blank customer names in the web day list; QA#119 week start differs.
 
 - **P2.19 — arrival window (2026-07-07).** Each calendar day-agenda job entry now shows its scheduled time, rendering the window ("8:00 AM – 10:00 AM") when `scheduled_end` is present and distinct from `scheduled_start` (Calendar.jsx). Calendar grouping/filtering remains by `scheduled_start` day (unchanged).
+
+## 2026-12-11 batch
+- **Monday week start (QA#119, David's 71): every calendar and date picker starts the week on Monday on both apps. Web: new components/ui/DateField.jsx replaces every native date input (Jobs custom range, New Job date, Invoice due date, Payments, Reports, Network, Payroll via Input type=date) and Calendar.jsx month grid uses weekStartsOn 1. Android: every DatePicker uses ui/common/MondayDatePicker.kt (rememberMondayDatePickerState + MondayDatePicker, which shows the picker under a Monday-first locale). This Week / Last Week math was already Monday-Sunday on both apps; the backend has no week math. VERIFIED: web picker header Mon..Sun, calendar Mon..Sun; Android picker Monday..Sunday and a picked date saves.**

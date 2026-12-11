@@ -6,6 +6,7 @@ import { invoicesApi, customersApi } from '../lib/api';
 import api from '../lib/api';
 import { Button, Input, Card, Modal, LoadingSpinner } from '../components/ui';
 import { useSnackbar } from '../components/ui/Snackbar';
+import DateField from '../components/ui/DateField';
 
 function formatCurrency(v) {
   return '$' + Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -277,7 +278,7 @@ export default function InvoiceForm() {
             <Input label="Terms" value={terms} onChange={e => setTerms(e.target.value)} placeholder="Net 30" />
             <div>
               <label className="block text-sm font-medium text-ink mb-1">Due Date</label>
-              <input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)}
+              <DateField value={dueDate} onChange={e => setDueDate(e.target.value)}
                 className="w-full rounded-xl border border-hairline px-3 py-2.5 text-sm min-h-[44px] focus:outline-none focus:ring-2 focus:ring-blue" />
             </div>
             <div>

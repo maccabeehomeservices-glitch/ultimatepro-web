@@ -244,3 +244,6 @@
 - **QA pass 2026-12-04:** the "Web customer Messages can't send" flag above is history: fixed 2026-05-31 (convId from the first message, CustomerDetail.jsx:96); re-checked today, still fixed.
 - **QA pass 2026-12-04:** the UNVERIFIED Android add-membership interaction is now read: add dialog (CustomerScreens.kt:643) plus a row menu with Schedule Next / Pause / Cancel / Remove (:1295-1301). Web has only Add (QA#75).
 - **QA pass 2026-12-04:** web stat tiles read the wrong fields and show $0 / 0 (QA#35); membership rows have no plan name on both (QA#36); the web form drops type and extra contacts (QA#34) and can't clear fields (QA#86).
+
+## 2026-12-11 batch
+- **QA#79 FIXED (Android):** stored timestamps are shown in the phone's zone (util formatLocalInstant) instead of raw UTC slices: call log, Second Chance call date, SMS thread times, customer Jobs tab (job zone), History tab (job zone), timesheet clock in/out, network since/completed, payroll bonus date, restock request dates, estimate/invoice signed, deposit collected/paid. VERIFIED: Android call log shows local times (Aug 14, 11:28 PM). QA#116 (archived jobs on the tabs) still open.

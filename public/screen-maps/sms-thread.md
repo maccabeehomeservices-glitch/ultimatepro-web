@@ -164,3 +164,6 @@ Both surfaces: `GET /sms/conversations/:id/messages` with the `conversation_id` 
 - **QA pass 2026-12-04:** the first two flags above (web header, alias route) are history: both fixed 2026-06-07 on web. But the Android header is still 'Messages' (QA#80): fresh view model with no conversation list, and the repo drops the envelope's `conversation`. The page's 'MATCH / FIXED' claim was too broad.
 - **QA pass 2026-12-04:** Android message times are raw UTC (QA#79, PhoneScreens.kt:830). Mark-read on GET; Android unread count stale after Back (QA#83).
 - **QA pass 2026-12-04:** send is gated `jobs:full` in B (sms.js:180); not a QA item, worth a look for CSR roles.
+
+## 2026-12-11 batch
+- **QA#79 FIXED (Android):** stored timestamps are shown in the phone's zone (util formatLocalInstant) instead of raw UTC slices: call log, Second Chance call date, SMS thread times, customer Jobs tab (job zone), History tab (job zone), timesheet clock in/out, network since/completed, payroll bonus date, restock request dates, estimate/invoice signed, deposit collected/paid. VERIFIED: Android call log shows local times (Aug 14, 11:28 PM).

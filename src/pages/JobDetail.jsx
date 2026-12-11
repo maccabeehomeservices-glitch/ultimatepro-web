@@ -1405,7 +1405,7 @@ export default function JobDetail() {
                             className="w-full flex items-center justify-between text-left py-2 hover:bg-background rounded-lg px-1">
                             <div>
                               <p className="text-sm font-medium text-ink">#{j.job_number} · {j.title}</p>
-                              {j.scheduled_start && <p className="text-xs text-muted">{formatDate(j.scheduled_start)}</p>}
+                              {j.scheduled_start && <p className="text-xs text-muted">{formatInJobZone(j.scheduled_start, j.effective_timezone ? j : jobData, 'MMM d, yyyy')}</p>}
                             </div>
                             <Badge status={j.status} label={j.status?.replace(/_/g,' ')} />
                           </button>
@@ -1450,7 +1450,7 @@ export default function JobDetail() {
                       <div className="space-y-3">
                         {histNotes.map(n => (
                           <button key={n.id} onClick={() => navigate(`/jobs/${n.job_id}`)} className="w-full text-left hover:bg-background rounded-lg px-1 py-1">
-                            <p className="text-xs text-muted">#{n.job_number}{n.job_title ? ` · ${n.job_title}` : ''}{n.created_at ? ` · ${formatDate(n.created_at)}` : ''}</p>
+                            <p className="text-xs text-muted">#{n.job_number}{n.job_title ? ` · ${n.job_title}` : ''}{n.created_at ? ` · ${formatInJobZone(n.created_at, jobData, 'MMM d, yyyy')}` : ''}</p>
                             <p className="text-sm text-ink whitespace-pre-wrap">{n.content}</p>
                           </button>
                         ))}

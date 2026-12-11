@@ -7,6 +7,7 @@ import { Card, Badge, Button, LoadingSpinner, EmptyState } from '../components/u
 import { useSnackbar } from '../components/ui/Snackbar';
 import { useAuth } from '../hooks/useAuth';
 import { dateBoundsFor, sortFor, humanizeScheduled, DATE_CHIPS, STATUS_OPTIONS } from '../lib/dateRanges';
+import DateField from '../components/ui/DateField';
 
 const LIMIT = 20;
 
@@ -326,8 +327,7 @@ export default function Jobs() {
             <div className="space-y-3">
               <div>
                 <label className="text-xs font-semibold text-muted uppercase tracking-wide">From</label>
-                <input
-                  type="date"
+                <DateField
                   value={customDraftFrom}
                   onChange={e => setCustomDraftFrom(e.target.value)}
                   className="w-full mt-1 border border-hairline rounded-lg px-3 py-2 text-sm min-h-[44px] focus:outline-none focus:ring-2 focus:ring-blue"
@@ -335,8 +335,7 @@ export default function Jobs() {
               </div>
               <div>
                 <label className="text-xs font-semibold text-muted uppercase tracking-wide">To</label>
-                <input
-                  type="date"
+                <DateField
                   value={customDraftTo}
                   onChange={e => setCustomDraftTo(e.target.value)}
                   className="w-full mt-1 border border-hairline rounded-lg px-3 py-2 text-sm min-h-[44px] focus:outline-none focus:ring-2 focus:ring-blue"

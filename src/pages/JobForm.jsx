@@ -9,6 +9,7 @@ import { useAuth } from '../hooks/useAuth';
 import { Button, Input, Card, Modal, LoadingSpinner } from '../components/ui';
 import { useSnackbar } from '../components/ui/Snackbar';
 import QuickCreateCustomerModal from '../components/QuickCreateCustomerModal';
+import DateField from '../components/ui/DateField';
 
 // P3.8: job-type chips come from GET /company/job-types (the company's editable set,
 // tracked by `key` = the stored jobs.type value). This fallback is used only if that
@@ -949,7 +950,7 @@ export default function JobForm() {
             <div>
               <label className="block text-sm font-medium text-ink mb-1">Date</label>
               <div className="relative">
-                <input type="date" value={form.scheduled_date}
+                <DateField value={form.scheduled_date}
                   onChange={e => setForm(prev => ({ ...prev, scheduled_date: e.target.value }))}
                   className="w-full rounded-xl border border-hairline px-3 py-2.5 min-h-[44px] text-[16px] focus:outline-none focus:ring-2 focus:ring-blue" />
                 {form.scheduled_date && (

@@ -6,6 +6,7 @@ import { Card, LoadingSpinner, EmptyState, Badge, Button, Input, Modal, Toggle }
 import { useSnackbar } from '../components/ui/Snackbar';
 import { networkApi, reportsApi } from '../lib/api';
 import { useAuth } from '../hooks/useAuth';
+import DateField from '../components/ui/DateField';
 
 const SEARCH_TABS = [
   { id: 'phone', label: '📱 By Phone', type: 'tel', placeholder: '+1 (555) 000-0000' },
@@ -627,8 +628,7 @@ export default function Network() {
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-ink mb-1">From</label>
-                <input
-                  type="date"
+                <DateField
                   value={reportFrom}
                   onChange={e => setReportFrom(e.target.value)}
                   className="w-full border border-hairline rounded-xl px-3 py-2 text-sm min-h-[44px] focus:outline-none focus:ring-2 focus:ring-blue"
@@ -636,8 +636,7 @@ export default function Network() {
               </div>
               <div>
                 <label className="block text-xs font-semibold text-ink mb-1">To</label>
-                <input
-                  type="date"
+                <DateField
                   value={reportTo}
                   onChange={e => setReportTo(e.target.value)}
                   className="w-full border border-hairline rounded-xl px-3 py-2 text-sm min-h-[44px] focus:outline-none focus:ring-2 focus:ring-blue"

@@ -164,3 +164,6 @@ Web Phone now mirrors Android: tabs Call Log (default) / Messages / CSR Stats / 
 - **QA#1-57 fix pass 2026-12-04 (in code, NOT committed or deployed):** fixed: QA#14 (tested on web), QA#17 (not tested on Android yet (emulator sign-in pending)).
 - **QA pass 2026-12-04:** web Phone lists read field names B doesn't send: conversations `phone_number` (QA#82) and calls `customer_name`/`from`/`to`/`duration` (QA#81); both show time without a date (QA#14).
 - **QA pass 2026-12-04:** Android-only tabs are wired but read wrong: CSR Stats all 0 (QA#76) with wrong initials (QA#17); Second Chance stats/tabs/banner broken (QA#77); call and lead dates are UTC slices (QA#79).
+
+## 2026-12-11 batch
+- **QA#79 FIXED (Android):** stored timestamps are shown in the phone's zone (util formatLocalInstant) instead of raw UTC slices: call log, Second Chance call date, SMS thread times, customer Jobs tab (job zone), History tab (job zone), timesheet clock in/out, network since/completed, payroll bonus date, restock request dates, estimate/invoice signed, deposit collected/paid. VERIFIED: Android call log shows local times (Aug 14, 11:28 PM).

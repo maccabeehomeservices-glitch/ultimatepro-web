@@ -3,7 +3,21 @@ import { DollarSign } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useGet } from '../hooks/useApi';
 import { Card, LoadingSpinner, EmptyState, Button } from '../components/ui';
-import { format } from 'date-fns';
+import { format, parseISO } from 'date-fns';
+import DateField from '../components/ui/DateField';
+import { dateBoundsFor } from '../lib/dateRanges';
+
+// QA#25 (David 2026-12-05): last 30 days by default on both apps, plus quick buttons.
+// Same ids and Monday-Sunday weeks as the Jobs chips (lib/dateRanges.js).
+const PAY_CHIPS = [
+  { id: 'today', label: 'Today' },
+  { id: 'yesterday', label: 'Yesterday' },
+  { id: 'this_week', label: 'This Week' },
+  { id: 'last_week', label: 'Last Week' },
+  { id: 'last_30d', label: 'Last 30 Days' },
+  { id: 'custom', label: 'Custom' },
+];
+const chipDates = (id) => { const [f, t] = dateBoundsFor(id); return [f ? f.slice(0, 10) : '', t ? t.slice(0, 10) : '']; };
 
 function formatCurrency(v) {
   return '$' + Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -20,13 +34,14 @@ function methodBadgeClass(method) {
 
 export default function Payments() {
   const navigate = useNavigate();
-  const [from, setFrom] = useState(() => {
-    const d = new Date();
-    d.setDate(d.getDate() - 30);
-    // QA#32: LOCAL calendar dates (toISOString gave the UTC date, a day ahead in the evening).
-    return format(d, 'yyyy-MM-dd');
-  });
-  const [to, setTo] = useState(() => format(new Date(), 'yyyy-MM-dd'));
+  // QA#32: LOCAL calendar dates (dateBoundsFor builds them from local time).
+  const [range, setRange] = useState('last_30d');
+  const [from, setFrom] = useState(() => chipDates('last_30d')[0]);
+  const [to, setTo] = useState(() => chipDates('last_30d')[1]);
+  const pickChip = (id) => {
+    setRange(id); setLimit(50);
+    if (id !== 'custom') { const [f, t] = chipDates(id); setFrom(f); setTo(t); }
+  };
 
   // QA#64: paging (Load more grows the page size 50 at a time; resets when the range changes).
   const [limit, setLimit] = useState(50);
@@ -39,12 +54,25 @@ export default function Payments() {
       <h1 className="text-xl font-bold text-ink mb-4">Payments</h1>
 
       {/* Date range */}
+      <div className="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4 mb-3">
+        {PAY_CHIPS.map(({ id, label }) => (
+          <button
+            key={id}
+            onClick={() => pickChip(id)}
+            className={`px-3 py-1.5 rounded-full text-sm font-medium whitespace-nowrap transition-colors min-h-[36px] flex-shrink-0 ${
+              range === id ? 'bg-blue text-white' : 'bg-card text-ink border border-hairline'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {range === 'custom' && (
       <Card className="mb-4">
         <div className="flex gap-3">
           <div className="flex-1">
             <label className="block text-xs font-medium text-muted mb-1">From</label>
-            <input
-              type="date"
+            <DateField
               value={from}
               onChange={(e) => { setFrom(e.target.value); setLimit(50); }}
               className="w-full rounded-xl border border-hairline px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue min-h-[44px]"
@@ -52,8 +80,7 @@ export default function Payments() {
           </div>
           <div className="flex-1">
             <label className="block text-xs font-medium text-muted mb-1">To</label>
-            <input
-              type="date"
+            <DateField
               value={to}
               onChange={(e) => { setTo(e.target.value); setLimit(50); }}
               className="w-full rounded-xl border border-hairline px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue min-h-[44px]"
@@ -61,6 +88,7 @@ export default function Payments() {
           </div>
         </div>
       </Card>
+      )}
 
       {data?.total_collected !== undefined && (
         <div className="bg-card rounded-xl shadow-sm border border-hairline p-4 mb-4">
@@ -69,7 +97,7 @@ export default function Payments() {
             {formatCurrency(data.total_collected || 0)}
           </div>
           <div className="text-xs text-muted mt-1">
-            {data.payments?.length || 0} payments · {from} to {to}
+            {data.payments?.length || 0} payments · {from ? format(parseISO(from), 'MMM d, yyyy') : 'start'} to {to ? format(parseISO(to), 'MMM d, yyyy') : 'today'}
           </div>
         </div>
       )}
