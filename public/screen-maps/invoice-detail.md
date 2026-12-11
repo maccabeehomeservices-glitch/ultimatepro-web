@@ -241,3 +241,9 @@
 - **UNVERIFIED:** `/send` explicit `status='sent'` write (not seen in the read range); the generated payment-link path `/pay/:token` vs the registered `/api/payments/link/:token`; Android `vm.addLineItems` repo body. **Resolved 2026-12-04:** status='sent' is written (invoices.js:440); `/pay/:token` is served (server.js:122); addLineItems body read (no sku/discount_pct, QA#108).
 
 - **QA part 1, 2026-12-05 (pushed to staging):** QA#62 (web Subtotal/Tax/Total/Deposit/Paid/Balance; Android Payment History) and QA#65 (method list = server list on both apps) fixed and VERIFIED; QA#6 invoice PDF name has the company name.
+
+## 2026-12-11 batch (G4)
+- **QA#110 FIXED (server):** Unpaid = draft, sent, signed, partial, partially_paid, overdue. VERIFIED (draft 3, signed 1, overdue 3).
+- **QA#108 FIXED:** web Capture Signature only at draft/sent and Send Receipt hidden once receipt_sent (Android rules), VERIFIED on paid INV-00032 (no Capture Signature, Send Receipt shown since receipt_sent=false); Android Add Item keeps sku and discount_pct (new and existing rows; they were dropped on every add). Code check for Android.
+- **QA#109 FIXED (Android):** picking ScanPay QR no longer calls the legacy GET /invoices/:id/scanpay-qr (it saved an unusable /pay/invoice URL and its result was unused); Generate QR label without an em dash.
+- **QA#33:** Android Charge Payment shows for every unpaid status (code check; VERIFIED the button on an unpaid invoice). QA#3, QA#6, QA#64/QA#7/QA#15 were VERIFIED 2026-12-05.

@@ -819,13 +819,14 @@ export default function InvoiceDetail() {
           </div>
         </div>
       )}
-      {(isPaid || isPartiallyPaid) && (
+      {(isPaid || isPartiallyPaid) && !invoice.receipt_sent && (
         <div className="mb-4">
           <Button variant="outlined" onClick={openReceiptModal} className="w-full">
             Send Receipt
           </Button>
         </div>
       )}
+      {['draft', 'sent'].includes(invoice.status) && (
       <div className="mb-4">
         <Button
           variant="ghost"
@@ -835,6 +836,7 @@ export default function InvoiceDetail() {
           ✍️ Capture Signature
         </Button>
       </div>
+      )}
 
       {/* P2.27 #3: overpayment confirm — shown when the payment exceeds the balance */}
       <Modal

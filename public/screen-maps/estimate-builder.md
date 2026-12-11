@@ -341,3 +341,9 @@
   5. [DAVID, SendGrid] Link branding only if click tracking is ever turned on; dedicated IP later (paid plan) if volume grows.
   6. [code] Never send From a verified single sender whose domain is not authenticated (gmail, yahoo, unauthenticated company domains): use our alias From plus their Reply-To; build a real plain-text part.
 - **status:** OPEN, PARKED for the next batch (David 2026-12-11: needs him at a computer). Nothing changed.
+
+## 2026-12-11 batch (G4)
+- **QA#110 FIXED (server):** GET /estimates?status=signed = customer signed (customer_signature_date or customer_signature), since signed estimates are stored approved. VERIFIED: 23 rows, all signed.
+- **QA#107 FIXED (web):** Edit Estimate on a signed estimate asks "Editing will require a new signature. Continue?" (Android words); Get Signature already hidden once signed (VERIFIED 0 on EST-00032). Deposit card on the detail with Edit (draft/sent, unsigned) opening Deposit Settings: Require Deposit, Fixed $ / Percentage %, amount, "= $X deposit" preview, PUT /estimates/:id/deposit-settings (Android DepositSettingsDialog). VERIFIED on EST-00027 (25% = $75.00 saved, then restored to none).
+- **QA#111 PARKED (David):** which total to show on a GBB estimate before a tier is picked (web shows each tier card total, Android the first tier). Needs his call.
+- **QA#60:** still not tested live (no GBB estimate on staging).

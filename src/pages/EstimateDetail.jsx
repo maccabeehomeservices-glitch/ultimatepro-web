@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { UpBack } from '../components/ui/icons';
 import { useGet, useMutation } from '../hooks/useApi';
 import api, { estimatesApi, customersApi, uploadsApi } from '../lib/api';
-import { Card, Badge, Button, LoadingSpinner, Modal, Input, Select } from '../components/ui';
+import { Card, Badge, Button, LoadingSpinner, Modal, Input, Select, Toggle } from '../components/ui';
 import { useSnackbar } from '../components/ui/Snackbar';
 import { useAuth } from '../hooks/useAuth';
 import SignaturePad from '../components/SignaturePad';
@@ -86,6 +86,11 @@ export default function EstimateDetail() {
   const { mutate, loading: acting } = useMutation();
 
   const [depositModal, setDepositModal] = useState(false);
+  // QA#107 (2026-12-11): same as Android: edit deposit settings on the detail (draft/sent,
+  // unsigned) and confirm before editing a signed estimate.
+  const [depEdit, setDepEdit] = useState(null);       // { required, type, amount } while editing
+  const [savingDep, setSavingDep] = useState(false);
+  const [showEditConfirm, setShowEditConfirm] = useState(false);
   const [depositForm, setDepositForm] = useState({ method: 'cash', amount: '' });
   const [collectingDeposit, setCollectingDeposit] = useState(false);
   // P2.38: deposit via ScanPay (QR + link + status poll)
@@ -578,9 +583,21 @@ export default function EstimateDetail() {
       )}
 
       {/* Deposit */}
-      {estimate.deposit_required && (
+      {(estimate.deposit_required || (!isSigned && ['draft', 'sent'].includes(estimate.status))) && (
         <Card className="mb-4">
-          <p className="text-xs text-muted uppercase font-medium mb-1">Deposit Required</p>
+          <div className="flex items-center justify-between">
+            <p className="text-xs text-muted uppercase font-medium mb-1">{estimate.deposit_required ? 'Deposit Required' : 'Deposit'}</p>
+            {!isSigned && ['draft', 'sent'].includes(estimate.status) && (
+              <Button variant="ghost" onClick={() => setDepEdit({
+                required: !!estimate.deposit_required,
+                type: estimate.deposit_type === 'percentage' ? 'percentage' : 'fixed',
+                amount: estimate.deposit_amount ? String(Number(estimate.deposit_amount)) : '',
+              })}>Edit</Button>
+            )}
+          </div>
+          {!estimate.deposit_required ? (
+            <p className="text-sm text-muted">No deposit required</p>
+          ) : (<>
           {/* QA#28: deposit_amount is a PERCENT when deposit_type === 'percentage' (it showed "$50"
               for 50%). Show the dollar figure, plus "50% of total", like Android. */}
           <p className="font-semibold text-ink">{formatCurrency(depositDollars)}</p>
@@ -596,8 +613,55 @@ export default function EstimateDetail() {
               Not collected
             </span>
           )}
+          </>)}
         </Card>
       )}
+
+      {/* Deposit settings (QA#107, same fields as Android DepositSettingsDialog) */}
+      <Modal isOpen={!!depEdit} onClose={() => setDepEdit(null)} title="Deposit Settings"
+        footer={<>
+          <Button variant="outlined" onClick={() => setDepEdit(null)}>Cancel</Button>
+          <Button loading={savingDep} disabled={depEdit?.required && !(Number(depEdit?.amount) > 0)} onClick={async () => {
+            setSavingDep(true);
+            try {
+              await estimatesApi.updateDepositSettings(id, depEdit.required, depEdit.required ? Number(depEdit.amount) || 0 : 0, depEdit.type);
+              setDepEdit(null); showSnack('Deposit settings saved', 'success'); refetch();
+            } catch (err) { showSnack(err?.response?.data?.error || 'Could not save deposit settings', 'error'); }
+            finally { setSavingDep(false); }
+          }}>Save</Button>
+        </>}>
+        {depEdit && (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between min-h-[44px]">
+              <span className="font-medium text-ink">Require Deposit</span>
+              <Toggle checked={depEdit.required} onChange={v => setDepEdit(d => ({ ...d, required: typeof v === 'boolean' ? v : !d.required }))} />
+            </div>
+            {depEdit.required && (<>
+              <div className="flex gap-2">
+                {[['fixed', 'Fixed $'], ['percentage', 'Percentage %']].map(([k, l]) => (
+                  <button key={k} type="button" onClick={() => setDepEdit(d => ({ ...d, type: k, amount: '' }))}
+                    className={`flex-1 px-3 py-1.5 rounded-full text-sm font-medium min-h-[36px] ${depEdit.type === k ? 'bg-blue text-white' : 'bg-card text-ink border border-hairline'}`}>{l}</button>
+                ))}
+              </div>
+              <Input label={depEdit.type === 'fixed' ? 'Amount ($)' : 'Percentage (%)'} type="number" value={depEdit.amount}
+                onChange={e => setDepEdit(d => ({ ...d, amount: e.target.value }))} />
+              {depEdit.type === 'percentage' && Number(depEdit.amount) > 0 && (
+                <p className="text-sm text-blue">= {formatCurrency((Number(estimate.total) || 0) * Number(depEdit.amount) / 100)} deposit</p>
+              )}
+              <p className="text-xs text-muted">Customer will be prompted to pay this deposit when signing</p>
+            </>)}
+          </div>
+        )}
+      </Modal>
+
+      {/* Edit a signed estimate (QA#107, same words as Android) */}
+      <Modal isOpen={showEditConfirm} onClose={() => setShowEditConfirm(false)} title="Edit Estimate"
+        footer={<>
+          <Button variant="outlined" onClick={() => setShowEditConfirm(false)}>Cancel</Button>
+          <Button onClick={() => { setShowEditConfirm(false); navigate(`/estimates/${id}/edit`); }}>Continue</Button>
+        </>}>
+        <p className="text-ink">Editing will require a new signature. Continue?</p>
+      </Modal>
 
       {/* Notes */}
       {estimate.notes && (
@@ -674,7 +738,7 @@ export default function EstimateDetail() {
             Collect Deposit
           </Button>
         )}
-        <Button variant="outlined" onClick={() => navigate(`/estimates/${id}/edit`)} className="w-full">
+        <Button variant="outlined" onClick={() => (isSigned ? setShowEditConfirm(true) : navigate(`/estimates/${id}/edit`))} className="w-full">
           Edit Estimate
         </Button>
         {!isSigned && can('estimates_invoices','full') && (
