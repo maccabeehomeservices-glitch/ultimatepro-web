@@ -1,3 +1,4 @@
+import { Button } from '../components/ui';
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { jobsApi, gpsApi, statusColor, statusLabel, formatDate, formatTime } from '../lib/api';
@@ -215,9 +216,9 @@ export default function LiveMap() {
             Jobs ({jobs.length})
           </span>
         </div>
-        <button onClick={() => fetchData()} className="text-blue text-sm font-medium">
+        <Button variant="outlined" onClick={() => fetchData()}>
           ⟳ Refresh
-        </button>
+        </Button>
       </div>
 
       {/* Map container */}

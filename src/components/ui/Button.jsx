@@ -31,12 +31,14 @@ const labelByVariant = {
   danger:         'text-[#DC2626]',
   success:        'text-[#16A34A]',
   warning:        'text-[#D97706]',
-  ghost:          'text-blue hover:bg-blue-50 active:bg-blue-50',
-  'ghost-danger': 'text-[#DC2626] hover:bg-red-50 active:bg-red-50',
-  'ghost-muted':  'text-muted hover:bg-hairline active:bg-hairline',
+  // David 2026-12-11 (his 73): every button has the frame. Ghost variants now draw the same
+  // pearl frame as primary/outlined (ghost-danger keeps its red label).
+  ghost:          'text-pearl-ink',
+  'ghost-danger': 'text-[#DC2626]',
+  'ghost-muted':  'text-pearl-ink',
 };
 
-const GHOST_VARIANTS = new Set(['ghost', 'ghost-danger', 'ghost-muted']);
+const GHOST_VARIANTS = new Set();   // no frameless variant any more (David's 73)
 
 export default function Button({
   variant = 'primary',

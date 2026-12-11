@@ -702,3 +702,7 @@ Each action carries: label · section · actors · purpose · visibility · prec
 - **QA#97 FIXED (Android):** Received from partners keeps the other filters (server ANDs partner_view with them), same as web.
 - **QA#99 FIXED (Android):** job cards show the roster tech when there is no app-user tech. VERIFIED (Tina Tech on roster jobs).
 - **QA#41:** VERIFIED 2026-12-05 (partner toggles); the real send is not run (it notifies the partner).
+
+## 2026-12-11 batch (G9): button frames (QA#121, David's 73), all screens
+- **Done:** every TEXT button has the pearl frame on both apps. Android: AppButton's ghost style now draws the same frame and colours; all 180 raw Material TextButtons (screens and dialogs) converted to AppButton (status colours kept as labelColor, spinners as loading). Web: Button ghost / ghost-danger / ghost-muted now use the same pearl frame (about 100 buttons); 11 hand-made text-link buttons converted (Customer form Add Phone/Add Email, Dashboard View all x2 and Full Map, Job Detail View, Live Map Refresh, Pricebook All Categories, Roster/Source/Team report Back). VERIFIED by screenshots at phone width (web customer page, Android customer page); both apps build; no page errors.
+- **Next (open):** icon-only buttons (call, email, X remove, edit pencil, + in headers, back arrows, emoji action buttons on web Team Members) still have no frame. David: icons may replace text where obvious, but with the same frame. A framed icon button component per app and a sweep is next; icons whose meaning is unclear will be listed for David.

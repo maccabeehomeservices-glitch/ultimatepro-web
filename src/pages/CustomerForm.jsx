@@ -214,13 +214,9 @@ export default function CustomerForm() {
                 </button>
               </div>
             ))}
-            <button
-              type="button"
-              onClick={() => setExtraPhones(p => [...p, ''])}
-              className="flex items-center gap-1.5 text-sm text-blue font-medium min-h-[44px]"
-            >
+            <Button variant="outlined" type="button" onClick={() => setExtraPhones(p => [...p, ''])}>
               <UpPlus size={14} /> Add Phone
-            </button>
+            </Button>
 
             {/* Primary email */}
             <Input label="Email" type="email" name="email" value={form.email} onChange={handleChange} placeholder="john@example.com" />
@@ -246,13 +242,9 @@ export default function CustomerForm() {
                 </button>
               </div>
             ))}
-            <button
-              type="button"
-              onClick={() => setExtraEmails(p => [...p, ''])}
-              className="flex items-center gap-1.5 text-sm text-blue font-medium min-h-[44px]"
-            >
+            <Button variant="outlined" type="button" onClick={() => setExtraEmails(p => [...p, ''])}>
               <UpPlus size={14} /> Add Email
-            </button>
+            </Button>
           </div>
         </Card>
 

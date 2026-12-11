@@ -231,12 +231,9 @@ export default function Pricebook() {
         <>
           {/* Category items view */}
           <div className="flex items-center gap-3 mb-4">
-            <button
-              onClick={() => { setSelectedCategory(null); setCategorySearch(''); }}
-              className="text-sm text-blue font-medium min-h-[44px] flex items-center"
-            >
+            <Button variant="outlined" onClick={() => { setSelectedCategory(null); setCategorySearch(''); }}>
               ← All Categories
-            </button>
+            </Button>
             <h2 className="font-semibold text-ink flex-1">{selectedCategory.name}</h2>
             {can('pricebook','edit_self') && (<>
               <Button variant="outlined" onClick={() => setCatEdit({ name: selectedCategory.name || '', taxable: !!selectedCategory.taxable })}>Edit</Button>

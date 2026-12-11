@@ -989,10 +989,9 @@ export default function JobDetail() {
               <Card>
                 <div className="flex items-center justify-between mb-3">
                   <h3 className="text-xs font-semibold text-blue uppercase tracking-wider">Customer</h3>
-                  <button onClick={() => navigate(`/customers/${jobData.customer_id || jobData.customer?.id}`)}
-                    className="text-sm text-blue font-medium min-h-[36px] px-2">
+                  <Button variant="outlined" onClick={() => navigate(`/customers/${jobData.customer_id || jobData.customer?.id}`)}>
                     View
-                  </button>
+                  </Button>
                 </div>
                 <div className="space-y-2">
                   <div className="flex items-center gap-2">

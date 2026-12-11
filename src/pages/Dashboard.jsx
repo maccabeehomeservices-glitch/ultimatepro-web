@@ -406,9 +406,9 @@ export default function Dashboard() {
         <div>
           <div className="flex items-center justify-between mb-3">
             <h3 className="font-semibold text-ink">Memberships Due Soon</h3>
-            <button onClick={() => navigate('/settings/membership-plans')} className="text-sm text-blue font-medium">
+            <Button variant="outlined" onClick={() => navigate('/settings/membership-plans')}>
               View all
-            </button>
+            </Button>
           </div>
           <Card>
             <div className="divide-y divide-hairline">
@@ -462,9 +462,9 @@ export default function Dashboard() {
         <div>
           <div className="flex items-center justify-between mb-3">
             <h3 className="font-semibold text-ink">Job Map</h3>
-            <button onClick={() => navigate('/live-map')} className="text-sm text-blue font-medium">
+            <Button variant="outlined" onClick={() => navigate('/live-map')}>
               Full Map
-            </button>
+            </Button>
           </div>
           <JobMap jobs={activeJobs} techs={activeTechs} />
         </div>
@@ -474,9 +474,9 @@ export default function Dashboard() {
       <div>
         <div className="flex items-center justify-between mb-3">
           <h3 className="font-semibold text-ink">Active Jobs</h3>
-          <button onClick={() => navigate('/jobs')} className="text-sm text-blue font-medium">
+          <Button variant="outlined" onClick={() => navigate('/jobs')}>
             View all
-          </button>
+          </Button>
         </div>
         {jobsLoading ? (
           <LoadingSpinner />

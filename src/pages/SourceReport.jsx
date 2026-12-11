@@ -82,13 +82,10 @@ export default function SourceReport() {
 
   return (
     <div className="p-4 max-w-4xl mx-auto">
-      <button
-        onClick={() => navigate(-1)}
-        className="flex items-center gap-1 text-blue text-sm mb-3 min-h-[44px]"
-      >
+      <Button variant="outlined" onClick={() => navigate(-1)}>
         <UpBack size={16} />
         Back
-      </button>
+      </Button>
 
       <div className="flex items-start justify-between gap-3 flex-wrap mb-4">
         <div className="flex items-center gap-3 min-w-0">
