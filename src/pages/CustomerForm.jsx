@@ -100,7 +100,7 @@ export default function CustomerForm() {
     e.preventDefault();
     const newErrors = {};
     if (!form.first_name.trim()) newErrors.first_name = 'First name is required';
-    if (!form.phone.trim() && !form.email.trim()) newErrors.phone = 'Phone or email required';
+    // QA#117: only a first name is required, same as Android and the server.
     if (Object.keys(newErrors).length) { setErrors(newErrors); return; }
 
     setSaving(true);

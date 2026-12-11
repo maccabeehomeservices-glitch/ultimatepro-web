@@ -247,3 +247,11 @@
 
 ## 2026-12-11 batch
 - **QA#79 FIXED (Android):** stored timestamps are shown in the phone's zone (util formatLocalInstant) instead of raw UTC slices: call log, Second Chance call date, SMS thread times, customer Jobs tab (job zone), History tab (job zone), timesheet clock in/out, network since/completed, payroll bonus date, restock request dates, estimate/invoice signed, deposit collected/paid. VERIFIED: Android call log shows local times (Aug 14, 11:28 PM). QA#116 (archived jobs on the tabs) still open.
+
+## 2026-12-11 batch (G2)
+- **QA#86 FIXED (both apps + server):** PUT /customers/:id writes only the fields the client sends and a blank value clears the field (first_name and type cannot be blanked). Web form sends null for blanks; Android edit now sends "" (Gson drops nulls); web inline Notes sends only {notes}. VERIFIED: web zip 23451 then cleared to null, other fields kept (address, city, state, email); Android zip cleared to null.
+- **QA#113 FIXED (web):** Additional Contacts lists only non-primary rows (same as Android), with their label badge; no X on primary rows. VERIFIED (extra phone "mobile", extra email "personal").
+- **QA#75 FIXED (web + server):** web Memberships rows show frequency, price and Next date, with Manage: Schedule Next Job, Pause / Reactivate, Cancel Membership, Remove (confirm). Server bugs that broke these on BOTH apps: PUT /memberships/:id wrote updated_at (no such column, 500 on every pause/cancel); POST /memberships/:id/create-next-job inserted non-existent job columns and no job number (now a real job: next JOB number, unscheduled unless a tech is given, due date in the description, next date advanced). VERIFIED web Pause, Reactivate, Schedule Next Job (JOB-00029, next date Jan 5 2027 to Jan 5 2028); Android Pause and Reactivate.
+- **QA#116 FIXED (Android):** customer jobs load without include_all_statuses, so archived jobs are hidden like web. Code check only (QA34 has no archived job).
+- **QA#35 VERIFIED:** stats come from subqueries (no fan-out) and web reads total_jobs/total_spent/open_estimates/outstanding (QA34: 1 job).
+- **QA#37 VERIFIED in code:** Android enrolment creates no jobs.

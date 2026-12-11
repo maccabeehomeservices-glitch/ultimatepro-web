@@ -147,7 +147,7 @@ export default function Customers() {
             const id = c.id || c._id;
             const color = avatarColor(name);
             const isReturning = (c.job_count || c.total_jobs || 0) >= 2;
-            const isMember = Boolean(c.has_membership || c.membership_id || c.active_membership);
+            const isMember = Boolean(c.has_active_membership || c.has_membership); // QA#112: the server sends has_active_membership
             return (
               <Card
                 key={id}
@@ -194,13 +194,15 @@ export default function Customers() {
         </div>
       )}
 
-      {/* FAB */}
+      {/* FAB (QA#117: only for roles that can add customers, same as the empty-state button) */}
+      {can('customers','edit_self') && (
       <button
         onClick={() => navigate('/customers/new')}
         className="fixed bottom-20 md:bottom-6 right-4 md:right-6 w-14 h-14 bg-[#A9812E] text-pearl rounded-full shadow-lg flex items-center justify-center hover:bg-[#8A6A3B] transition-colors z-10"
       >
         <UpPlus size={24} />
       </button>
+      )}
     </div>
   );
 }

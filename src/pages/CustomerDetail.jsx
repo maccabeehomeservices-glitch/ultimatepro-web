@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { Edit, Briefcase, FileText, Receipt, Phone, Mail, Copy, X } from 'lucide-react';
 import { UpBack, UpPin, UpMessage, UpSend, UpCheck, UpPlus } from '../components/ui/icons';
 import { useGet } from '../hooks/useApi';
-import api, { customersApi, formatMoney, formatPhone } from '../lib/api';
+import api, { customersApi, formatMoney, formatPhone, formatDateOnly } from '../lib/api';
 import { Card, Badge, Button, LoadingSpinner, Tabs, EmptyState, Modal, Input, Select } from '../components/ui';
 import { useSnackbar } from '../components/ui/Snackbar';
 import { format } from 'date-fns';
@@ -43,6 +43,9 @@ export default function CustomerDetail() {
   const [savingContact, setSavingContact] = useState(false);
   const { data: contactsData, refetch: refetchContacts } = useGet(`/customers/${id}/contacts`);
   const contacts = contactsData?.contacts || (Array.isArray(contactsData) ? contactsData : []);
+  // QA#113: the primary phone/email are the customer's own fields; the server refuses to delete
+  // primary rows, so only the extra (non-primary) rows are listed here, same as Android.
+  const extraContacts = contacts.filter(c => !c.is_primary);
 
   // Messages state
   const [messages, setMessages] = useState([]);
@@ -109,13 +112,33 @@ export default function CustomerDetail() {
     if (!customer || notes === (customer.notes || '')) return;
     setNotesSaving(true);
     try {
-      await api.put(`/customers/${id}`, { ...customer, notes });
+      await api.put(`/customers/${id}`, { notes }); // QA#86: send only the changed field
       showSnack('Notes saved', 'success');
       refetch();
     } catch {
       showSnack('Failed to save notes', 'error');
     } finally {
       setNotesSaving(false);
+    }
+  }
+
+  // QA#75 (2026-12-11): same actions as Android's membership menu.
+  const [memMenu, setMemMenu] = useState(null);
+  const [memBusy, setMemBusy] = useState(false);
+  const [memConfirmRemove, setMemConfirmRemove] = useState(false);
+  async function memAction(kind) {
+    if (!memMenu) return;
+    setMemBusy(true);
+    try {
+      if (kind === 'next') { await api.post(`/memberships/${memMenu.id}/create-next-job`, {}); showSnack('Next job scheduled', 'success'); }
+      else if (kind === 'remove') { await api.delete(`/memberships/${memMenu.id}`); showSnack('Membership removed', 'success'); }
+      else { await api.put(`/memberships/${memMenu.id}`, { status: kind }); showSnack(kind === 'active' ? 'Membership reactivated' : kind === 'paused' ? 'Membership paused' : 'Membership cancelled', 'success'); }
+      setMemMenu(null);
+      refetchMemberships();
+    } catch (err) {
+      showSnack(err?.response?.data?.error || 'Could not update the membership', 'error');
+    } finally {
+      setMemBusy(false);
     }
   }
 
@@ -284,12 +307,12 @@ export default function CustomerDetail() {
           <div className="flex items-center justify-between mb-2">
             <p className="text-xs text-muted font-medium uppercase">Additional Contacts</p>
           </div>
-          {contacts.filter(c => c.type === 'phone').length > 0 && (
+          {extraContacts.filter(c => c.type === 'phone').length > 0 && (
             <div className="mb-2">
-              {contacts.filter(c => c.type === 'phone').map(c => (
+              {extraContacts.filter(c => c.type === 'phone').map(c => (
                 <div key={c.id} className="flex items-center gap-2 py-1">
                   <Phone size={14} className="text-muted flex-shrink-0" />
-                  <span className="text-sm text-ink flex-1">{formatPhone(c.value)}</span>
+                  <span className="text-sm text-ink flex-1">{formatPhone(c.value)}{c.label && <span className="ml-2 text-xs px-1.5 py-0.5 rounded-full bg-background border border-hairline text-muted capitalize">{c.label}</span>}</span>
                   <button onClick={() => handleDeleteContact(c.id)} className="p-1 text-muted hover:text-red-500 min-h-[32px] min-w-[32px] flex items-center justify-center">
                     <X size={14} />
                   </button>
@@ -325,12 +348,12 @@ export default function CustomerDetail() {
               <UpPlus size={14} /> Add Phone
             </Button>
           )}
-          {contacts.filter(c => c.type === 'email').length > 0 && (
+          {extraContacts.filter(c => c.type === 'email').length > 0 && (
             <div className="mb-2">
-              {contacts.filter(c => c.type === 'email').map(c => (
+              {extraContacts.filter(c => c.type === 'email').map(c => (
                 <div key={c.id} className="flex items-center gap-2 py-1">
                   <Mail size={14} className="text-muted flex-shrink-0" />
-                  <span className="text-sm text-ink flex-1">{c.value}</span>
+                  <span className="text-sm text-ink flex-1">{c.value}{c.label && <span className="ml-2 text-xs px-1.5 py-0.5 rounded-full bg-background border border-hairline text-muted capitalize">{c.label}</span>}</span>
                   <button onClick={() => handleDeleteContact(c.id)} className="p-1 text-muted hover:text-red-500 min-h-[32px] min-w-[32px] flex items-center justify-center">
                     <X size={14} />
                   </button>
@@ -401,13 +424,17 @@ export default function CustomerDetail() {
           <div className="space-y-2">
             {memberships.map((m, i) => (
               <div key={m.id || i} className="flex items-center justify-between">
-                <div>
+                <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium text-ink">{m.plan_name || 'Membership'}</p>
-                  {m.renewal_date && (
-                    <p className="text-xs text-muted">Renews {m.renewal_date}</p>
+                  <p className="text-xs text-muted capitalize">{String(m.plan_frequency || 'monthly').replace(/_/g, ' ')} · ${Number(m.plan_price || 0).toFixed(2)}</p>
+                  {m.next_job_date && (
+                    <p className="text-xs text-muted">Next: {formatDateOnly(m.next_job_date)}</p>
                   )}
                 </div>
-                <Badge status={m.status || 'active'} label={m.status || 'active'} />
+                <div className="flex items-center gap-2">
+                  <Badge status={m.status || 'active'} label={m.status || 'active'} />
+                  <Button variant="outlined" onClick={() => { setMemMenu(m); setMemConfirmRemove(false); }}>Manage</Button>
+                </div>
               </div>
             ))}
           </div>
@@ -587,6 +614,27 @@ export default function CustomerDetail() {
           </div>
         )}
       </div>
+
+      {/* Membership actions (QA#75) */}
+      <Modal isOpen={!!memMenu} onClose={() => setMemMenu(null)} title={memMenu?.plan_name || 'Membership'}>
+        {memConfirmRemove ? (
+          <div className="space-y-3">
+            <p className="text-sm text-ink">Remove this membership from the customer? This cannot be undone.</p>
+            <div className="flex gap-2 justify-end">
+              <Button variant="outlined" onClick={() => setMemConfirmRemove(false)}>Back</Button>
+              <Button variant="danger" loading={memBusy} onClick={() => memAction('remove')}>Remove</Button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-2">
+            {memMenu?.status === 'active' && <Button variant="outlined" disabled={memBusy} onClick={() => memAction('next')}>Schedule Next Job</Button>}
+            {memMenu?.status === 'active' && <Button variant="outlined" disabled={memBusy} onClick={() => memAction('paused')}>Pause</Button>}
+            {memMenu?.status === 'paused' && <Button variant="outlined" disabled={memBusy} onClick={() => memAction('active')}>Reactivate</Button>}
+            {memMenu?.status !== 'cancelled' && <Button variant="outlined" disabled={memBusy} onClick={() => memAction('cancelled')}>Cancel Membership</Button>}
+            <Button variant="danger" disabled={memBusy} onClick={() => setMemConfirmRemove(true)}>Remove</Button>
+          </div>
+        )}
+      </Modal>
 
       {/* Add Membership Modal */}
       <Modal

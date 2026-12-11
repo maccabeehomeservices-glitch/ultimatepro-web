@@ -202,3 +202,9 @@
 - **QA pass 2026-12-04:** Android pagination is no longer UNVERIFIED: it loads one page of 50 and stops (QA#74). The Member/Returning field question is settled: B sends `has_active_membership` + `total_jobs`; web reads `has_membership` (never set, QA#112) and `job_count || total_jobs` (Returning works).
 - **QA pass 2026-12-04:** "Selection entry differs" above is history: selection mode and bulk delete are gone on both (P2.1l / P2.21).
 - **QA pass 2026-12-04:** web create form loses Commercial type and extra phones/emails (QA#34) and the web '+' is not permission-gated (QA#117).
+
+## 2026-12-11 batch (G2)
+- **QA#112 FIXED (web):** Member badge reads has_active_membership. VERIFIED (QA34 shows Member).
+- **QA#117 FIXED (web):** the + button shows only with customers edit permission (same as the empty-state button); the form needs only a first name, same as Android and the server.
+- **QA#74 FIXED (Android):** Load more pages through customers 50 at a time (page/total from GET /customers), same as web. Not exercised live: staging has 39 customers (one page).
+- **QA#34:** VERIFIED earlier (2026-12-05).
