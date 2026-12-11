@@ -207,3 +207,6 @@ The partner RECEIVER-side flow now functions end-to-end (was largely unbuilt/bro
 - **Confirm/dispute (Job Detail, sender banner):** a receiver's `/complete` lands as `jobs.partner_status` (the proposed status), NOT the real status; the sender's Job Detail shows **Confirm/Dispute** when `partner_status` is non-NULL. `POST /:id/confirm-partner-status {action}` — CONFIRM applies partner_status→real status + clears + confirms the settlement `cd` (so `/reports/partner` surfaces it); DISPUTE clears + appends a note, real status unchanged.
 - **Settlement** (`/reports/partner`) mirrors both companies to the cent (e.g. 60/40 net 870 → sender 507 / receiver 333; balance ∓333). Verified via partner_receiver_p231a.test.js (9) + real-surface E2E.
 - FILED P2.33: `edit_details` currently grants full-field receiver write (incl. money-override fields) — David to rule on field granularity.
+
+## 2026-12-11 batch (G7)
+- **QA#92 FIXED (web):** pending agreement has Counter (Sender keeps % / Receiver keeps %, auto-balance to 100, notes) sending {action:counter, counter_sender_pct, counter_receiver_pct, counter_notes}, same as Android. Code + build check (no pending agreement on staging; sending notifies the partner).

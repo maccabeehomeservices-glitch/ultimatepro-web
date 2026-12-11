@@ -123,3 +123,7 @@
 - **Five keys, consistent labels:** `new_jobs` (New Jobs), `job_status` (Job Status Updates), `partner_jobs` (Partner Jobs), `new_bookings` (New Bookings), `estimate_signed` (Estimate Signed), the same set the Android landing toggles use.
 - **QA pass 2026-12-04:** QA#118 confirmed still true: preferences are device-only on both apps and the B endpoints are stubs (settings.js:233-255).
 - **QA pass 2026-12-04:** QA#114 (feed differences) recorded here as `notifications.qa114-feed-parity`; the feed at `/notifications` has no Atlas page of its own.
+
+## 2026-12-11 batch (G7)
+- **QA#118 FIXED:** preferences stored per user on the server (users.notification_prefs, migration 0049); GET/PUT /settings/notifications are real (missing keys = on; PUT changes only keys sent). Web loads/saves there (localStorage only a cache); Android pulls them into its local store on Settings open (the push service filters with it) and saves each switch to the server. VERIFIED: Partner Jobs off by API showed off on Android; switching it on from Android saved true on the server.
+- **QA#114 FIXED:** Android feed has a delete per item (DELETE /notifications/:id, VERIFIED: top item JOB-00028 removed) and every card is tappable so no-link items can be marked read; web opens customer links; web Dashboard clock-out asks "Clock out now?" like Android.

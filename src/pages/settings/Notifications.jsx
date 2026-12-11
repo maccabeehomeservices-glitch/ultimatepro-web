@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import api from '../../lib/api';
 import { useNavigate } from 'react-router-dom';
 import { UpBack } from '../../components/ui/icons';
 import { Card } from '../../components/ui';
@@ -36,13 +37,24 @@ export default function Notifications() {
   const { showSnack } = useSnackbar();
   const [prefs, setPrefs] = useState(loadPrefs);
 
-  function handleToggle(key, value) {
+  // QA#118: preferences live on the server per user (shared with Android); localStorage is
+  // only a cache so the page renders before the request returns.
+  useEffect(() => {
+    api.get('/settings/notifications')
+      .then(r => { if (r.data) { setPrefs(r.data); try { localStorage.setItem(NOTIF_KEY, JSON.stringify(r.data)); } catch { /* cache only */ } } })
+      .catch(() => {});
+  }, []);
+
+  async function handleToggle(key, value) {
     const updated = { ...prefs, [key]: value };
     setPrefs(updated);
     try {
-      localStorage.setItem(NOTIF_KEY, JSON.stringify(updated));
+      const r = await api.put('/settings/notifications', { [key]: value });
+      if (r.data) setPrefs(r.data);
+      try { localStorage.setItem(NOTIF_KEY, JSON.stringify(r.data || updated)); } catch { /* cache only */ }
       showSnack('Saved', 'success');
     } catch {
+      setPrefs(prefs);
       showSnack('Failed to save', 'error');
     }
   }

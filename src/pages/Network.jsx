@@ -180,6 +180,31 @@ export default function Network() {
     }
   }
 
+  // QA#92: Counter a pending split, same as Android AgreementProposalSheet (the two % add to 100).
+  const [counterFor, setCounterFor] = useState(null);
+  const [counterForm, setCounterForm] = useState({ sender: '50', receiver: '50', notes: '' });
+  function openCounter(a) {
+    const s = Math.round(Number(a.sender_keeps_pct ?? 50));
+    setCounterForm({ sender: String(s), receiver: String(100 - s), notes: '' });
+    setCounterFor(a);
+  }
+  async function submitCounter() {
+    setResponding(true);
+    try {
+      await networkApi.respondToAgreement(counterFor.id || counterFor._id, 'counter', {
+        counter_sender_pct: Number(counterForm.sender), counter_receiver_pct: Number(counterForm.receiver),
+        ...(counterForm.notes.trim() ? { counter_notes: counterForm.notes.trim() } : {}),
+      });
+      showSnack('Counter-proposal sent!', 'success');
+      setCounterFor(null);
+      await reloadDetail();
+    } catch (err) {
+      showSnack(err.response?.data?.error || 'Failed', 'error');
+    } finally {
+      setResponding(false);
+    }
+  }
+
   async function handleRespond(agreementId, action) {
     setResponding(true);
     try {
@@ -483,6 +508,14 @@ export default function Network() {
                       {responding ? '...' : 'Accept'}
                     </Button>
                     <Button
+                      variant="outlined"
+                      onClick={() => openCounter(pendingAgreement)}
+                      disabled={responding}
+                      className="flex-1"
+                    >
+                      Counter
+                    </Button>
+                    <Button
                       variant="danger"
                       onClick={() => handleRespond(pendingAgreement.id || pendingAgreement._id, 'decline')}
                       disabled={responding}
@@ -491,6 +524,24 @@ export default function Network() {
                       {responding ? '...' : 'Decline'}
                     </Button>
                   </div>
+                  <Modal isOpen={!!counterFor} onClose={() => setCounterFor(null)} title="Counter Proposal">
+                    <div className="space-y-3">
+                      <div className="flex gap-3">
+                        <Input label="Sender keeps %" type="number" value={counterForm.sender}
+                          onChange={e => { const v = e.target.value; const n = parseInt(v, 10); setCounterForm(f => ({ ...f, sender: v, receiver: Number.isFinite(n) && n >= 0 && n <= 100 ? String(100 - n) : f.receiver })); }} />
+                        <Input label="Receiver keeps %" type="number" value={counterForm.receiver}
+                          onChange={e => { const v = e.target.value; const n = parseInt(v, 10); setCounterForm(f => ({ ...f, receiver: v, sender: Number.isFinite(n) && n >= 0 && n <= 100 ? String(100 - n) : f.sender })); }} />
+                      </div>
+                      <Input label="Notes (optional)" value={counterForm.notes} onChange={e => setCounterForm(f => ({ ...f, notes: e.target.value }))} />
+                      {Math.abs(Number(counterForm.sender) + Number(counterForm.receiver) - 100) > 0.01 && (
+                        <p className="text-xs text-[#DC2626]">The two shares must add up to 100%.</p>
+                      )}
+                      <div className="flex gap-2 justify-end">
+                        <Button variant="outlined" onClick={() => setCounterFor(null)}>Cancel</Button>
+                        <Button loading={responding} disabled={Math.abs(Number(counterForm.sender) + Number(counterForm.receiver) - 100) > 0.01} onClick={submitCounter}>Send Counter</Button>
+                      </div>
+                    </div>
+                  </Modal>
                 </div>
               </div>
             )}

@@ -24,6 +24,7 @@ function entityLink(n) {
   if (n.entity_type === 'job') return `/jobs/${n.entity_id}`;
   if (n.entity_type === 'invoice') return `/invoices/${n.entity_id}`;
   if (n.entity_type === 'estimate') return `/estimates/${n.entity_id}`;
+  if (n.entity_type === 'customer') return `/customers/${n.entity_id}`;   // QA#114: Android opens these too
   return null;
 }
 

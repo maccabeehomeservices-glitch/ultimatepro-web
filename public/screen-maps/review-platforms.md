@@ -171,3 +171,6 @@ The request body key is **`name`** but the DB column is **`platform_name`**, the
 - **RESOLVED (Tier 2.2, 2026-06-06; re-checked 2026-12-04, now `team_settings:view/full`, settings.js:28,40,62,94) — owner/admin gating.** `POST/PUT/DELETE /settings/review-platforms` are now `ownerOrAdmin` (settings.js:40,62,94); `GET` stays `auth`. Non-admins can no longer change the receipt review link.
 - **Table created by startup migration**, not in `schema.sql`. It's an `IF NOT EXISTS` block that runs on boot of `routes/settings.js`; the column set is authoritative there.
 - **Set-default affordance differs** (web per-card button vs Android sheet checkbox), see the `set-default` action.
+
+## 2026-12-11 batch (G7)
+- **QA#87 FIXED (Android):** list names come from platform_name (GET returns the column; POST/PUT take name), so names and the edit sheet are no longer blank.

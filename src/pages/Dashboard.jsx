@@ -218,7 +218,11 @@ export default function Dashboard() {
     setTimeout(() => setRefreshing(false), 1500);
   }
 
+  // QA#114: clocking out asks first, same as Android ("Clock out now?").
+  const [confirmClockOut, setConfirmClockOut] = useState(false);
   async function toggleClock() {
+    if (clockedIn && !confirmClockOut) { setConfirmClockOut(true); return; }
+    setConfirmClockOut(false);
     setClockLoading(true);
     try {
       if (clockedIn) {
@@ -514,6 +518,13 @@ export default function Dashboard() {
       </Button>
 
       {/* Paste Ticket Modal */}
+      <Modal isOpen={confirmClockOut} onClose={() => setConfirmClockOut(false)} title="Clock Out">
+        <p className="text-ink mb-4">Clock out now?</p>
+        <div className="flex gap-2 justify-end">
+          <Button variant="outlined" onClick={() => setConfirmClockOut(false)}>Cancel</Button>
+          <Button variant="danger" loading={clockLoading} onClick={toggleClock}>Clock Out</Button>
+        </div>
+      </Modal>
       <Modal
         isOpen={pasteModal}
         onClose={() => { if (!pasteLoading) { setPasteModal(false); setPasteText(''); setPasteError(null); } }}

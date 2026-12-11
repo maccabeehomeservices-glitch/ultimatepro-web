@@ -80,3 +80,6 @@ Web: `GET /pricebook/categories` on mount; on category open, `GET /pricebook/ite
 - **profit.js** — `item_type='material'` on job/estimate line items drives material-cost vs sell allocation in the earnings engine (unchanged by P2.14; that is a LINE-ITEM type, independent of the pricebook picker).
 
 - **QA part 1, 2026-12-05 (pushed to staging):** QA#57 category half: pricebook_categories.taxable (migration 0046), create + update save it (VERIFIED). Tax RATE on estimate lines still waits on David.
+
+## 2026-12-11 batch (G7)
+- **QA#93 FIXED (web):** category view has Edit (name + Taxable) and Delete (confirm: the category and its items are removed), same as Android (PUT/DELETE /pricebook/categories/:id). Code + build check.

@@ -6,7 +6,7 @@ import { useGet, useMutation } from '../hooks/useApi';
 import { Card, LoadingSpinner, EmptyState, Modal, Input, Button, Select, Toggle } from '../components/ui';
 import { useSnackbar } from '../components/ui/Snackbar';
 import { useAuth } from '../hooks/useAuth';
-import { uploadsApi } from '../lib/api';
+import { uploadsApi, pricebookApi } from '../lib/api';
 
 // P2.14 GAP 3: a pricebook item is either LABOR (work you perform) or a MATERIAL
 // (a part/product). Legacy service/part rows are normalized below; the estimate-line
@@ -37,6 +37,10 @@ export default function Pricebook() {
   const { can } = useAuth();
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [categorySearch, setCategorySearch] = useState('');
+  // QA#93: edit / delete a category on web, same as Android (name + taxable; delete asks first).
+  const [catEdit, setCatEdit] = useState(null);          // { name, taxable }
+  const [catDelete, setCatDelete] = useState(false);
+  const [catBusy, setCatBusy] = useState(false);
   const [itemSearch, setItemSearch] = useState('');
 
   // Modals
@@ -234,6 +238,10 @@ export default function Pricebook() {
               ← All Categories
             </button>
             <h2 className="font-semibold text-ink flex-1">{selectedCategory.name}</h2>
+            {can('pricebook','edit_self') && (<>
+              <Button variant="outlined" onClick={() => setCatEdit({ name: selectedCategory.name || '', taxable: !!selectedCategory.taxable })}>Edit</Button>
+              <Button variant="danger" onClick={() => setCatDelete(true)}>Delete</Button>
+            </>)}
             {can('pricebook','edit_self') && (
             <Button
               variant="ghost"
@@ -244,6 +252,40 @@ export default function Pricebook() {
             )}
           </div>
 
+          {/* QA#93 category edit / delete */}
+          <Modal isOpen={!!catEdit} onClose={() => setCatEdit(null)} title="Edit Category">
+            {catEdit && (<div className="space-y-3">
+              <Input label="Category name" value={catEdit.name} onChange={e => setCatEdit(c => ({ ...c, name: e.target.value }))} />
+              <div className="flex items-center justify-between min-h-[44px]"><span className="text-ink">Taxable</span><Toggle checked={catEdit.taxable} onChange={() => setCatEdit(c => ({ ...c, taxable: !c.taxable }))} /></div>
+              <div className="flex gap-2 justify-end">
+                <Button variant="outlined" onClick={() => setCatEdit(null)}>Cancel</Button>
+                <Button loading={catBusy} disabled={!catEdit.name.trim()} onClick={async () => {
+                  setCatBusy(true);
+                  try {
+                    const id = selectedCategory.id || selectedCategory._id;
+                    await pricebookApi.updateCategory(id, { name: catEdit.name.trim(), taxable: catEdit.taxable });
+                    setSelectedCategory(sc => ({ ...sc, name: catEdit.name.trim(), taxable: catEdit.taxable }));
+                    setCatEdit(null); refetchCats(); showSnack('Category saved', 'success');
+                  } catch (err) { showSnack(err?.response?.data?.error || 'Could not save the category', 'error'); }
+                  finally { setCatBusy(false); }
+                }}>Save</Button>
+              </div>
+            </div>)}
+          </Modal>
+          <Modal isOpen={catDelete} onClose={() => setCatDelete(false)} title="Delete Category?">
+            <p className="text-sm text-ink mb-4">"{selectedCategory?.name}" and all its items will be removed.</p>
+            <div className="flex gap-2 justify-end">
+              <Button variant="outlined" onClick={() => setCatDelete(false)}>Cancel</Button>
+              <Button variant="danger" loading={catBusy} onClick={async () => {
+                setCatBusy(true);
+                try {
+                  await pricebookApi.deleteCategory(selectedCategory.id || selectedCategory._id);
+                  setCatDelete(false); setSelectedCategory(null); refetchCats(); showSnack('Category deleted', 'success');
+                } catch (err) { showSnack(err?.response?.data?.error || 'Could not delete the category', 'error'); }
+                finally { setCatBusy(false); }
+              }}>Delete</Button>
+            </div>
+          </Modal>
           {/* Item search within category */}
           <div className="relative mb-4">
             <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
