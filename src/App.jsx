@@ -63,6 +63,7 @@ import Book from './pages/Book';
 import VerbalConsent from './pages/VerbalConsent';
 import Leads from './pages/Leads';
 import LiveMap from './pages/LiveMap';
+import Account from './pages/Account';
 import NotificationsPage from './pages/Notifications';
 
 const queryClient = new QueryClient({
@@ -97,6 +98,7 @@ export default function App() {
               {/* Protected routes */}
               <Route element={<ProtectedRoute />}>
                 <Route path="/live-map" element={<Wrap><LiveMap /></Wrap>} />
+                <Route path="/account" element={<Wrap><Account /></Wrap>} />
                 <Route element={<Layout />}>
                   <Route path="/dashboard" element={<Wrap><Dashboard /></Wrap>} />
                   <Route path="/jobs" element={<Wrap><Jobs /></Wrap>} />

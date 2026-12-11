@@ -22,7 +22,7 @@ const LEVEL_LABELS = { none: 'None', view: 'View', edit_self: 'Edit (self)', ful
 
 export default function UserManagement() {
   const navigate = useNavigate()
-  const { can } = useAuth()
+  const { can, user: me } = useAuth()
   const [users, setUsers] = useState([])
   const [loading, setLoading] = useState(true)
   const [showForm, setShowForm] = useState(false)
@@ -40,7 +40,8 @@ export default function UserManagement() {
 
   async function fetchUsers() {
     try {
-      const r = await usersApi.list()
+      // QA#126: include people who removed themselves from the team, so they can be seen and rejoin.
+      const r = await api.get('/users', { params: { include_off_team: true } })
       setUsers(r.data || [])
     } catch { }
     finally { setLoading(false) }
@@ -113,7 +114,9 @@ export default function UserManagement() {
       if (editingUser) {
         await api.put(`/users/${editingUser.id}`, {
           first_name: form.first_name, last_name: form.last_name,
-          email: form.email, phone: form.phone, role: form.role,
+          email: form.email, phone: form.phone,
+          // QA#126: the owner row is editable by the owner; its role is not (server accepts no 'owner').
+          ...(editingUser.role !== 'owner' ? { role: form.role } : {}),
           permissions,
           ...(form.password ? { password: form.password } : {}),
         })
@@ -155,6 +158,19 @@ export default function UserManagement() {
         msg: err.response?.data?.error || 'Failed to deactivate',
         type: 'error'
       })
+    }
+  }
+
+  // QA#126 (David's 78): anyone can remove THEMSELVES from the team, or rejoin. The login stays.
+  const [leaveConfirm, setLeaveConfirm] = useState(false)
+  async function setOnTeam(onTeam) {
+    try {
+      await api.put('/auth/me/team', { on_team: onTeam })
+      setLeaveConfirm(false)
+      setSnack({ msg: onTeam ? 'You are back on the team' : 'You were removed from the team. Your login still works.', type: 'success' })
+      fetchUsers()
+    } catch (err) {
+      setSnack({ msg: err.response?.data?.error || 'Could not update your team membership', type: 'error' })
     }
   }
 
@@ -215,6 +231,10 @@ export default function UserManagement() {
                 {u.is_active === false && (
                   <Badge status="inactive" label="Inactive" className="flex-shrink-0" />
                 )}
+                {u.on_team === false && (
+                  <Badge status="inactive" label="Not on team" className="flex-shrink-0" />
+                )}
+                {me?.id === u.id && <span className="text-xs text-muted flex-shrink-0">(you)</span>}
               </div>
               <div className="text-sm text-muted truncate">
                 {u.email}{u.phone ? ` · ${u.phone}` : ''}
@@ -223,7 +243,19 @@ export default function UserManagement() {
             <span className={`px-2 py-1 rounded-full text-xs font-medium ${roleColors[u.role] || roleColors.technician}`}>
               {u.role}
             </span>
-            {u.role !== 'owner' && (
+            {/* QA#126: your own row (owner included) has Edit and Leave / Rejoin team. */}
+            {me?.id === u.id && (
+              <>
+                <button onClick={() => openEdit(u)} title="Edit my details"
+                  className="text-muted hover:text-blue px-2 min-h-[44px] min-w-[44px] flex items-center justify-center">
+                  ✏️
+                </button>
+                {u.on_team === false
+                  ? <Button variant="outlined" onClick={() => setOnTeam(true)}>Rejoin team</Button>
+                  : <Button variant="outlined" onClick={() => setLeaveConfirm(true)}>Leave team</Button>}
+              </>
+            )}
+            {u.role !== 'owner' && me?.id !== u.id && (
               u.is_active === false ? (
                 <button onClick={() => handleReactivate(u)} title="Reactivate"
                   className="text-muted hover:text-blue px-2 min-h-[44px] min-w-[44px] flex items-center justify-center">
@@ -248,6 +280,15 @@ export default function UserManagement() {
           <div className="text-center py-12 text-muted">No team members yet</div>
         )}
       </div>
+
+      {/* Leave team (QA#126) */}
+      <Modal isOpen={leaveConfirm} onClose={() => setLeaveConfirm(false)} title="Leave the team?">
+        <p className="text-sm text-ink mb-4">You will no longer show as a team member or technician, and jobs can't be assigned to you. Your login, email, password and access stay the same. You can rejoin at any time.</p>
+        <div className="flex gap-2 justify-end">
+          <Button variant="outlined" onClick={() => setLeaveConfirm(false)}>Cancel</Button>
+          <Button variant="danger" onClick={() => setOnTeam(false)}>Leave team</Button>
+        </div>
+      </Modal>
 
       {/* Add/Edit Modal */}
       <Modal

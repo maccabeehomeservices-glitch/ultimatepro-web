@@ -5,6 +5,7 @@ import {
   UpDashboard, UpJobs, UpCustomers, UpPhone, UpMore, UpBell, UpCalendar, UpEstimate, UpCard,
 } from './ui/icons';
 import {
+  UserCircle,
   Receipt,
   BarChart2,
   CreditCard,
@@ -38,6 +39,7 @@ const moreItems = [
   { to: '/network', icon: Handshake, label: 'Network' },
   { to: '/inventory', icon: Truck, label: 'Inventory' },
   { to: '/settings', icon: Settings, label: 'Settings', section: 'team_settings' },
+  { to: '/account', icon: UserCircle, label: 'My Account' },   // QA#126: everyone
 ];
 
 export default function BottomNav() {

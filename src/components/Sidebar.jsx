@@ -142,9 +142,9 @@ export default function Sidebar({ collapsed = false, onToggle }) {
       {/* User section */}
       {collapsed ? (
         <div className="p-3 border-t border-white/10 flex flex-col items-center gap-2">
-          <div title={userName}>
+          <NavLink to="/account" title={`${userName} (My Account)`} aria-label="My Account">
             <Avatar name={userName} size="sm" color="#2D6FC2" />
-          </div>
+          </NavLink>
           <button
             onClick={logout}
             className="p-2 rounded-md text-pearl/60 hover:text-pearl hover:bg-[#1D1D24] transition-colors"
@@ -156,7 +156,7 @@ export default function Sidebar({ collapsed = false, onToggle }) {
         </div>
       ) : (
         <div className="p-4 border-t border-white/10">
-          <div className="flex items-center gap-3 mb-3">
+          <NavLink to="/account" className="flex items-center gap-3 mb-3" title="My Account">
             <Avatar name={userName} size="sm" color="#2D6FC2" />
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium text-pearl truncate">
@@ -164,7 +164,7 @@ export default function Sidebar({ collapsed = false, onToggle }) {
               </p>
               <p className="text-xs text-pearl/40 truncate">{user?.email}</p>
             </div>
-          </div>
+          </NavLink>
           <button
             onClick={logout}
             className="flex items-center gap-2 w-full text-sm text-pearl/60 hover:text-pearl py-2 transition-colors"
