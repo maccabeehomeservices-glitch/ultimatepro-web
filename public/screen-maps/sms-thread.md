@@ -167,3 +167,7 @@ Both surfaces: `GET /sms/conversations/:id/messages` with the `conversation_id` 
 
 ## 2026-12-11 batch
 - **QA#79 FIXED (Android):** stored timestamps are shown in the phone's zone (util formatLocalInstant) instead of raw UTC slices: call log, Second Chance call date, SMS thread times, customer Jobs tab (job zone), History tab (job zone), timesheet clock in/out, network since/completed, payroll bonus date, restock request dates, estimate/invoice signed, deposit collected/paid. VERIFIED: Android call log shows local times (Aug 14, 11:28 PM).
+
+## 2026-12-11 batch (G5)
+- **QA#80 FIXED (Android):** the thread header comes from the thread response (GET /sms/conversations/:id/messages returns { conversation, messages }), so it shows the contact instead of "Messages". VERIFIED (+19125550123).
+- **QA#83 FIXED (Android):** the Messages list reloads on resume, so the unread badge clears after Back (web re-fetches on mount). Mark-read stays a side effect of GET on the server (both apps rely on it).

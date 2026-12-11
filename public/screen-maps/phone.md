@@ -167,3 +167,8 @@ Web Phone now mirrors Android: tabs Call Log (default) / Messages / CSR Stats / 
 
 ## 2026-12-11 batch
 - **QA#79 FIXED (Android):** stored timestamps are shown in the phone's zone (util formatLocalInstant) instead of raw UTC slices: call log, Second Chance call date, SMS thread times, customer Jobs tab (job zone), History tab (job zone), timesheet clock in/out, network since/completed, payroll bonus date, restock request dates, estimate/invoice signed, deposit collected/paid. VERIFIED: Android call log shows local times (Aug 14, 11:28 PM).
+
+## 2026-12-11 batch (G5)
+- **QA#77 FIXED (Android):** SecondChanceStats now reads new_count/called_count/booked_count/lost_count (total, booked and recovery computed, same as web secondChanceSummary); the Second Chance tabs load their own status from GET /phone/second-chance?status= (it returns one status at a time, so Called/Booked/Lost were always empty); banner uses the total like web. Web already has the Second Chance page (/phone/second-chance, Dec 5). Staging has no leads, so only zeros could be checked.
+- **QA#76 / QA#17 VERIFIED (Android):** CSR counts parse the string COUNTs (asInt) and avatars show first+last initials (HH, DO, TT). Staging has no calls, so counts are 0 on server and app.
+- **QA#81 / QA#82 / QA#14 VERIFIED (web, Dec 5 rebuild):** call log shows name or formatted number, duration and date; messages list falls back to the formatted number and shows dates (formatWhen).

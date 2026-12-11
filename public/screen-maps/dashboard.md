@@ -213,3 +213,5 @@
 
 ## 2026-12-11 batch (G3)
 - **QA#115 FIXED (web):** Active Techs lists only techs with a recent ping (same rule as Android). VERIFIED: no tech online, strip empty.
+
+- **QA#78 FIXED (Android):** 2nd Chance tile reads second_chance.total (server field, same as web); was new_count (never sent), always 0.
