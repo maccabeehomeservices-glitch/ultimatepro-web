@@ -247,3 +247,6 @@
 - **QA#108 FIXED:** web Capture Signature only at draft/sent and Send Receipt hidden once receipt_sent (Android rules), VERIFIED on paid INV-00032 (no Capture Signature, Send Receipt shown since receipt_sent=false); Android Add Item keeps sku and discount_pct (new and existing rows; they were dropped on every add). Code check for Android.
 - **QA#109 FIXED (Android):** picking ScanPay QR no longer calls the legacy GET /invoices/:id/scanpay-qr (it saved an unusable /pay/invoice URL and its result was unused); Generate QR label without an em dash.
 - **QA#33:** Android Charge Payment shows for every unpaid status (code check; VERIFIED the button on an unpaid invoice). QA#3, QA#6, QA#64/QA#7/QA#15 were VERIFIED 2026-12-05.
+
+## 2026-12-11 batch (G8)
+- See estimate-builder.md "tax by job address": invoice Tax card (Add tax / Remove tax), convert inherits, added items taxed when tax is on.

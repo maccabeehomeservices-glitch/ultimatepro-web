@@ -9,6 +9,7 @@ import { useSnackbar } from '../components/ui/Snackbar';
 import { useAuth } from '../hooks/useAuth';
 import { format } from 'date-fns';
 import SignaturePad from '../components/SignaturePad';
+import InvoiceTaxCard from '../components/InvoiceTaxCard';
 
 function formatCurrency(v) {
   return '$' + Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -618,7 +619,7 @@ export default function InvoiceDetail() {
             {/* QA#62: same summary as Android (subtotal, tax, total, deposit, paid, balance). */}
             <div className="mt-3 pt-3 border-t border-hairline space-y-1 text-sm">
               <div className="flex justify-between"><span>Subtotal</span><span>{formatCurrency(invoice.subtotal)}</span></div>
-              <div className="flex justify-between"><span>Tax</span><span>{formatCurrency(invoice.tax_total)}</span></div>
+              <div className="flex justify-between"><span>{invoice.tax_enabled && invoice.tax_area_name ? `Tax, ${invoice.tax_area_name} ${Number(invoice.tax_rate)}%` : 'Tax'}</span><span>{formatCurrency(invoice.tax_total)}</span></div>
             </div>
             <div className="mt-2 pt-2 border-t border-hairline flex justify-between">
               <p className="font-bold">Total</p>
@@ -819,6 +820,8 @@ export default function InvoiceDetail() {
           </div>
         </div>
       )}
+      {/* David's 77: Add tax on the invoice (inherited from the estimate, or set here) */}
+      <InvoiceTaxCard invoice={invoice} onChanged={refetch} />
       {(isPaid || isPartiallyPaid) && !invoice.receipt_sent && (
         <div className="mb-4">
           <Button variant="outlined" onClick={openReceiptModal} className="w-full">

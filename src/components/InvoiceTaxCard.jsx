@@ -1,0 +1,87 @@
+// David's 77 (tax by job address), invoices: an invoice converted from an estimate inherits the
+// estimate's Add tax decision; an invoice made with no estimate gets the same control here. The
+// job's city (else the customer's) picks the tax area; a city in no area gets "Set tax rate".
+// When tax is on, the server taxes every line by the area rule, including items added later.
+import { useState } from 'react';
+import api from '../lib/api';
+import { Card, Button, Input, Modal } from './ui';
+import { useSnackbar } from './ui/Snackbar';
+
+export default function InvoiceTaxCard({ invoice, onChanged }) {
+  const { showSnack } = useSnackbar();
+  const [busy, setBusy] = useState(false);
+  const [lookup, setLookup] = useState(null);   // { city, state } when the city is in no area
+  const [rate, setRate] = useState('');
+  if (!invoice) return null;
+  const locked = ['paid', 'void', 'cancelled'].includes(invoice.status);
+  const on = invoice.tax_enabled === true;
+
+  async function apply(area) {
+    await api.put(`/invoices/${invoice.id}/tax`, area
+      ? { tax_enabled: true, tax_area_name: area.name, tax_rate: Number(area.rate), tax_labor: !!area.labor_taxable }
+      : { tax_enabled: false });
+    onChanged?.();
+  }
+  async function addTax() {
+    setBusy(true);
+    try {
+      const city = invoice.job_city || invoice.cust_city;
+      const state = invoice.job_city ? invoice.job_state : invoice.cust_state;
+      if (!city) { setLookup({ city: '', state: '' }); return; }
+      const r = (await api.get('/company/tax-area', { params: { city, state: state || '' } })).data;
+      if (r?.area) { await apply(r.area); showSnack(`Tax added: ${r.area.name} ${r.area.rate}%`, 'success'); }
+      else { setLookup({ city, state: state || '' }); setRate(''); }
+    } catch (err) { showSnack(err?.response?.data?.error || 'Could not add tax', 'error'); }
+    finally { setBusy(false); }
+  }
+  async function setRateForCity() {
+    setBusy(true);
+    try {
+      const r = (await api.post('/company/tax-areas/quick', { city: lookup.city, state: lookup.state, rate: Number(rate) })).data;
+      await apply(r.area);
+      setLookup(null);
+      showSnack(`${r.area.name} added to your tax areas`, 'success');
+    } catch (err) { showSnack(err?.response?.data?.error || 'Could not set the tax rate', 'error'); }
+    finally { setBusy(false); }
+  }
+  async function remove() {
+    setBusy(true);
+    try { await apply(null); showSnack('Tax removed', 'success'); }
+    catch (err) { showSnack(err?.response?.data?.error || 'Could not remove tax', 'error'); }
+    finally { setBusy(false); }
+  }
+
+  return (
+    <Card className="mb-4">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div className="min-w-0">
+          <p className="text-xs text-muted uppercase font-medium">Tax</p>
+          <p className="text-sm text-ink">
+            {on ? `${invoice.tax_area_name ? invoice.tax_area_name + ' ' : ''}${Number(invoice.tax_rate)}% on materials${invoice.tax_labor ? ' and labor' : ''}`
+              : invoice.tax_enabled === false ? 'No tax on this invoice' : (Number(invoice.tax_total) > 0 ? 'Taxed by line' : 'No tax on this invoice')}
+          </p>
+        </div>
+        {!locked && (
+          on
+            ? <Button variant="outlined" loading={busy} onClick={remove}>Remove tax</Button>
+            : <Button variant="outlined" loading={busy} onClick={addTax}>Add tax</Button>
+        )}
+      </div>
+      <Modal isOpen={!!lookup} onClose={() => setLookup(null)} title="Set tax rate">
+        {lookup && (
+          <div className="space-y-3">
+            <p className="text-sm text-ink">{lookup.city ? `${lookup.city}${lookup.state ? `, ${lookup.state}` : ''} is outside your tax areas.` : 'This invoice has no city, so no tax area matches.'}</p>
+            {lookup.city && (<>
+              <Input label="Tax rate for this city (%)" type="number" value={rate} onChange={e => setRate(e.target.value)} />
+              <p className="text-xs text-muted">It applies to this job and is added to Settings, Tax Areas.</p>
+            </>)}
+            <div className="flex gap-2 justify-end">
+              <Button variant="outlined" onClick={() => setLookup(null)}>Cancel</Button>
+              {lookup.city && <Button loading={busy} disabled={rate === '' || !(Number(rate) >= 0 && Number(rate) <= 100)} onClick={setRateForCity}>Set tax rate</Button>}
+            </div>
+          </div>
+        )}
+      </Modal>
+    </Card>
+  );
+}
