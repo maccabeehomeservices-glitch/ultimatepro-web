@@ -210,3 +210,6 @@
 - **QA pass 2026-12-04 (all OPEN):** QA#78 Android 2nd-Chance always 0; QA#85 "today" KPIs are 30-day counts; QA#115 web Active Techs includes offline techs; QA#27 Android layout/bell badge/"-$0.00".
 
 - **QA part 1, 2026-12-05 (pushed to staging):** QA#27: bell badge on the icon; the blank band above every tab title removed (outer Scaffold insets consumed). VERIFIED on the emulator.
+
+## 2026-12-11 batch (G3)
+- **QA#115 FIXED (web):** Active Techs lists only techs with a recent ping (same rule as Android). VERIFIED: no tech online, strip empty.

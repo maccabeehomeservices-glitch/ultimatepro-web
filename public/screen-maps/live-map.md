@@ -172,3 +172,6 @@ Both surfaces load two feeds: **jobs** `GET /jobs?status=scheduled,en_route,in_p
 - **`GET /gps/live` is a bare array** filtered to techs that pinged within 5 min. **(Out of date 2026-12-04:** it now returns every active technician, with null coords when offline; gps.js:38-67.) Both clients tolerate the shape. Depends on the field app sending `POST /gps/ping`, **UNVERIFIED** here whether/how often the tech app pings.
 - **Silent pin drops:** jobs with neither coords nor a geocodable address, and failed geocodes, are dropped without a user-visible message on both surfaces.
 - **QA pass 2026-12-04 (OPEN):** QA#115 web job InfoWindow shows "No customer" and the web tech count includes offline techs.
+
+## 2026-12-11 batch (G3)
+- **QA#115 FIXED (web):** job pin shows the customer name; Techs (N) counts only techs with a ping in the last 5 minutes; refresh every 15 s like Android. VERIFIED: Techs (0) with no tech online. Tech pin now has View Job when the tech has a current job (Open tech from pin).

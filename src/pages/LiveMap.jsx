@@ -95,7 +95,7 @@ export default function LiveMap() {
           <div style="min-width:200px;font-family:system-ui;padding:4px">
             <div style="font-weight:700;font-size:14px;margin-bottom:4px">${job.job_number || ''}</div>
             <div style="font-size:13px;margin-bottom:2px">${job.title || 'Untitled'}</div>
-            <div style="font-size:12px;color:#666;margin-bottom:4px">${job.customer_name || 'No customer'}</div>
+            <div style="font-size:12px;color:#666;margin-bottom:4px">${([job.cust_first, job.cust_last].filter(Boolean).join(' ') || job.customer_name) || 'No customer'}</div>
             <div style="display:inline-block;padding:2px 8px;border-radius:12px;font-size:11px;font-weight:600;color:white;background:${color}">
               ${statusLabel(job.status)}
             </div>
@@ -167,6 +167,7 @@ export default function LiveMap() {
             <div style="font-size:12px;color:#666;margin-top:2px">
               ${tech.current_job_title || 'Available'}
             </div>
+            ${tech.current_job_id ? `<div style="margin-top:8px"><a href="/jobs/${tech.current_job_id}" style="color:#1A73E8;font-size:12px;font-weight:600;text-decoration:none">View Job →</a></div>` : ''}
           </div>`);
         infoWindowRef.current.open(map, marker);
       });
@@ -188,11 +189,11 @@ export default function LiveMap() {
     return () => document.removeEventListener('click', handleClick);
   }, [navigate]);
 
-  // Auto-refresh every 30 seconds
+  // Auto-refresh every 15 seconds (same as Android; QA#115)
   useEffect(() => {
     const interval = setInterval(() => {
       fetchData().catch(() => {});
-    }, 30000);
+    }, 15000);
     return () => clearInterval(interval);
   }, []);
 
@@ -207,7 +208,7 @@ export default function LiveMap() {
         <div className="flex items-center gap-2 text-xs">
           <span className="flex items-center gap-1">
             <span className="w-3 h-3 rounded-full bg-blue inline-block" />
-            Techs ({techs.length})
+            Techs ({techs.filter(t => t.lat != null && t.lng != null).length})
           </span>
           <span className="flex items-center gap-1">
             <span className="w-3 h-3 rounded-full bg-amber-500 inline-block" />

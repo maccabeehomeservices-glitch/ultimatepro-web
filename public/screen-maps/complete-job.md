@@ -179,3 +179,6 @@ Android: dedicated screen loads job summary + (partner jobs) builds a live split
 - **Authority seam (forward-compat):** `canApproveEarnings(user, job)` in `backend/middleware/auth.js` is the SINGLE authority for releasing earnings. v1 body = `['owner','admin'].includes(user.role)`. It is commented as the seam where the future granular per-actor `approve_earnings` permission plugs in (swap the body, signature already takes `job`). Do NOT inline role checks elsewhere for earnings approval. Framed as a capability, not a role, in naming + UI.
 
 - **QA part 1, 2026-12-05 (pushed to staging):** QA#66: Android sends parts 0 on No Parts (web parity). Fixed in code, not tested live (writes money records).
+
+## 2026-12-11 batch (G3)
+- **QA#105 FIXED:** both apps show the server message after completing (held = awaiting full payment).

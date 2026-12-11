@@ -226,3 +226,6 @@ The form's **fields** are inventoried at the bottom (they don't each call a rout
 - **P2.19 — arrival windows (2026-07-07, both platforms).** Optional "Arrival window end" time next to the scheduled time (web `JobForm.jsx` `scheduled_end_time`; Android `JobFormScreen` `schedEndTime` + its own TimePicker, enabled once a start time is set). On save, both send `scheduled_end_local` (a wall-clock, only when date+start+end all set); the backend tz-converts it with the SAME zone as start (`routes/jobs.js`). `scheduled_start` stays the canonical sort/filter key; end NULL = exact-time job (unchanged). The schedule preview shows "8:00 AM – 10:00 AM".
 
 - **QA part 1, 2026-12-05 (pushed to staging):** QA#67 (Android Save & Send notifies roster tech OR team member, edit mode, after dup check) and QA#100 (web sends both) fixed in code, not tested live (would text the tech). QA#68: web stages the parsed customer and creates it at Save (VERIFIED: no customer created by parsing).
+
+## 2026-12-11 batch (G3)
+- **QA#101 FIXED (web):** the form no longer sends description = notes, so editing a job keeps its description (Android sends notes only). notify_sms/email/push in the save body are unused by POST /jobs on both apps; the tech is notified by the separate notify-tech call after Save & Send (by design, both apps).

@@ -693,3 +693,12 @@ Each action carries: label · section · actors · purpose · visibility · prec
 
 ## 2026-12-11 batch
 - **QA#106 FIXED:** History tab dates (past jobs, estimates, invoices, notes) show in the job's time zone on both apps (web formatInJobZone, Android formatJobInstant with the job zone). Was UTC slices on Android and browser-local on web.
+
+## 2026-12-11 batch (G3)
+- **QA#102 FIXED (web):** Add Parts and Charge Payment hidden on archived/cancelled jobs (Android rule). VERIFIED on DEMO-J-013 (cancelled).
+- **QA#103 FIXED (web):** Arrived asks first ("Mark as Arrived?", same text as Android); reminder selector only when the job has a date and the reminder has not gone (Android rule). VERIFIED: JOB-00022 (no date) has no selector. Arrived confirm checked in code only (no en-route job; confirming texts the customer).
+- **QA#104 FIXED (Android):** Archive icon only for full jobs permission and not on archived jobs (web rule); a refused archive shows the server error. VERIFIED owner sees "Archive job".
+- **QA#105 FIXED (both):** dispatch confirm names the customer (cust_first/cust_last). VERIFIED ("Dispatch tech to E2E-Cust-906001 Loop?"). Complete shows the server message ("Job marked complete, awaiting full payment" when held, "earnings pending review"); messages no longer use em dashes. Code check only (completing can text the customer).
+- **QA#97 FIXED (Android):** Received from partners keeps the other filters (server ANDs partner_view with them), same as web.
+- **QA#99 FIXED (Android):** job cards show the roster tech when there is no app-user tech. VERIFIED (Tina Tech on roster jobs).
+- **QA#41:** VERIFIED 2026-12-05 (partner toggles); the real send is not run (it notifies the partner).

@@ -253,7 +253,10 @@ export default function Dashboard() {
   const secondChance    = raw?.second_chance?.total || 0;
 
   const activeJobs  = jobsData?.jobs  || (Array.isArray(jobsData) ? jobsData : []);
-  const activeTechs = gpsData?.techs  || gpsData?.technicians || (Array.isArray(gpsData) ? gpsData : []);
+  // QA#115: /gps/live lists every active technician; "active" here = has a ping in the last
+  // 5 minutes (lat/lng present), same as Android.
+  const activeTechs = (gpsData?.techs  || gpsData?.technicians || (Array.isArray(gpsData) ? gpsData : []))
+    .filter(t => t.lat != null && t.lng != null);
   const dueSoon     = dueSoonData?.memberships || (Array.isArray(dueSoonData) ? dueSoonData : []);
 
   async function handleParseTicket() {

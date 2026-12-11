@@ -142,7 +142,7 @@ export default function Calendar() {
                   <div className="flex items-center justify-between">
                     <div>
                       <p className="font-medium text-ink text-sm">{job.title || job.job_title}</p>
-                      <p className="text-xs text-muted">{job.customer_name || job.customer?.name}</p>
+                      <p className="text-xs text-muted">{([job.cust_first, job.cust_last].filter(Boolean).join(' ') || job.customer_name) || job.customer?.name}</p>
                       {/* P2.19: scheduled time / arrival window */}
                       {job.scheduled_start && (
                         <p className="text-xs text-blue font-medium">

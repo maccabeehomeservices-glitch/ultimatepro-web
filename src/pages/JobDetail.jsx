@@ -172,6 +172,7 @@ export default function JobDetail() {
   const [ccFeePaidBy, setCcFeePaidBy]             = useState('split');  // sender|receiver|split
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [arriving, setArriving]             = useState(false);
+  const [showArrivedConfirm, setShowArrivedConfirm] = useState(false); // QA#103
 
   // Profit allocation override
   const [showProfitModal, setShowProfitModal]               = useState(false);
@@ -427,9 +428,9 @@ export default function JobDetail() {
             ...(completionNotes ? { notes: completionNotes } : {}),
           }
         : (completionNotes ? { notes: completionNotes } : {});
-      await jobsApi.complete(id, body);
+      const res = await jobsApi.complete(id, body);
       setShowComplete(false);
-      showSnack('Job completed!', 'success');
+      showSnack(res?.data?.message || res?.message || 'Job completed', 'success');
       refetch();
     } catch (err) { showSnack(err.response?.data?.error || 'Failed to complete job', 'error'); }
     finally { setCompleting(false); }
@@ -809,7 +810,7 @@ export default function JobDetail() {
           )}
           {/* Arrived icon — when en_route */}
           {jobData.status === 'en_route' && (
-            <button onClick={handleArrived} disabled={arriving} title="Mark Arrived"
+            <button onClick={() => setShowArrivedConfirm(true)} disabled={arriving} title="Mark Arrived"
               className="p-2 rounded-xl hover:bg-green-50 min-h-[44px] min-w-[44px] flex items-center justify-center text-green-600 disabled:opacity-50">
               <CheckCircle size={18} />
             </button>
@@ -920,6 +921,7 @@ export default function JobDetail() {
             {/* Section 3: Compact reminder + schedule row */}
             <Card>
               <div className="flex items-center gap-3 flex-wrap">
+                {jobData.scheduled_start && !jobData.reminder_sent_at && (
                 <div className="flex items-center gap-2 flex-1 min-w-[180px]">
                   <span className="text-base">🔔</span>
                   <select value={reminderMethod} onChange={handleReminderChange}
@@ -927,6 +929,7 @@ export default function JobDetail() {
                     {REMINDER_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
                   </select>
                 </div>
+                )}
                 <div className="flex items-center gap-2 flex-1 min-w-[180px]">
                   <span className="text-base">📅</span>
                   {jobData.scheduled_start ? (
@@ -1332,6 +1335,7 @@ export default function JobDetail() {
               ) : (
                 <p className="text-sm text-muted text-center py-3 bg-background rounded-xl mb-3">No parts added</p>
               )}
+              {!isDeletedOrCancelled && (
               <div className="flex gap-3">
                 <Button
                   variant="ghost"
@@ -1348,6 +1352,7 @@ export default function JobDetail() {
                   </Button>
                 )}
               </div>
+              )}
             </div>
 
             {/* Section 13: Bottom action row.
@@ -1655,7 +1660,18 @@ export default function JobDetail() {
             <Button loading={mutating} onClick={handleDispatch}>Dispatch</Button>
           </>
         }>
-        <p className="text-ink">Dispatch tech to {jobData.customer_name || 'the customer'}? They will receive an ETA notification.</p>
+        <p className="text-ink">Dispatch tech to {[jobData.cust_first, jobData.cust_last].filter(Boolean).join(' ') || jobData.customer_name || 'the customer'}? They will receive an ETA notification.</p>
+      </Modal>
+
+      {/* Arrived (QA#103: confirm first, same text as Android) */}
+      <Modal isOpen={showArrivedConfirm} onClose={() => setShowArrivedConfirm(false)} title="Mark as Arrived?"
+        footer={
+          <>
+            <Button variant="outlined" onClick={() => setShowArrivedConfirm(false)}>Cancel</Button>
+            <Button variant="success" loading={arriving} onClick={async () => { await handleArrived(); setShowArrivedConfirm(false); }}>Arrived</Button>
+          </>
+        }>
+        <p className="text-ink">This will notify {[jobData.cust_first, jobData.cust_last].filter(Boolean).join(' ') || 'the customer'} that you have arrived and update the job status to In Progress.</p>
       </Modal>
 
       {/* Send To */}

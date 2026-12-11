@@ -576,7 +576,6 @@ export default function JobForm() {
       customer_id: form.customer_id || null,
       type,
       notes: form.notes?.trim() || null,
-      description: form.notes?.trim() || null,
       address: form.address?.trim() || null,
       city:    form.city?.trim()    || null,
       state:   toStateAbbr(form.state?.trim()) || null,
