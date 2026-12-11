@@ -208,3 +208,9 @@
 - **QA#117 FIXED (web):** the + button shows only with customers edit permission (same as the empty-state button); the form needs only a first name, same as Android and the server.
 - **QA#74 FIXED (Android):** Load more pages through customers 50 at a time (page/total from GET /customers), same as web. Not exercised live: staging has 39 customers (one page).
 - **QA#34:** VERIFIED earlier (2026-12-05).
+
+## 2026-12-11 batch (G7): Leads (QA#84, no Atlas page of its own)
+- **Server:** leads keep company and address (migration 0050); POST /leads/:id/convert copies the address to the new customer.
+- **Android (new):** More > Sales > Leads: status filter chips (All, New, Contacted, Qualified, Proposal, Won, Lost), add / edit dialog (name, phone, email, company, address, source, status, value, notes), delete with confirm, Convert (server convert, then the customer opens). VERIFIED: lead created with company/address shows (QA84 Co, (555) 010-8484, $250.00); Convert made customer QA84 Lead with 84 Lead St, lead won, customer screen opened.
+- **Web:** Convert to Job calls the server convert first (customer created, lead won), then opens New Job with that customer picked and the lead prefilled. VERIFIED: QA84 Web Lead won, New Job opened with 85 Lead St.
+- **Test data on staging:** customers QA84 Lead and QA84 Web Lead (customers are permanent).

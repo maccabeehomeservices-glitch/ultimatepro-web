@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { leadsApi, formatDate, formatMoney } from '../lib/api'
+import api, { leadsApi, formatDate, formatMoney } from '../lib/api'
 import { useNavigate } from 'react-router-dom'
 import Modal from '../components/ui/Modal'
 import { Button } from '../components/ui'
@@ -111,9 +111,21 @@ export default function Leads() {
     } catch { }
   }
 
-  function convertToJob(lead) {
+  // QA#84: convert through the server first (creates the customer, marks the lead won, same
+  // as Android), then open New Job with that customer picked.
+  async function convertToJob(lead) {
+    let customer = null;
+    try {
+      const r = await api.post(`/leads/${lead.id}/convert`);
+      customer = r.data?.customer || null;
+      fetchLeads();
+    } catch (err) {
+      // already converted (won) leads fall through to a plain prefilled New Job
+      if (err?.response?.status !== 400) return;
+    }
     navigate('/jobs/new', {
       state: {
+        ...(customer ? { customer: { id: customer.id, name: [customer.first_name, customer.last_name].filter(Boolean).join(' ') } } : {}),
         parsedData: {
           customer_name: lead.name,
           phone: lead.phone,
