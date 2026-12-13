@@ -251,3 +251,6 @@
 
 ## 2026-12-13 permissions build (David, batch 2)
 - Settings stays behind team_settings view. Office manager has team_settings full but not invite_team (Team writes) or company_payments (QuickBooks connect/sync). Dispatcher has team_settings view (sees the team list, no Add).
+
+## 2026-12-13 batch 1
+- New Settings entry Payment Methods (web /settings/payment-methods): see payments.md. Ailot holds Auto dispatch: see automation.md.

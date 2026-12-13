@@ -229,3 +229,6 @@ The form's **fields** are inventoried at the bottom (they don't each call a rout
 
 ## 2026-12-11 batch (G3)
 - **QA#101 FIXED (web):** the form no longer sends description = notes, so editing a job keeps its description (Android sends notes only). notify_sms/email/push in the save body are unused by POST /jobs on both apps; the tech is notified by the separate notify-tech call after Save & Send (by design, both apps).
+
+## 2026-12-13 batch 1 + batch 3
+- Assign Technician has "Auto dispatch" (Save starts offers from the Ailot list); a job made from Paste Ticket sends from_paste. Notes have the mic; leaving with unsaved changes asks first.

@@ -255,3 +255,12 @@
 ## 2026-12-11 batch (G6)
 - **QA#88 FIXED:** bonuses and deductions can be deleted when not paid / not applied (server refuses otherwise): web Team report rows have Delete with a confirm; Android tech report rows have a delete icon with a confirm (DELETE /payroll/bonuses/:id, /payroll/deductions/:id). VERIFIED on web (test $1 bonus for Tess Tech created and deleted). Android: code check (Tess has no card in the period on the overview).
 - **QA#88 web pages:** bonuses, deductions, reimbursements, simulator, job report and P&L exist on web since 2026-12-05 (d920bf7) and open with no errors. Export CSV stays web only (Android has PDF/send).
+
+## 2026-12-13 batch 1 (David's 85, 86, 88, 90, 92, 93, 94)
+- ONE split for payroll, reports and the simulator (backend utils/split.js), Uleadz math checked against Uleadz's own Technician + JobSource reports for a TEST job: net = collected - company parts - tech parts - card fees; source % and tech % both on net; tech gets tech-paid parts back; roster techs/partners always deduct; team members per profile.
+- Team pay setup (TechPaySettingsModal / Android TechPaySettingsScreen): Commission only, Hourly, Hourly plus commission, Salary, Salary plus commission; salary + pay period; "take off Parts / Card fees" switches. Salary added per date range in GET /payroll/summary (salary_amount).
+- 86: no "pending review"; a closed job posts at once; every later change (payments, parts, edits, status) re-posts.
+- 88: statements show the rate the job used, "(overridden)" on overrides; profile rate unchanged. 90: Tech Balance Sheet uses who collected (payments.collected_by) and tech-paid parts.
+- 92: per-job Paid / Unpaid (POST /payroll/earnings/job/:jobId/paid, Approve and pay out), "Paid, more owed" when a paid job changed later; payroll cards show "All time unpaid" (GET /payroll/unpaid); range Mark paid can target a roster tech.
+- 94: Profit Simulator inputs: total, company parts, tech parts, paid by (method fee), hours, team or roster tech, job source (list), override source/tech %; same split.
+- Verified on staging (qa/money.js all PASS).

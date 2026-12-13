@@ -250,3 +250,7 @@
 
 ## 2026-12-11 batch (G8)
 - See estimate-builder.md "tax by job address": invoice Tax card (Add tax / Remove tax), convert inherits, added items taxed when tax is on.
+
+## 2026-12-13 batch 1 + batch 3
+- Record payment: only the company's enabled methods; "Who collected the money" (Tech / Company).
+- Notes editable at any time (signed or paid too), save on their own (PATCH /invoices/:id/notes), top toast, mic adds text on top.

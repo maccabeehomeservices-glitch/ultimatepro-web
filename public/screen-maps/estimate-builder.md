@@ -357,3 +357,6 @@
 - **Not run live:** convert inheritance (needs a signed estimate; code check). PDFs and the sign page still label tax from the line rates ("Tax (6%)"), not the area name.
 - **Staging data:** area "QA Hampton Roads" (6%, Norfolk + Chesapeake VA) left; Suffolk area removed; EST-00027 and DEMO-I-003 restored to no tax.
 - **2026-12-11 follow-up:** convert inheritance VERIFIED (EST-00020 with QA Hampton Roads 6% converted to INV-00033: tax_enabled/area/rate/labor copied; an added $100 material was taxed $6.00). PDF and public sign page label "Tax, <area> N%" when the document stores an area. No city on the job or customer: pick an existing area or type a rate for that document only (both apps, estimate and invoice). A tax change on a signed invoice clears the signature and drops signed to sent (same as an item edit). States count only as 2-letter codes. Test data: INV-00033 (from EST-00020).
+
+## 2026-12-13 batch 3 (David's 80, 81f)
+- Notes have the mic (spoken text on top). Save shows the small top toast; leaving with unsaved changes asks first. On the estimate screen, notes are editable at any time (signed too) and save on their own (PATCH /estimates/:id/notes); deposit uses the company's enabled methods + Who collected.

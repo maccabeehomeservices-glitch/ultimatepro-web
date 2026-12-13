@@ -149,3 +149,8 @@ _2026-12-04 line refs: estimates.js:723; jobs.js:516, 924, 1011 (status map), 14
 
 ## 2026-12-11 batch (G7)
 - **Web labels FIXED (Dec 5 rule editor):** web trigger list = Android AILOT_TRIGGERS (the fired events) with the same legacy labels; the wrong estimate_signed/create_invoice maps are gone. Still open (old, server design): executeRule does not use type or dispatch_logic.
+
+## 2026-12-13 batch 1 (David's 84): Auto dispatch card in Ailot
+- One screen (web AutoDispatchCard, Android AilotScreen): summary line, on/off, which jobs (all new / chosen sources; spam and test always skipped), ordered list of team members, roster techs and partners (role tag, drag/up/down, Sort by name, Add everyone in the default order team > roster > partners), service area per person (Everywhere / Google cities / zip + miles), In order / Closest first / Everyone at once, minutes per person (give-up = minutes x people), optional skip busy. GET/PUT /company/auto-dispatch.
+- Runs for new jobs from sources and Paste Ticket (from_paste) when on, or a job whose tech picker says Auto dispatch (create or edit). ONE offer system (job_offers): roster techs by text (Accept/Reject), team members by push + text + in-app (Job offers for you on the dashboard, GET /jobs/offers/mine, POST /jobs/offers/:id/respond), partners by their office in-app. A reject moves on at once; expiry moves on (cron); after the last person the office is told and the job is marked Nobody accepted.
+- Verified on staging (qa/dispatch84.js, dispatch-expiry.js).
