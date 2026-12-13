@@ -102,10 +102,18 @@ export function AuthProvider({ children }) {
 
   // can(section, level): true if the user's resolved level for `section` meets or
   // exceeds `level`. Null-safe (returns false if permissions_resolved is missing).
-  // Phase 3a-0: available for UI gating; nothing is hidden yet.
+  // The server enforces the same model (backend utils/permissions.js); screens hide what it refuses.
   function can(section, level) {
     const lvl = user?.permissions_resolved?.[section];
     return (RANK[lvl] ?? 0) >= (RANK[level] ?? 0);
+  }
+  // canDo(switch): an on/off permission (refunds, reopen_jobs, see_job_source, partners_send ...).
+  function canDo(key) {
+    return user?.permissions_resolved?.toggles?.[key] === true;
+  }
+  // Partners section: any of its three switches opens the Network screen.
+  function canPartners() {
+    return ['partners_send', 'partners_manage', 'partners_settle'].some(canDo);
   }
 
   async function logout() {
@@ -125,7 +133,7 @@ export function AuthProvider({ children }) {
   const isAuthenticated = !!user && !!getToken();
 
   return (
-    <AuthContext.Provider value={{ user, company, loading, login, logout, isAuthenticated, can }}>
+    <AuthContext.Provider value={{ user, company, loading, login, logout, isAuthenticated, can, canDo, canPartners }}>
       {children}
     </AuthContext.Provider>
   );

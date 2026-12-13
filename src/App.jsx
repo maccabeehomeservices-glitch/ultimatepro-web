@@ -4,6 +4,7 @@ import { AuthProvider } from './hooks/useAuth';
 import { SnackbarProvider } from './components/ui/Snackbar';
 import Layout from './components/Layout';
 import ProtectedRoute from './components/ProtectedRoute';
+import JobLink from './pages/JobLink';
 import RequirePermission from './components/RequirePermission';
 import ErrorBoundary from './components/ErrorBoundary';
 
@@ -89,6 +90,8 @@ export default function App() {
               {/* Public routes */}
               <Route path="/login" element={<Login />} />
               <Route path="/register" element={<Register />} />
+              {/* Permissions build: a roster tech's private one-job link (no login). */}
+              <Route path="/j/:token" element={<JobLink />} />
               <Route path="/privacy" element={<Privacy />} />
               <Route path="/terms" element={<Terms />} />
               <Route path="/book" element={<Book />} />
@@ -106,7 +109,10 @@ export default function App() {
                   <Route path="/jobs/:id" element={<Wrap><JobDetail /></Wrap>} />
                   <Route path="/jobs/:id/edit" element={<Wrap><JobForm /></Wrap>} />
                   <Route path="/customers" element={<Wrap><Customers /></Wrap>} />
-                  <Route path="/customers/new" element={<Wrap><CustomerForm /></Wrap>} />
+                  {/* Item 69: adding a customer needs customers 'Own only' or more, like the button. */}
+                  <Route element={<RequirePermission section="customers" level="edit_self" />}>
+                    <Route path="/customers/new" element={<Wrap><CustomerForm /></Wrap>} />
+                  </Route>
                   <Route path="/customers/:id" element={<Wrap><CustomerDetail /></Wrap>} />
                   <Route path="/customers/:id/edit" element={<Wrap><CustomerForm /></Wrap>} />
                   <Route path="/calendar" element={<Wrap><Calendar /></Wrap>} />
@@ -137,7 +143,10 @@ export default function App() {
                     <Route path="/payroll/simulator" element={<Wrap><ProfitSimulator /></Wrap>} />
                   </Route>
                   <Route path="/pricebook" element={<Wrap><Pricebook /></Wrap>} />
-                  <Route path="/network" element={<Wrap><Network /></Wrap>} />
+                  {/* Permissions build: the Network screen needs a Partners switch (server enforces the same). */}
+                  <Route element={<RequirePermission partners />}>
+                    <Route path="/network" element={<Wrap><Network /></Wrap>} />
+                  </Route>
                   <Route path="/inventory" element={<Wrap><Inventory /></Wrap>} />
                   <Route path="/inventory/trucks/:truckId" element={<Wrap><TruckStock /></Wrap>} />
                   <Route path="/inventory/restock-requests" element={<Wrap><RestockRequests /></Wrap>} />

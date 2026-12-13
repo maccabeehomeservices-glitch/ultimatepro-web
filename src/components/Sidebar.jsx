@@ -33,13 +33,13 @@ const navItems = [
   { to: '/reports', icon: BarChart2, label: 'Reports', section: 'reports' },
   { to: '/payroll', icon: CreditCard, label: 'Payroll', section: 'accounting_earnings' },
   { to: '/pricebook', icon: BookOpen, label: 'Pricebook' },
-  { to: '/network', icon: Handshake, label: 'Network' },
+  { to: '/network', icon: Handshake, label: 'Network', partners: true },
   { to: '/inventory', icon: Truck, label: 'Inventory' },
   { to: '/settings', icon: Settings, label: 'Settings', section: 'team_settings' },
 ];
 
 export default function Sidebar({ collapsed = false, onToggle }) {
-  const { user, company, logout, can } = useAuth();
+  const { user, company, logout, can, canPartners } = useAuth();
   const navigate = useNavigate();
   const [unreadCount, setUnreadCount] = useState(0);
 
@@ -112,7 +112,7 @@ export default function Sidebar({ collapsed = false, onToggle }) {
 
       {/* Nav links */}
       <nav className="flex-1 overflow-y-auto py-3">
-        {navItems.filter(item => !item.section || can(item.section, 'view')).map(({ to, icon: Icon, label }) => (
+        {navItems.filter(item => (item.partners ? canPartners() : (!item.section || can(item.section, 'view')))).map(({ to, icon: Icon, label }) => (
           <NavLink
             key={to}
             to={to}

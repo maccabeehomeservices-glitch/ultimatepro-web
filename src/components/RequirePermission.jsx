@@ -6,10 +6,11 @@ import { useAuth } from '../hooks/useAuth';
 // so a page whose data the server would 403 shows a clean denial instead of a broken shell
 // that fires failing fetches. Nav hides the same items via can() — this is the direct-URL
 // defense-in-depth. Renders inside <Layout> so the sidebar/nav stay visible.
-export default function RequirePermission({ section, level = 'view', children }) {
-  const { can } = useAuth();
+export default function RequirePermission({ section, level = 'view', toggle, partners = false, children }) {
+  const { can, canDo, canPartners } = useAuth();
 
-  if (can(section, level)) {
+  const ok = partners ? canPartners() : toggle ? canDo(toggle) : can(section, level);
+  if (ok) {
     return children || <Outlet />;
   }
 

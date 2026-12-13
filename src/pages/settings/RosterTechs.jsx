@@ -1,13 +1,23 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Trash2, Edit } from 'lucide-react';
 import { UpBack, UpPlus } from '../../components/ui/icons';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useGet, useMutation } from '../../hooks/useApi';
-import { Card, LoadingSpinner, EmptyState, Button, Modal, Input } from '../../components/ui';
+import { Card, LoadingSpinner, EmptyState, Button, Modal, Input, Toggle } from '../../components/ui';
+import { useAuth } from '../../hooks/useAuth';
 import { useSnackbar } from '../../components/ui/Snackbar';
 
+// Permissions build (David, 2026-12-13): a roster technician has no login. His screen sets how jobs
+// reach him (text, email, both), whether jobs need Accept/Reject first or go straight out
+// (auto-accept), and the extras his private job link may use. Same as Android RosterTechsScreen.kt.
+const LINK_EXTRAS = [
+  ['job_history', 'See job history'],
+  ['customer_history', 'See customer history'],
+  ['refunds', 'Refunds'],
+];
+const MAP_COLORS = ['#1565C0', '#2E7D32', '#C62828', '#6A1B9A', '#EF6C00', '#00838F', '#AD1457', '#5D4037'];
 function emptyForm() {
-  return { name: '', phone: '', email: '', commission_pct: '', cc_fee_pct: '' };
+  return { name: '', phone: '', email: '', commission_pct: '', cc_fee_pct: '', notify_method: 'sms', offer_mode: 'accept_first', link_perms: {}, map_color: '#2E7D32' };
 }
 
 export default function RosterTechs() {
@@ -22,11 +32,17 @@ export default function RosterTechs() {
   const [deleteTarget, setDeleteTarget] = useState(null);
 
   const techs = data?.techs || data?.technicians || data || [];
+  const { canDo } = useAuth();
+  const canEdit = canDo('invite_team');
+  // Team screen → Add → Roster technician lands here with ?new=1.
+  const [params, setParams] = useSearchParams();
+  useEffect(() => { if (params.get('new') === '1' && canEdit) { openAdd(); setParams({}, { replace: true }); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   function openAdd() { setEditItem(null); setForm(emptyForm()); setModal(true); }
   function openEdit(t) {
     setEditItem(t);
-    setForm({ name: t.name || '', phone: t.phone || '', email: t.email || '', commission_pct: t.commission_pct?.toString() || '', cc_fee_pct: t.cc_fee_pct?.toString() || '' });
+    setForm({ name: t.name || '', phone: t.phone || '', email: t.email || '', commission_pct: t.commission_pct?.toString() || '', cc_fee_pct: t.cc_fee_pct?.toString() || '',
+      notify_method: t.notify_method || 'sms', offer_mode: t.offer_mode || 'accept_first', link_perms: t.link_perms || {}, map_color: t.map_color || '#2E7D32' });
     setModal(true);
   }
 
@@ -36,6 +52,8 @@ export default function RosterTechs() {
 
   async function handleSave() {
     if (!form.name.trim()) { showSnack('Name is required', 'error'); return; }
+    if (form.notify_method !== 'email' && !form.phone.trim()) { showSnack('A phone number is needed to send jobs by text', 'error'); return; }
+    if (form.notify_method !== 'sms' && !form.email.trim()) { showSnack('An email is needed to send jobs by email', 'error'); return; }
     try {
       // Roster % bounds: same caps as Android (commission 0-100, CC fee 0-10).
       const clamp = (v, max) => Math.min(max, Math.max(0, Number(v) || 0));
@@ -72,7 +90,7 @@ export default function RosterTechs() {
           <UpBack size={20} />
         </button>
         <h1 className="text-xl font-bold text-ink flex-1">Roster Technicians</h1>
-        <Button onClick={openAdd}><UpPlus size={16} /> Add</Button>
+        {canEdit && <Button onClick={openAdd}><UpPlus size={16} /> Add</Button>}
       </div>
 
       {loading ? <LoadingSpinner /> : techs.length === 0 ? (
@@ -86,13 +104,16 @@ export default function RosterTechs() {
                   <p className="font-semibold text-ink">{t.name}</p>
                   <p className="text-sm text-muted">{[t.phone, t.email].filter(Boolean).join(' · ')}</p>
                   <p className="text-xs text-muted">Commission: {t.commission_pct || 0}% · CC Fee: {t.cc_fee_pct || 0}%</p>
+                  <p className="text-xs text-muted">Jobs by {({ sms: 'text', email: 'email', both: 'text and email' })[t.notify_method || 'sms']} · {t.offer_mode === 'auto_accept' ? 'Auto-accept jobs' : 'Jobs need Accept/Reject first'}</p>
                 </div>
+                {canEdit && <>
                 <button onClick={() => openEdit(t)} className="p-2 rounded-xl hover:bg-background min-h-[44px] min-w-[44px] flex items-center justify-center text-muted">
                   <Edit size={16} />
                 </button>
                 <button onClick={() => { setDeleteTarget(t); setDeleteModal(true); }} className="p-2 rounded-xl hover:bg-red-50 min-h-[44px] min-w-[44px] flex items-center justify-center text-red-400">
                   <Trash2 size={16} />
                 </button>
+                </>}
               </div>
             </Card>
           ))}
@@ -108,6 +129,43 @@ export default function RosterTechs() {
           <Input label="Email" name="email" value={form.email} onChange={handleChange} placeholder="john@example.com" />
           <Input label="Commission %" name="commission_pct" type="number" value={form.commission_pct} onChange={handleChange} placeholder="0" />
           <Input label="CC Fee %" name="cc_fee_pct" type="number" value={form.cc_fee_pct} onChange={handleChange} placeholder="0" />
+          <div>
+            <p className="text-[12px] font-medium text-muted mb-1">Send jobs by</p>
+            <div className="grid grid-cols-3 gap-2">
+              {[['sms', 'Text'], ['email', 'Email'], ['both', 'Both']].map(([v, l]) => (
+                <Button key={v} variant={form.notify_method === v ? 'primary' : 'outlined'} onClick={() => setForm(p => ({ ...p, notify_method: v }))}>{l}</Button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <p className="text-[12px] font-medium text-muted mb-1">New jobs</p>
+            <div className="grid grid-cols-1 gap-2">
+              <Button variant={form.offer_mode === 'accept_first' ? 'primary' : 'outlined'} onClick={() => setForm(p => ({ ...p, offer_mode: 'accept_first' }))}>Jobs need Accept/Reject first</Button>
+              <Button variant={form.offer_mode === 'auto_accept' ? 'primary' : 'outlined'} onClick={() => setForm(p => ({ ...p, offer_mode: 'auto_accept' }))}>Auto-accept jobs</Button>
+            </div>
+            <p className="text-xs text-muted mt-1">{form.offer_mode === 'auto_accept'
+              ? 'Every job goes straight out as the full job text with his private job link.'
+              : 'He first gets a short preview (no customer details) and replies ACCEPT or REJECT. On accept, the full job text and his job link go out right away.'}</p>
+          </div>
+          <div>
+            <p className="text-[12px] font-medium text-muted mb-1">His job link can also</p>
+            {LINK_EXTRAS.map(([k, l]) => (
+              <div key={k} className="flex items-center justify-between min-h-[44px]">
+                <span className="text-sm text-ink">{l}</span>
+                <Toggle checked={form.link_perms?.[k] === true} onChange={() => setForm(p => ({ ...p, link_perms: { ...p.link_perms, [k]: !(p.link_perms?.[k] === true) } }))} />
+              </div>
+            ))}
+            <p className="text-xs text-muted">Always on: on the way, arrived, photos, parts, notes, estimates and invoices from the price book, collect payment, send receipt, mark completed. Never shown: job source, other jobs, customer list, reports, team, settings.</p>
+          </div>
+          <div>
+            <p className="text-[12px] font-medium text-muted mb-1">Map color</p>
+            <div className="flex flex-wrap gap-2">
+              {MAP_COLORS.map(c => (
+                <button key={c} type="button" aria-label={`Color ${c}`} onClick={() => setForm(p => ({ ...p, map_color: c }))}
+                  className={`w-11 h-11 rounded-full border-2 ${form.map_color === c ? 'border-ink' : 'border-hairline'}`} style={{ background: c }} />
+              ))}
+            </div>
+          </div>
         </div>
       </Modal>
 

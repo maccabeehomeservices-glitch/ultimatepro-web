@@ -36,16 +36,16 @@ const moreItems = [
   { to: '/reports', icon: BarChart2, label: 'Reports', section: 'reports' },
   { to: '/payroll', icon: CreditCard, label: 'Payroll', section: 'accounting_earnings' },
   { to: '/pricebook', icon: BookOpen, label: 'Pricebook' },
-  { to: '/network', icon: Handshake, label: 'Network' },
+  { to: '/network', icon: Handshake, label: 'Network', partners: true },
   { to: '/inventory', icon: Truck, label: 'Inventory' },
   { to: '/settings', icon: Settings, label: 'Settings', section: 'team_settings' },
   { to: '/account', icon: UserCircle, label: 'My Account' },   // QA#126: everyone
 ];
 
 export default function BottomNav() {
-  const { can } = useAuth();
+  const { can, canPartners } = useAuth();
   const [showMore, setShowMore] = useState(false);
-  const visibleMoreItems = moreItems.filter(item => !item.section || can(item.section, 'view'));
+  const visibleMoreItems = moreItems.filter(item => (item.partners ? canPartners() : (!item.section || can(item.section, 'view'))));
   const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {

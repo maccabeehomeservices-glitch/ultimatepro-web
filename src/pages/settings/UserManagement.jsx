@@ -2,41 +2,39 @@ import { useState, useEffect } from 'react'
 import api, { usersApi } from '../../lib/api'
 import { useNavigate } from 'react-router-dom'
 import Modal from '../../components/ui/Modal'
-import { Button, Badge } from '../../components/ui'
+import { Button, Badge, Toggle } from '../../components/ui'
 import { useAuth } from '../../hooks/useAuth'
+import PermissionPackage, { resolvePackage, diffPackage } from '../../components/PermissionPackage'
 
-// Display labels for the permission grid (model lives in backend/utils/permissions.js,
-// fetched via GET /users/permission-schema — these are just the human strings).
-const SECTION_LABELS = {
-  jobs: 'Jobs',
-  customers: 'Customers',
-  estimates_invoices: 'Estimates & Invoices',
-  payments_refunds: 'Payments & Refunds',
-  pricebook: 'Pricebook',
-  accounting_earnings: 'Accounting & Earnings',
-  reports: 'Reports',
-  job_sources_commissions: 'Job Sources & Commissions',
-  team_settings: 'Team & Settings',
-}
-const LEVEL_LABELS = { none: 'None', view: 'View', edit_self: 'Edit (self)', full: 'Full' }
+// Permissions build (David, 2026-12-13): Add opens a role list; picking a role opens that role's
+// setup screen with its package pre-filled (summary per section, tap to adjust), pay, map color,
+// a login invite, and "Save as new role". Changing any switch on a person marks him Custom.
+// Same flow and screens as Android (TeamMembersScreen.kt).
+const ROLE_ORDER = ['admin', 'manager', 'dispatcher', 'billing', 'technician']
+const FALLBACK_LABELS = { owner: 'Owner', admin: 'Admin', manager: 'Office manager', dispatcher: 'Dispatcher', billing: 'Billing', technician: 'Team technician' }
+const MAP_COLORS = ['#1565C0', '#2E7D32', '#C62828', '#6A1B9A', '#EF6C00', '#00838F', '#AD1457', '#5D4037']
+const EMPTY = { first_name: '', last_name: '', email: '', phone: '', role: 'technician', password: '', send_invite: true,
+  color: '#1565C0', commission_pct: '', hourly_rate: '', custom_role_id: null, role_name: '' }
 
 export default function UserManagement() {
   const navigate = useNavigate()
-  const { can, user: me } = useAuth()
+  const { canDo, user: me } = useAuth()
   const [users, setUsers] = useState([])
   const [loading, setLoading] = useState(true)
+  const [picker, setPicker] = useState(false)
   const [showForm, setShowForm] = useState(false)
+  const [mode, setMode] = useState('person')          // person | newrole
   const [editingUser, setEditingUser] = useState(null)
   const [showDelete, setShowDelete] = useState(null)
   const [saving, setSaving] = useState(false)
   const [snack, setSnack] = useState(null)
-  const [form, setForm] = useState({
-    first_name: '', last_name: '', email: '', phone: '', role: 'technician', password: ''
-  })
-  // Permission grid (Phase 1: stored + editable, enforced by nothing yet).
-  const [permSchema, setPermSchema] = useState(null)   // { sections, levels, role_templates }
-  const [gridPerms, setGridPerms]   = useState({})     // full per-section levels shown in the grid
-  const [roleNote, setRoleNote]     = useState('')
+  const [form, setForm] = useState(EMPTY)
+  const [schema, setSchema] = useState(null)
+  const [pkg, setPkg] = useState(null)
+  const [saveAsName, setSaveAsName] = useState(null)   // null = closed, string = naming a new role
+
+  const labels = schema?.role_labels || FALLBACK_LABELS
+  const customRoles = schema?.custom_roles || []
 
   async function fetchUsers() {
     try {
@@ -46,107 +44,120 @@ export default function UserManagement() {
     } catch { }
     finally { setLoading(false) }
   }
-
-  useEffect(() => { fetchUsers() }, [])
-  useEffect(() => {
-    usersApi.getPermissionSchema().then(r => setPermSchema(r.data)).catch(() => {})
-  }, [])
-
-  function templateFor(role) {
-    return permSchema?.role_templates?.[role] || {}
+  async function fetchSchema() {
+    try { setSchema((await usersApi.getPermissionSchema()).data) } catch { }
   }
-  // Seed the grid = override[section] ?? roleTemplate[section]. Overrides default {}.
-  function seedGrid(role, overrides = {}) {
-    const tpl = templateFor(role)
-    const sections = permSchema?.sections || Object.keys(tpl)
-    const merged = {}
-    sections.forEach(s => { merged[s] = overrides[s] ?? tpl[s] ?? 'none' })
-    setGridPerms(merged)
-  }
-  // Selecting a role re-seeds the grid to that template AND clears overrides.
-  function handleRoleChange(newRole) {
-    setForm(p => ({ ...p, role: newRole }))
-    seedGrid(newRole)
-    setRoleNote(`Reset to ${newRole} defaults`)
-  }
-  // If the schema arrives after the form opened, seed the grid once it's available.
-  useEffect(() => {
-    if (permSchema && showForm && Object.keys(gridPerms).length === 0) {
-      seedGrid(form.role, editingUser?.permissions || {})
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [permSchema, showForm])
+  useEffect(() => { fetchUsers(); fetchSchema() }, [])
 
-  function openAdd() {
+  function roleLabel(u) {
+    if (u.role === 'owner') return labels.owner
+    if (u.custom_role_name) return u.custom_role_name
+    const custom = u.permissions && Object.keys(u.permissions).length > 0
+    return `${labels[u.role] || u.role}${custom ? ' (Custom)' : ''}`
+  }
+
+  // Role list → setup screen
+  function startWith(role, customRole = null) {
+    setPicker(false)
+    if (role === 'roster') { navigate('/settings/technicians?new=1'); return }
     setEditingUser(null)
-    setForm({ first_name: '', last_name: '', email: '', phone: '', role: 'technician', password: '' })
-    seedGrid('technician')
-    setRoleNote('')
+    setMode(role === 'newrole' ? 'newrole' : 'person')
+    const base = customRole?.base_role || (role === 'newrole' ? 'technician' : role)
+    setForm({ ...EMPTY, role: base, custom_role_id: customRole?.id || null })
+    setPkg(resolvePackage(schema, base, customRole?.permissions || {}))
     setShowForm(true)
   }
 
   function openEdit(user) {
     setEditingUser(user)
+    setMode('person')
     setForm({
-      first_name: user.first_name || '',
-      last_name: user.last_name || '',
-      email: user.email || '',
-      phone: user.phone || '',
-      role: user.role || 'technician',
-      password: '',
+      ...EMPTY,
+      first_name: user.first_name || '', last_name: user.last_name || '',
+      email: user.email || '', phone: user.phone || '',
+      role: user.role || 'technician', send_invite: false,
+      color: user.color || '#1565C0',
+      commission_pct: user.commission_pct ?? '', hourly_rate: user.hourly_rate ?? '',
+      custom_role_id: user.custom_role_id || null,
     })
-    seedGrid(user.role || 'technician', user.permissions || {})
-    setRoleNote('')
+    setPkg(resolvePackage(schema, user.role || 'technician', user.permissions || {}))
     setShowForm(true)
+  }
+
+  // Changing the base role re-fills the package; changing a switch by hand makes it Custom.
+  function changeRole(role) {
+    setForm(p => ({ ...p, role, custom_role_id: null }))
+    setPkg(resolvePackage(schema, role))
+  }
+  function changePkg(next) {
+    setPkg(next)
+    setForm(p => ({ ...p, custom_role_id: null }))
+  }
+
+  async function saveRole(name) {
+    const n = String(name || '').trim()
+    if (!n) { setSnack({ msg: 'Give the role a name', type: 'error' }); return null }
+    const r = await api.post('/users/custom-roles', { name: n, base_role: form.role, permissions: diffPackage(schema, form.role, pkg) || {} })
+    await fetchSchema()
+    return r.data
   }
 
   async function handleSave() {
     setSaving(true)
     try {
-      // Delta vs the role template — send ONLY overridden sections (null if none).
-      const tpl = templateFor(form.role)
-      const overrides = {}
-      for (const s of (permSchema?.sections || [])) {
-        if (gridPerms[s] && gridPerms[s] !== tpl[s]) overrides[s] = gridPerms[s]
+      if (mode === 'newrole') {
+        const role = await saveRole(form.role_name)
+        if (role) { setSnack({ msg: `Role "${role.name}" saved`, type: 'success' }); setShowForm(false) }
+        return
       }
-      // QA#95: an edit with no overrides sends {} (reset to the role template). null was ignored
-      // by the server (COALESCE), so a reset kept the old overrides. A new user still sends null.
-      const permissions = Object.keys(overrides).length ? overrides : (editingUser ? {} : null)
-
+      const diff = diffPackage(schema, form.role, pkg)
+      // QA#95: an edit with no overrides sends {} (back to the package); a new person sends null.
+      const permissions = diff || (editingUser ? {} : null)
+      const pay = {
+        ...(form.commission_pct !== '' ? { commission_pct: Number(form.commission_pct) } : {}),
+        ...(form.hourly_rate !== '' ? { hourly_rate: Number(form.hourly_rate) } : {}),
+      }
       if (editingUser) {
         await api.put(`/users/${editingUser.id}`, {
-          first_name: form.first_name, last_name: form.last_name,
-          email: form.email, phone: form.phone,
-          // QA#126: the owner row is editable by the owner; its role is not (server accepts no 'owner').
-          ...(editingUser.role !== 'owner' ? { role: form.role } : {}),
-          permissions,
+          first_name: form.first_name, last_name: form.last_name, email: form.email, phone: form.phone,
+          // QA#126: the owner row is editable by the owner; its role and package are not.
+          ...(editingUser.role !== 'owner' ? { role: form.role, permissions, custom_role_id: form.custom_role_id } : {}),
+          color: form.color, ...pay,
           ...(form.password ? { password: form.password } : {}),
         })
-        setSnack({ msg: 'Team member updated!', type: 'success' })
+        setSnack({ msg: 'Saved', type: 'success' })
       } else {
-        if (!form.password) {
-          setSnack({ msg: 'Password is required for new users', type: 'error' })
-          setSaving(false)
+        if (!form.send_invite && !form.password) {
+          setSnack({ msg: 'Set a password or send a login invite', type: 'error' })
           return
         }
-        await api.post('/users', {
-          first_name: form.first_name, last_name: form.last_name,
-          email: form.email, phone: form.phone, role: form.role,
-          password: form.password,
-          permissions,
+        const r = await api.post('/users', {
+          first_name: form.first_name, last_name: form.last_name, email: form.email, phone: form.phone,
+          role: form.role, permissions, custom_role_id: form.custom_role_id, color: form.color, ...pay,
+          ...(form.send_invite ? { send_invite: true } : { password: form.password }),
         })
-        setSnack({ msg: 'Team member created!', type: 'success' })
+        setSnack({ msg: form.send_invite ? (r.data?.invite_sent ? 'Added. Login invite sent.' : 'Added, but the invite email failed. Use Resend invite.') : 'Added', type: r.data?.invite_sent === false && form.send_invite ? 'error' : 'success' })
       }
       setShowForm(false)
       fetchUsers()
     } catch (err) {
-      setSnack({
-        msg: err.response?.data?.error || 'Failed to save user',
-        type: 'error'
-      })
+      setSnack({ msg: err.response?.data?.error || 'Could not save', type: 'error' })
     } finally {
       setSaving(false)
     }
+  }
+
+  async function resendInvite(u) {
+    try {
+      const r = await api.post(`/users/${u.id}/invite`)
+      setSnack({ msg: r.data?.invite_sent ? 'Invite sent' : 'The invite email failed', type: r.data?.invite_sent ? 'success' : 'error' })
+      fetchUsers()
+    } catch (err) { setSnack({ msg: err.response?.data?.error || 'Could not send the invite', type: 'error' }) }
+  }
+
+  async function deleteRole(cr) {
+    try { await api.delete(`/users/custom-roles/${cr.id}`); await fetchSchema(); setSnack({ msg: 'Role deleted', type: 'success' }) }
+    catch (err) { setSnack({ msg: err.response?.data?.error || 'Could not delete the role', type: 'error' }) }
   }
 
   async function handleDelete() {
@@ -196,6 +207,7 @@ export default function UserManagement() {
     manager: 'bg-green-100 text-green-700',
     technician: 'bg-amber-100 text-amber-700',
     dispatcher: 'bg-indigo-100 text-indigo-700',
+    billing: 'bg-teal-100 text-teal-700',
   }
 
   if (loading) return (
@@ -214,9 +226,9 @@ export default function UserManagement() {
           </button>
           <h1 className="text-xl font-bold text-ink">Team Members</h1>
         </div>
-        {can('team_settings','full') && (
-        <Button onClick={openAdd}>
-          + Add Team Member
+        {canDo('invite_team') && (
+        <Button onClick={() => setPicker(true)}>
+          + Add
         </Button>
         )}
       </div>
@@ -233,6 +245,7 @@ export default function UserManagement() {
                 {u.is_active === false && (
                   <Badge status="inactive" label="Inactive" className="flex-shrink-0" />
                 )}
+                {u.invite_pending && <Badge status="pending" label="Invite sent" className="flex-shrink-0" />}
                 {u.on_team === false && (
                   <Badge status="inactive" label="Not on team" className="flex-shrink-0" />
                 )}
@@ -243,8 +256,11 @@ export default function UserManagement() {
               </div>
             </div>
             <span className={`px-2 py-1 rounded-full text-xs font-medium ${roleColors[u.role] || roleColors.technician}`}>
-              {u.role}
+              {roleLabel(u)}
             </span>
+            {u.invite_pending && canDo('invite_team') && (
+              <Button variant="outlined" onClick={() => resendInvite(u)}>Resend invite</Button>
+            )}
             {/* QA#126: your own row (owner included) has Edit and Leave / Rejoin team. */}
             {me?.id === u.id && (
               <>
@@ -257,7 +273,7 @@ export default function UserManagement() {
                   : <Button variant="outlined" onClick={() => setLeaveConfirm(true)}>Leave team</Button>}
               </>
             )}
-            {u.role !== 'owner' && me?.id !== u.id && (
+            {u.role !== 'owner' && me?.id !== u.id && canDo('invite_team') && (
               u.is_active === false ? (
                 <button onClick={() => handleReactivate(u)} title="Reactivate"
                   className="text-muted hover:text-blue px-2 min-h-[44px] min-w-[44px] flex items-center justify-center">
@@ -292,116 +308,150 @@ export default function UserManagement() {
         </div>
       </Modal>
 
-      {/* Add/Edit Modal */}
-      <Modal
-        isOpen={showForm}
-        onClose={() => setShowForm(false)}
-        title={editingUser ? 'Edit Team Member' : 'Add Team Member'}
-      >
+      {/* Add: role list */}
+      <Modal isOpen={picker} onClose={() => setPicker(false)} title="Add a person">
+        <div className="space-y-2">
+          {ROLE_ORDER.map(r => (
+            <Button key={r} variant="outlined" className="w-full justify-between" onClick={() => startWith(r)}>
+              <span>{labels[r] || r}</span><span className="text-xs text-muted">Login</span>
+            </Button>
+          ))}
+          <Button variant="outlined" className="w-full justify-between" onClick={() => startWith('roster')}>
+            <span>Roster technician</span><span className="text-xs text-muted">No login, jobs by text</span>
+          </Button>
+          {customRoles.length > 0 && <p className="text-xs font-semibold text-muted pt-2">Saved roles</p>}
+          {customRoles.map(cr => (
+            <div key={cr.id} className="flex gap-2">
+              <Button variant="outlined" className="flex-1 justify-between" onClick={() => startWith(cr.base_role, cr)}>
+                <span>{cr.name}</span><span className="text-xs text-muted">{labels[cr.base_role] || cr.base_role}</span>
+              </Button>
+              <Button variant="ghost" onClick={() => deleteRole(cr)} aria-label={`Delete role ${cr.name}`}>Delete</Button>
+            </div>
+          ))}
+          <Button className="w-full" onClick={() => startWith('newrole')}>New role</Button>
+        </div>
+      </Modal>
+
+      {/* Role setup screen */}
+      <Modal isOpen={showForm} onClose={() => setShowForm(false)}
+        title={mode === 'newrole' ? 'New role' : editingUser ? `Edit ${editingUser.first_name || ''}`.trim() : `New ${customRoles.find(c => c.id === form.custom_role_id)?.name || labels[form.role] || ''}`}>
         <div className="space-y-4">
-          <div className="flex gap-3">
-            <div className="flex-1">
-              <label className="block text-xs font-semibold text-ink mb-1">First Name *</label>
-              <input
-                className="w-full border border-hairline rounded-xl px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-blue"
-                value={form.first_name}
-                onChange={e => setForm(p => ({ ...p, first_name: e.target.value }))}
-                placeholder="First"
-              />
-            </div>
-            <div className="flex-1">
-              <label className="block text-xs font-semibold text-ink mb-1">Last Name *</label>
-              <input
-                className="w-full border border-hairline rounded-xl px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-blue"
-                value={form.last_name}
-                onChange={e => setForm(p => ({ ...p, last_name: e.target.value }))}
-                placeholder="Last"
-              />
-            </div>
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-ink mb-1">Email *</label>
-            <input type="email"
-              className="w-full border border-hairline rounded-xl px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-blue"
-              value={form.email}
-              onChange={e => setForm(p => ({ ...p, email: e.target.value }))}
-              placeholder="email@company.com"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-ink mb-1">Phone</label>
-            <input type="tel"
-              className="w-full border border-hairline rounded-xl px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-blue"
-              value={form.phone}
-              onChange={e => setForm(p => ({ ...p, phone: e.target.value }))}
-              placeholder="(757) 555-0100"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-ink mb-1">Role</label>
-            <select
-              className="w-full border border-hairline rounded-xl px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-blue"
-              value={form.role}
-              onChange={e => handleRoleChange(e.target.value)}
-            >
-              <option value="technician">Technician</option>
-              <option value="dispatcher">Dispatcher</option>
-              <option value="manager">Manager</option>
-              <option value="admin">Admin</option>
-            </select>
-          </div>
+          {mode === 'newrole' ? (
+            <>
+              <div>
+                <label className="block text-xs font-semibold text-ink mb-1">Role name *</label>
+                <input className="w-full border border-hairline rounded-xl px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-blue"
+                  value={form.role_name} onChange={e => setForm(p => ({ ...p, role_name: e.target.value }))} placeholder="Senior tech" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-ink mb-1">Start from</label>
+                <select className="w-full border border-hairline rounded-xl px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-blue"
+                  value={form.role} onChange={e => changeRole(e.target.value)}>
+                  {ROLE_ORDER.map(r => <option key={r} value={r}>{labels[r] || r}</option>)}
+                </select>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="flex gap-3">
+                <div className="flex-1">
+                  <label className="block text-xs font-semibold text-ink mb-1">First name *</label>
+                  <input className="w-full border border-hairline rounded-xl px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-blue"
+                    value={form.first_name} onChange={e => setForm(p => ({ ...p, first_name: e.target.value }))} placeholder="First" />
+                </div>
+                <div className="flex-1">
+                  <label className="block text-xs font-semibold text-ink mb-1">Last name *</label>
+                  <input className="w-full border border-hairline rounded-xl px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-blue"
+                    value={form.last_name} onChange={e => setForm(p => ({ ...p, last_name: e.target.value }))} placeholder="Last" />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-ink mb-1">Email *</label>
+                <input type="email" className="w-full border border-hairline rounded-xl px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-blue"
+                  value={form.email} onChange={e => setForm(p => ({ ...p, email: e.target.value }))} placeholder="email@company.com" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-ink mb-1">Phone</label>
+                <input type="tel" className="w-full border border-hairline rounded-xl px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-blue"
+                  value={form.phone} onChange={e => setForm(p => ({ ...p, phone: e.target.value }))} placeholder="(757) 555-0100" />
+              </div>
+              {editingUser?.role !== 'owner' && (
+                <div>
+                  <label className="block text-xs font-semibold text-ink mb-1">Role</label>
+                  <select className="w-full border border-hairline rounded-xl px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-blue"
+                    value={form.role} onChange={e => changeRole(e.target.value)}>
+                    {ROLE_ORDER.map(r => <option key={r} value={r}>{labels[r] || r}</option>)}
+                  </select>
+                  {!form.custom_role_id && pkg && diffPackage(schema, form.role, pkg) && (
+                    <p className="text-xs text-muted mt-1">Custom: changed from the {labels[form.role]} package.</p>
+                  )}
+                </div>
+              )}
+            </>
+          )}
 
-          {/* Permission grid (Phase 1: stored + editable; nothing enforces it yet) */}
-          {form.role === 'owner' ? (
-            <div className="rounded-xl bg-purple-50 border border-purple-200 px-4 py-3 text-sm text-purple-700">
-              Owner has <strong>Full access</strong> to everything.
-            </div>
-          ) : permSchema ? (
+          {editingUser?.role === 'owner' ? (
+            <div className="rounded-xl border border-hairline px-4 py-3 text-sm text-ink">Owner has every permission. It cannot be changed.</div>
+          ) : pkg && (
             <div>
-              <div className="flex items-center justify-between mb-1">
-                <label className="block text-xs font-semibold text-ink">Permissions</label>
-                {roleNote && <span className="text-[11px] text-muted">{roleNote}</span>}
-              </div>
-              <div className="rounded-xl border border-hairline divide-y divide-hairline">
-                {permSchema.sections.map(section => (
-                  <div key={section} className="px-3 py-2">
-                    <div className="text-sm font-medium text-ink mb-1.5">{SECTION_LABELS[section] || section}</div>
-                    <div className="grid grid-cols-4 gap-1">
-                      {permSchema.levels.map(level => {
-                        const active = gridPerms[section] === level
-                        return (
-                          <button key={level} type="button"
-                            onClick={() => setGridPerms(p => ({ ...p, [section]: level }))}
-                            className={`text-xs px-1 py-2 rounded-lg border min-h-[44px] ${active ? 'bg-blue text-white border-blue font-semibold' : 'bg-card text-ink border-hairline hover:bg-background'}`}>
-                            {LEVEL_LABELS[level] || level}
-                          </button>
-                        )
-                      })}
+              <label className="block text-xs font-semibold text-ink mb-1">Permissions (tap a section to adjust)</label>
+              <PermissionPackage schema={schema} value={pkg} onChange={changePkg} />
+              {mode === 'person' && (
+                saveAsName === null
+                  ? <Button variant="outlined" className="w-full mt-2" onClick={() => setSaveAsName('')}>Save as new role</Button>
+                  : <div className="flex gap-2 mt-2">
+                      <input className="flex-1 border border-hairline rounded-xl px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-blue"
+                        value={saveAsName} onChange={e => setSaveAsName(e.target.value)} placeholder="Role name, e.g. Senior tech" />
+                      <Button onClick={async () => { try { const r = await saveRole(saveAsName); if (r) { setForm(p => ({ ...p, custom_role_id: r.id })); setSaveAsName(null); setSnack({ msg: `Role "${r.name}" saved`, type: 'success' }) } } catch (e) { setSnack({ msg: e.response?.data?.error || 'Could not save the role', type: 'error' }) } }}>Save role</Button>
                     </div>
-                  </div>
-                ))}
-              </div>
+              )}
             </div>
-          ) : null}
+          )}
 
-          <div>
-            <label className="block text-xs font-semibold text-ink mb-1">
-              {editingUser ? 'Password' : 'Password *'}
-            </label>
-            <input type="password"
-              className="w-full border border-hairline rounded-xl px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-blue"
-              value={form.password}
-              onChange={e => setForm(p => ({ ...p, password: e.target.value }))}
-              placeholder={editingUser ? 'Leave blank to keep current' : 'Set password'}
-            />
-          </div>
+          {mode === 'person' && (
+            <>
+              <div className="flex gap-3">
+                <div className="flex-1">
+                  <label className="block text-xs font-semibold text-ink mb-1">Commission %</label>
+                  <input type="number" inputMode="decimal" className="w-full border border-hairline rounded-xl px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-blue"
+                    value={form.commission_pct} onChange={e => setForm(p => ({ ...p, commission_pct: e.target.value }))} placeholder="0" />
+                </div>
+                <div className="flex-1">
+                  <label className="block text-xs font-semibold text-ink mb-1">Hourly rate $</label>
+                  <input type="number" inputMode="decimal" className="w-full border border-hairline rounded-xl px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-blue"
+                    value={form.hourly_rate} onChange={e => setForm(p => ({ ...p, hourly_rate: e.target.value }))} placeholder="0" />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-ink mb-1">Map color</label>
+                <div className="flex flex-wrap gap-2">
+                  {MAP_COLORS.map(c => (
+                    <button key={c} type="button" aria-label={`Color ${c}`} onClick={() => setForm(p => ({ ...p, color: c }))}
+                      className={`w-11 h-11 rounded-full border-2 ${form.color === c ? 'border-ink' : 'border-hairline'}`} style={{ background: c }} />
+                  ))}
+                </div>
+              </div>
+              {!editingUser && (
+                <div className="flex items-center justify-between min-h-[44px]">
+                  <span className="text-sm text-ink">Email a login invite</span>
+                  <Toggle checked={form.send_invite} onChange={() => setForm(p => ({ ...p, send_invite: !p.send_invite }))} />
+                </div>
+              )}
+              {(editingUser || !form.send_invite) && (
+                <div>
+                  <label className="block text-xs font-semibold text-ink mb-1">{editingUser ? 'Password' : 'Password *'}</label>
+                  <input type="password" className="w-full border border-hairline rounded-xl px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-blue"
+                    value={form.password} onChange={e => setForm(p => ({ ...p, password: e.target.value }))}
+                    placeholder={editingUser ? 'Leave blank to keep current' : 'Set password'} />
+                </div>
+              )}
+            </>
+          )}
+
           <div className="flex gap-3 pt-2">
-            <button onClick={() => setShowForm(false)}
-              className="flex-1 py-3 border border-hairline rounded-xl font-semibold text-ink min-h-[44px]">
-              Cancel
-            </button>
+            <Button variant="outlined" className="flex-1" onClick={() => setShowForm(false)}>Cancel</Button>
             <Button onClick={handleSave} disabled={saving} className="flex-1">
-              {saving ? 'Saving...' : editingUser ? 'Save Changes' : 'Create Team Member'}
+              {saving ? 'Saving...' : mode === 'newrole' ? 'Save role' : editingUser ? 'Save' : 'Add'}
             </Button>
           </div>
         </div>

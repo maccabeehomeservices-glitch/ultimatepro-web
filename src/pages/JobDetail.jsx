@@ -12,6 +12,7 @@ import api, { formatDate, formatTime, formatPhone, jobsApi } from '../lib/api';
 import { Card, Badge, Button, Modal, LoadingSpinner, Tabs, Input, Select, Toggle, StepperInput } from '../components/ui';
 import { useSnackbar } from '../components/ui/Snackbar';
 import { formatInJobZone } from '../lib/timezone';
+import { OfferLine, JobEventsCard } from '../components/JobOffer';
 
 const JOB_STATUSES = [
   { value: 'unscheduled', label: 'Unscheduled' },
@@ -94,7 +95,7 @@ export default function JobDetail() {
   const { showSnack } = useSnackbar();
   const { data: job, loading, refetch } = useGet(`/jobs/${id}`);
   const { mutate, loading: mutating } = useMutation();
-  const { user, can } = useAuth();
+  const { user, can, canDo } = useAuth();
 
   const [activeTab, setActiveTab]           = useState('details');
   const [statusModal, setStatusModal]       = useState(false);
@@ -103,6 +104,24 @@ export default function JobDetail() {
   const [depositModal, setDepositModal]     = useState(false);
   const [depositForm, setDepositForm]       = useState({ method: 'cash', amount: '' });
   const [reminderMethod, setReminderMethod] = useState('');
+
+  // Permissions build: job history log (offers, edits, status, link actions).
+  const [events, setEvents] = useState(null)
+  async function loadEvents() {
+    if (!canDo('job_history')) return
+    try { setEvents((await api.get(`/jobs/${id}/events`)).data || []) } catch { setEvents([]) }
+  }
+  // While a roster tech offer waits for an answer, refresh every 10 s so Accepted / Rejected shows on its own.
+  useEffect(() => {
+    if (job?.latest_offer?.status !== 'sent') return
+    const t = setInterval(() => { refetch(); if (activeTab === 'history') loadEvents() }, 10000)
+    return () => clearInterval(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [job?.latest_offer?.status, activeTab])
+  async function offerAction(path, okMsg) {
+    try { await api.post(`/jobs/${id}/${path}`); showSnack(okMsg, 'success'); refetch() }
+    catch (e) { showSnack(e?.response?.data?.error || 'Could not do that', 'error') }
+  }
 
   // Notes
   const [notes, setNotes]           = useState('');
@@ -746,10 +765,14 @@ export default function JobDetail() {
   const priorityLabel = jobData.priority ? (jobData.priority.charAt(0).toUpperCase() + jobData.priority.slice(1)) : null;
   const priorityStyle = PRIORITY_COLORS[jobData.priority] || 'bg-gray-100 text-muted';
 
-  // ── History role-gate (mirrors Android JobScreens.kt:1437-1438) ──
-  // isTech = role not in [owner, admin, manager]; default-allow unless view_history is explicitly false.
-  const isTech = !['owner', 'admin', 'manager'].includes(user?.role);
-  const canViewHistory = !isTech || jobData.tech_permissions?.view_history !== false;
+  // ── History gate (permissions build; mirrors Android JobScreens.kt) ──
+  // Decided by the person's switches, not the role name: 'See customer history' and 'See job history'.
+  // A tech with own-jobs access also honours the per-job view_history switch.
+  const isTech = !can('jobs', 'full');
+  const jobHistOk = !isTech || jobData.tech_permissions?.view_history !== false;
+  const canCustHistory = canDo('customer_history') && jobHistOk;
+  const canJobHistory = canDo('job_history') && jobHistOk;
+  const canViewHistory = canCustHistory || canJobHistory;
   const visibleTabs = canViewHistory ? tabList : tabList.filter(t => t.id !== 'history');
 
   // ── Earnings-approval capability (mirrors backend canApproveEarnings) ──
@@ -757,7 +780,7 @@ export default function JobDetail() {
   // the web-side seam for the future per-actor permission. Non-approvers still see the
   // pending badge (informational) but get no button.
   const earningsPendingReview = jobData.review_status === 'pending_review';
-  const canApproveEarnings = ['owner', 'admin'].includes(user?.role);
+  const canApproveEarnings = can('accounting_earnings', 'full') && canDo('approve_payout');
 
   // ── Complete-Job partner split + live calc (mirrors Android CompleteJobScreen 2999-3010) ──
   const isPartnerJob   = jobData.agreement_id != null;
@@ -982,6 +1005,10 @@ export default function JobDetail() {
                   </p>
                 </button>
               </div>
+              {jobData.latest_offer && (
+                <OfferLine offer={jobData.latest_offer} link={jobData.job_link} canManage={can('jobs', 'full')}
+                  onResend={() => offerAction('link/resend', 'Sent again')} onRevoke={() => offerAction('link/revoke', 'Job link turned off')} />
+              )}
             </Card>
 
             {/* Section 5: Customer */}
@@ -1385,7 +1412,8 @@ export default function JobDetail() {
         {/* ─── HISTORY TAB ──────────────────────────────────────────────────── */}
         {activeTab === 'history' && canViewHistory && (
           <div className="space-y-2">
-            {[
+            {canJobHistory && <JobEventsCard events={events} onLoad={loadEvents} />}
+            {canCustHistory && [
               { key: 'past_jobs', label: '📋 Past Jobs' },
               { key: 'estimates', label: '📄 Estimates' },
               { key: 'invoices',  label: '🧾 Invoices'  },
