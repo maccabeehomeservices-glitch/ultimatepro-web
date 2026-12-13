@@ -54,7 +54,9 @@ test.describe('permissions build', () => {
     const ctx = await browser.newContext({ viewport: { width: 375, height: 812 } });   // no login at all
     const p2 = await ctx.newPage();
     await p2.goto(`/j/${token}`);
-    await expect(p2.getByRole('button', { name: 'On the way' })).toBeVisible();
+    // The status buttons show only while the job is open; a done job still shows notes and photos.
+    await expect(p2.getByText('Notes', { exact: true })).toBeVisible();
+    if (detail.status !== 'completed') await expect(p2.getByRole('button', { name: 'On the way' })).toBeVisible();
     await expect(p2.getByText(detail.job_number)).toBeVisible();
     await expect(p2.getByText('Job source')).toHaveCount(0);
     await p2.screenshot({ path: `${SHOTS}/job-link-page.png`, fullPage: true });
