@@ -9,7 +9,7 @@ import axios from 'axios'
 import { format } from 'date-fns'
 import { Card, Button, Input, Modal, LoadingSpinner, Badge } from '../components/ui'
 
-const PAY_METHODS = [['cash', 'Cash'], ['check', 'Check'], ['credit_card', 'Card'], ['zelle', 'Zelle'], ['venmo', 'Venmo'], ['cashapp', 'Cash App'], ['other', 'Other']]
+const FALLBACK_METHODS = [['cash', 'Cash'], ['check', 'Check'], ['credit_card', 'Card'], ['other', 'Other']]
 const money = (v) => '$' + Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const when = (d) => { try { return format(new Date(d), 'EEE MMM d, h:mm a') } catch { return '' } }
 
@@ -38,6 +38,9 @@ export default function JobLink() {
   const [partForm, setPartForm] = useState({ name: '', cost: '', provider: 'tech' })
   const [pricebook, setPricebook] = useState([])
   const [pbSearch, setPbSearch] = useState('')
+  // David's 91: the company's enabled methods (falls back to the basics)
+  const [PAY_METHODS, setPayMethods] = useState(FALLBACK_METHODS)
+  useEffect(() => { http.get('/company/payment-methods').then(r => { const m = (r.data?.methods || []).filter(x => x.enabled && x.key !== 'payment_link').map(x => [x.key, x.label]); if (m.length) setPayMethods(m) }).catch(() => {}) }, [http])
 
   const say = (msg, ok = true) => { setToast({ msg, ok }); setTimeout(() => setToast(null), 3000) }
   const err = (e, fallback) => say(e?.response?.data?.error || fallback, false)

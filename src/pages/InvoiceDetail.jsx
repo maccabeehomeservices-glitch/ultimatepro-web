@@ -7,6 +7,8 @@ import api, { invoicesApi, paymentsApi, customersApi, formatDateOnly } from '../
 import { Card, Badge, Button, LoadingSpinner, Modal, Input, Select } from '../components/ui';
 import { useSnackbar } from '../components/ui/Snackbar';
 import { useAuth } from '../hooks/useAuth';
+import usePaymentMethods, { methodLabel } from '../hooks/usePaymentMethods';
+import CollectedBy from '../components/CollectedBy';
 import { format } from 'date-fns';
 import SignaturePad from '../components/SignaturePad';
 import InvoiceTaxCard from '../components/InvoiceTaxCard';
@@ -37,6 +39,7 @@ export default function InvoiceDetail() {
   const navigate = useNavigate();
   const { showSnack } = useSnackbar();
   const { can } = useAuth();
+  const { methods: PAY_METHODS_ALL, options: PAY_OPTIONS } = usePaymentMethods();   // David's 91
   const { data, loading, refetch } = useGet(`/invoices/${id}`);
   const { mutate, loading: acting } = useMutation();
   const [paymentModal, setPaymentModal] = useState(false);
@@ -114,6 +117,7 @@ export default function InvoiceDetail() {
         amount: Number(paymentForm.amount),
         method: paymentForm.method,
         notes: paymentForm.notes,
+        ...(paymentForm.collected_by ? { collected_by: paymentForm.collected_by } : {}),
         ...(confirmOverpayment ? { confirm_overpayment: true } : {}),
       });
       showSnack('Payment recorded', 'success');
@@ -741,7 +745,7 @@ export default function InvoiceDetail() {
           {payments.map((p, i) => (
             <div key={i} className="flex items-center justify-between py-2 border-b border-hairline last:border-0">
               <div>
-                <p className="text-sm font-medium text-ink">{PAYMENT_METHODS.find(m => m.value === p.method)?.label || (p.method ? p.method.replace(/_/g, ' ') : 'Payment')}</p>
+                <p className="text-sm font-medium text-ink">{methodLabel(PAY_METHODS_ALL, p.method)}</p>
                 <p className="text-xs text-muted">{formatDate(p.date || p.created_at)}</p>
               </div>
               <p className="font-semibold text-green-600">{formatCurrency(p.amount)}</p>
@@ -882,8 +886,9 @@ export default function InvoiceDetail() {
             label="Payment Method"
             value={paymentForm.method}
             onChange={e => setPaymentForm(p => ({ ...p, method: e.target.value }))}
-            options={PAYMENT_METHODS}
+            options={PAY_OPTIONS}
           />
+          <CollectedBy value={paymentForm.collected_by} method={paymentForm.method} onChange={v => setPaymentForm(p => ({ ...p, collected_by: v }))} />
           <Input
             label="Notes (optional)"
             value={paymentForm.notes}

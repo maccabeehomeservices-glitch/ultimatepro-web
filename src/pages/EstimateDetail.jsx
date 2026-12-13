@@ -6,6 +6,8 @@ import api, { estimatesApi, customersApi, uploadsApi } from '../lib/api';
 import { Card, Badge, Button, LoadingSpinner, Modal, Input, Select, Toggle } from '../components/ui';
 import { useSnackbar } from '../components/ui/Snackbar';
 import { useAuth } from '../hooks/useAuth';
+import usePaymentMethods from '../hooks/usePaymentMethods';
+import CollectedBy from '../components/CollectedBy';
 import SignaturePad from '../components/SignaturePad';
 
 const PAYMENT_METHODS = [
@@ -74,6 +76,7 @@ export default function EstimateDetail() {
   const navigate = useNavigate();
   const { showSnack } = useSnackbar();
   const { can } = useAuth();
+  const { options: PAY_OPTIONS } = usePaymentMethods();   // David's 91
   const { data, loading, refetch } = useGet(`/estimates/${id}`);
   const { data: tiersData } = useGet(
     data?.estimate?.presentation_mode === 'gbb' || data?.presentation_mode === 'gbb' ||
@@ -373,7 +376,7 @@ export default function EstimateDetail() {
   async function handleCollectDeposit() {
     setCollectingDeposit(true);
     try {
-      await estimatesApi.collectDeposit(id, Number(depositForm.amount), depositForm.method);
+      await estimatesApi.collectDeposit(id, Number(depositForm.amount), depositForm.method, depositForm.collected_by);
       showSnack('Deposit collected', 'success');
       setDepositModal(false);
       refetch();
@@ -889,8 +892,9 @@ export default function EstimateDetail() {
                 label="Payment Method"
                 value={depositForm.method}
                 onChange={e => setDepositForm(p => ({ ...p, method: e.target.value }))}
-                options={PAYMENT_METHODS}
+                options={PAY_OPTIONS}
               />
+              <CollectedBy value={depositForm.collected_by} method={depositForm.method} onChange={v => setDepositForm(p => ({ ...p, collected_by: v }))} />
               <Input
                 label="Amount"
                 type="number"

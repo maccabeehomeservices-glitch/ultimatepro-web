@@ -7,6 +7,8 @@ import { useSnackbar } from '../components/ui/Snackbar';
 import SendReportModal from '../components/SendReportModal';
 import ExportReportMenu from '../components/ExportReportMenu';
 import TechBalanceSheet from '../components/TechBalanceSheet';
+import api from '../lib/api';
+import { useAuth } from '../hooks/useAuth';
 import { buildPeriods, PERIOD_CHIPS } from '../lib/reportPeriods';
 
 // Same layout as TeamReport — different actorType, no bonuses/deductions
@@ -53,6 +55,13 @@ function CompensationSummary({ summary, allTime }) {
 }
 
 export default function RosterReport() {
+  // David's 92: paid / unpaid per job (Approve and pay out).
+  const { can: canP, canDo: canDoP } = useAuth();
+  const canPayOut = canP('accounting_earnings', 'full') && canDoP('approve_payout');
+  async function togglePaid(j, paid) {
+    try { await api.post(`/payroll/earnings/job/${j.job_id}/paid`, { paid }); reportsApi.getRosterReport(rosterId, period).then(setReport).catch(() => {}); }
+    catch (e) { alert(e?.response?.data?.error || 'Could not update'); }
+  }
   const { rosterId } = useParams();
   const navigate = useNavigate();
   const { showSnack } = useSnackbar();
@@ -157,7 +166,7 @@ export default function RosterReport() {
       ) : (
         <>
           {/* P2.27 Tech Balance Sheet (same shared component as TeamReport + the PDF). */}
-          <TechBalanceSheet jobs={jobs} summary={summary} />
+          <TechBalanceSheet jobs={jobs} summary={summary} onTogglePaid={canPayOut ? togglePaid : null} />
         </>
       )}
 

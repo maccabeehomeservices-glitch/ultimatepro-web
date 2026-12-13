@@ -58,6 +58,7 @@ import CustomFields from './pages/settings/CustomFields';
 import AutomationRules from './pages/settings/AutomationRules';
 import Integrations from './pages/settings/Integrations';
 import TaxSettings from './pages/settings/TaxSettings';
+import PaymentMethods from './pages/settings/PaymentMethods';
 import Privacy from './pages/Privacy';
 import Terms from './pages/Terms';
 import Book from './pages/Book';
@@ -166,6 +167,7 @@ export default function App() {
                     <Route path="/settings/automation" element={<Wrap><AutomationRules /></Wrap>} />
                     <Route path="/settings/integrations" element={<Wrap><Integrations /></Wrap>} />
                     <Route path="/settings/tax" element={<Wrap><TaxSettings /></Wrap>} />
+                    <Route path="/settings/payment-methods" element={<Wrap><PaymentMethods /></Wrap>} />
                   </Route>
                   <Route path="/leads" element={<Wrap><Leads /></Wrap>} />
                   <Route path="/import" element={<Wrap><ImportWizard /></Wrap>} />

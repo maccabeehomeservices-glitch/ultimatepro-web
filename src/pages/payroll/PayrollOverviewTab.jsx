@@ -1,4 +1,6 @@
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import api from '../../lib/api';
 import { Settings, Plus, Minus, ArrowRight, Briefcase } from 'lucide-react';
 import { Card, Avatar, Button, EmptyState } from '../../components/ui';
 import {
@@ -13,7 +15,7 @@ function payLine(t) {
   return `Commission ${Math.trunc(num(t.commission_pct))}%`;
 }
 
-function TechPayCard({ tech, canWrite, onBonus, onDeduct, onSettings }) {
+function TechPayCard({ tech, canWrite, onBonus, onDeduct, onSettings, unpaid }) {
   const navigate = useNavigate();
   const name = actorName(tech);
   const color = tech.color || COLORS.blue;
@@ -47,6 +49,9 @@ function TechPayCard({ tech, canWrite, onBonus, onDeduct, onSettings }) {
             {money(balance)}
           </p>
           <p className="text-[11px] text-muted">balance owed</p>
+          {/* David's 92: all-time unpaid balance for this tech (any date) */}
+          {unpaid != null && <p className="text-[11px] text-muted">All time unpaid {money(unpaid)}</p>}
+          {num(tech.salary_amount) > 0 && <p className="text-[11px] text-muted">incl. salary {money(tech.salary_amount)}</p>}
         </div>
       </div>
 
@@ -84,6 +89,10 @@ function TechPayCard({ tech, canWrite, onBonus, onDeduct, onSettings }) {
 export default function PayrollOverviewTab({ summary, canWrite, onBonus, onDeduct, onSettings }) {
   const totals = summary?.totals || {};
   const techs = summary?.techs || [];
+  const [unpaid, setUnpaid] = useState({});
+  useEffect(() => {
+    api.get('/payroll/unpaid').then(r => setUnpaid(Object.fromEntries((r.data || []).map(u => [u.id, num(u.unpaid_balance)])))).catch(() => {});
+  }, [summary]);
 
   return (
     <div className="space-y-3">
@@ -115,6 +124,7 @@ export default function PayrollOverviewTab({ summary, canWrite, onBonus, onDeduc
             onBonus={onBonus}
             onDeduct={onDeduct}
             onSettings={onSettings}
+            unpaid={unpaid[t.id] ?? null}
           />
         ))
       )}

@@ -410,8 +410,8 @@ export const estimatesApi = {
   updateDepositSettings: (id, deposit_required, deposit_amount, deposit_type) =>
     api.put(`/estimates/${id}/deposit-settings`, { deposit_required, deposit_amount, deposit_type }),
 
-  collectDeposit: (id, amount_collected, payment_method) =>
-    api.post(`/estimates/${id}/collect-deposit`, { amount_collected, payment_method }),
+  collectDeposit: (id, amount_collected, payment_method, collected_by) =>
+    api.post(`/estimates/${id}/collect-deposit`, { amount_collected, payment_method, ...(collected_by ? { collected_by } : {}) }),
 
   // P2.38: estimate deposit via ScanPay (QR + link + status poll).
   depositScanpayQr: (id) =>

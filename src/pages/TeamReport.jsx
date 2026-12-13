@@ -58,6 +58,13 @@ function CompensationSummary({ summary, bonuses, deductions, allTime }) {
 }
 
 export default function TeamReport() {
+  // David's 92: paid / unpaid per job (Approve and pay out).
+  const { can: canP, canDo: canDoP } = useAuth();
+  const canPayOut = canP('accounting_earnings', 'full') && canDoP('approve_payout');
+  async function togglePaid(j, paid) {
+    try { await api.post(`/payroll/earnings/job/${j.job_id}/paid`, { paid }); reportsApi.getTechReport(userId, period).then(setReport).catch(() => {}); }
+    catch (e) { alert(e?.response?.data?.error || 'Could not update'); }
+  }
   const { userId } = useParams();
   const navigate = useNavigate();
   const { showSnack } = useSnackbar();
@@ -184,7 +191,7 @@ export default function TeamReport() {
           {/* P2.27 Tech Balance Sheet — per-job settlement (Payment/Parts&Fees/Balance) +
               bottom TOTAL + REPORT BALANCE. Replaces the old all-time headline + 7-col table
               + Compensation Summary per David's spec (no top headline, no all-time line). */}
-          <TechBalanceSheet jobs={jobs} summary={summary} />
+          <TechBalanceSheet jobs={jobs} summary={summary} onTogglePaid={canPayOut ? togglePaid : null} />
 
           {/* Bonuses */}
           {bonuses.length > 0 && (

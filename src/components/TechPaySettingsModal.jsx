@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import Modal from './ui/Modal';
-import { Button } from './ui';
+import { Button, Toggle } from './ui';
 import { payrollApi } from '../lib/api';
 import { useSnackbar } from './ui/Snackbar';
 
@@ -11,11 +11,15 @@ const WORKER_TYPES = [
   { v: 'employee', l: 'Employee (W-2)' },
   { v: 'subcontractor', l: 'Subcontractor (1099)' },
 ];
-const MATERIAL_POLICIES = [
-  { v: 'company_supplied', l: 'Company supplies all parts' },
-  { v: 'tech_reimbursed', l: 'Tech buys parts, you reimburse' },
-  { v: 'tech_keeps_markup', l: 'Tech supplies parts, keeps markup' },
+// David's 93 (2026-12-13): team member pay setup. Roster techs and partners stay percentage only.
+const PAY_TYPES = [
+  { v: 'commission', l: 'Commission only' },
+  { v: 'hourly', l: 'Hourly' },
+  { v: 'hourly_commission', l: 'Hourly plus commission' },
+  { v: 'salary', l: 'Salary' },
+  { v: 'salary_commission', l: 'Salary plus commission' },
 ];
+const PERIODS = [{ v: 'weekly', l: 'Weekly' }, { v: 'biweekly', l: 'Every 2 weeks' }, { v: 'monthly', l: 'Monthly' }];
 const num = (v) => (v === '' || v == null ? null : Number(v));
 const str = (v) => (v == null ? '' : String(Number(v)));
 
@@ -32,7 +36,11 @@ export default function TechPaySettingsModal({ userId, name, onClose }) {
         const t = r.data || {};
         setForm({
           worker_type: t.worker_type || 'employee',
-          material_policy: t.material_policy || 'company_supplied',
+          pay_type: t.pay_type || ({ combination: 'hourly_commission', hourly: 'hourly' }[t.pay_model]) || (Number(t.hourly_rate) > 0 && !Number(t.commission_pct) ? 'hourly' : 'commission'),
+          base_salary: str(t.base_salary),
+          pay_period: t.pay_period || 'monthly',
+          deduct_parts: t.deduct_parts !== false,
+          deduct_fees: t.deduct_fees !== false,
           hourly_rate: str(t.hourly_rate),
           commission_pct: str(t.commission_pct),
           sub_pct: str(t.sub_pct),
@@ -47,7 +55,11 @@ export default function TechPaySettingsModal({ userId, name, onClose }) {
     try {
       await payrollApi.updateTechSettings(userId, {
         worker_type: form.worker_type,
-        material_policy: form.material_policy,
+        pay_type: form.pay_type,
+        base_salary: num(form.base_salary),
+        pay_period: form.pay_period,
+        deduct_parts: form.deduct_parts,
+        deduct_fees: form.deduct_fees,
         hourly_rate: num(form.hourly_rate),
         commission_pct: num(form.commission_pct),
         sub_pct: num(form.sub_pct),
@@ -83,33 +95,56 @@ export default function TechPaySettingsModal({ userId, name, onClose }) {
             </div>
           </div>
           {form.worker_type === 'employee' ? (
-            <div className="grid grid-cols-2 gap-3">
-              <label className="block text-xs font-semibold text-ink">Hourly ($)
-                <input type="number" inputMode="decimal" step="0.01" min="0" className={input} value={form.hourly_rate} onChange={set('hourly_rate')} />
-              </label>
-              <label className="block text-xs font-semibold text-ink">Commission (%)
-                <input type="number" inputMode="decimal" step="0.01" min="0" max="100" className={input} value={form.commission_pct} onChange={set('commission_pct')} />
-              </label>
-              <p className="col-span-2 text-xs text-muted">Set one, leave the other as 0.</p>
-            </div>
+            <>
+              <div>
+                <p className="text-xs font-semibold text-ink mb-1">Pay type</p>
+                <div className="grid grid-cols-1 gap-2">
+                  {PAY_TYPES.map((o) => (
+                    <button key={o.v} type="button" onClick={() => setForm((p) => ({ ...p, pay_type: o.v }))}
+                      className={`text-sm px-3 py-2 rounded-lg border min-h-[44px] text-left ${form.pay_type === o.v ? 'bg-blue text-white border-blue font-semibold' : 'bg-card text-ink border-hairline'}`}>
+                      {o.l}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                {['hourly', 'hourly_commission'].includes(form.pay_type) && (
+                  <label className="block text-xs font-semibold text-ink">Hourly ($)
+                    <input type="number" inputMode="decimal" step="0.01" min="0" className={input} value={form.hourly_rate} onChange={set('hourly_rate')} />
+                  </label>
+                )}
+                {['commission', 'hourly_commission', 'salary_commission'].includes(form.pay_type) && (
+                  <label className="block text-xs font-semibold text-ink">Commission (%)
+                    <input type="number" inputMode="decimal" step="0.01" min="0" max="100" className={input} value={form.commission_pct} onChange={set('commission_pct')} />
+                  </label>
+                )}
+                {['salary', 'salary_commission'].includes(form.pay_type) && (
+                  <>
+                    <label className="block text-xs font-semibold text-ink">Salary ($ per period)
+                      <input type="number" inputMode="decimal" step="0.01" min="0" className={input} value={form.base_salary} onChange={set('base_salary')} />
+                    </label>
+                    <label className="block text-xs font-semibold text-ink">Pay period
+                      <select className={input} value={form.pay_period} onChange={set('pay_period')}>
+                        {PERIODS.map(p => <option key={p.v} value={p.v}>{p.l}</option>)}
+                      </select>
+                    </label>
+                  </>
+                )}
+              </div>
+              {['commission', 'hourly_commission', 'salary_commission'].includes(form.pay_type) && (
+                <div className="space-y-2">
+                  <p className="text-xs font-semibold text-ink">Before the commission is worked out, take off</p>
+                  <div className="flex items-center justify-between min-h-[44px]"><span className="text-sm text-ink">Parts</span>
+                    <Toggle checked={form.deduct_parts} onChange={() => setForm(p => ({ ...p, deduct_parts: !p.deduct_parts }))} /></div>
+                  <div className="flex items-center justify-between min-h-[44px]"><span className="text-sm text-ink">Card fees</span>
+                    <Toggle checked={form.deduct_fees} onChange={() => setForm(p => ({ ...p, deduct_fees: !p.deduct_fees }))} /></div>
+                </div>
+              )}
+            </>
           ) : (
             <label className="block text-xs font-semibold text-ink">% of gross job total
               <input type="number" inputMode="decimal" step="0.01" min="0" max="100" className={input} value={form.sub_pct} onChange={set('sub_pct')} />
             </label>
-          )}
-          {form.worker_type === 'employee' && (
-            <div>
-              <p className="text-xs font-semibold text-ink mb-1">Parts &amp; materials policy</p>
-              <div className="space-y-2">
-                {MATERIAL_POLICIES.map((o) => (
-                  <label key={o.v} className="flex items-center gap-3 min-h-[44px] cursor-pointer">
-                    <input type="radio" name="material_policy" checked={form.material_policy === o.v}
-                      onChange={() => setForm((p) => ({ ...p, material_policy: o.v }))} />
-                    <span className="text-sm text-ink">{o.l}</span>
-                  </label>
-                ))}
-              </div>
-            </div>
           )}
           <label className="block text-xs font-semibold text-ink">Pay arrangement notes
             <textarea rows={2} className={input} value={form.reimbursement_note} onChange={set('reimbursement_note')}

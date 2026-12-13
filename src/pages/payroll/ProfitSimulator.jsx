@@ -1,20 +1,25 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Calculator, Check } from 'lucide-react';
+import { Calculator } from 'lucide-react';
 import { UpBack } from '../../components/ui/icons';
 import { Card, Button, Input, Select } from '../../components/ui';
 import { useSnackbar } from '../../components/ui/Snackbar';
 import { payrollExtraApi } from '../../lib/api-payroll-extra';
 import { num, money, COLORS } from './payrollShared';
+import api from '../../lib/api';
+import usePaymentMethods from '../../hooks/usePaymentMethods';
 
 // Profit Simulator. Mirrors Android ProfitSimulatorScreen.kt: same inputs, same
 // POST /payroll/simulate body, same result card (renders response.breakdown only).
+// David's 94 (2026-12-13): runs the SAME split as payroll and reports: parts (company / tech),
+// the payment method's card fee, team or roster tech, job source, override rates, hours.
 
 const SCENARIOS = {
   company_supplied: ['Company Supplies Materials', COLORS.blue],
   tech_reimbursed: ['Tech Gets Reimbursed', COLORS.orange],
   tech_keeps_markup: ['Tech Keeps Markup', COLORS.purple],
   sub_gross_pct: ['Subcontractor', COLORS.slate],
+  split_v2: ['Split', COLORS.blue],
 };
 
 const parseNum = (s) => {
@@ -38,12 +43,15 @@ function SimulatorResultCard({ r }) {
   const d = (k) => num(r[k]);
 
   const rows = [['Gross Job Total', d('gross_job_total')]];
-  if (d('material_cost') > 0) rows.push(['Material Cost', -d('material_cost')]);
+  if (d('parts_company') > 0) rows.push(['Company parts', -d('parts_company')]);
+  if (d('parts_tech') > 0) rows.push(['Tech parts', -d('parts_tech')]);
+  if (d('fees') > 0) rows.push(['Card fees', -d('fees')]);
+  if (!(d('parts_company') || d('parts_tech')) && d('material_cost') > 0) rows.push(['Material Cost', -d('material_cost')]);
   if (scenario === 'tech_keeps_markup' && d('markup_kept') > 0) rows.push(['Markup Kept by Tech', d('markup_kept')]);
   if (scenario !== 'sub_gross_pct') rows.push(['Net Profit', d('net_profit')]);
   if (d('source_cost') > 0) rows.push(['Source Cost', -d('source_cost')]);
-  rows.push(['Tech Commission', d('tech_profit')]);
-  if (d('tech_reimbursement') > 0) rows.push(['+ Reimbursement', d('tech_reimbursement')]);
+  rows.push([r.overridden ? 'Tech pay (overridden rate)' : 'Tech pay', d('tech_profit')]);
+  if (d('tech_reimbursement') > 0) rows.push(['+ Parts back to tech', d('tech_reimbursement')]);
   rows.push(['Company Profit', d('company_profit')]);
 
   const rowColor = (label, v) => {
@@ -95,9 +103,16 @@ export default function ProfitSimulator() {
 
   const [techs, setTechs] = useState([]);
   const [jobTotal, setJobTotal] = useState('');
-  const [materialCost, setMaterialCost] = useState('');
-  const [matSellPrice, setMatSellPrice] = useState('');
-  const [materialPaidBy, setMaterialPaidBy] = useState('company');
+  const [partsCompany, setPartsCompany] = useState('');
+  const [partsTech, setPartsTech] = useState('');
+  const [payMethod, setPayMethod] = useState('cash');
+  const [hours, setHours] = useState('');
+  const [ovSource, setOvSource] = useState('');
+  const [ovTech, setOvTech] = useState('');
+  const [roster, setRoster] = useState([]);
+  const [sources, setSources] = useState([]);
+  const [sourceId, setSourceId] = useState('');
+  const { options: payOptions } = usePaymentMethods();
   const [techId, setTechId] = useState('');
   const [jobSource, setJobSource] = useState('');
   const [loading, setLoading] = useState(false);
@@ -110,6 +125,8 @@ export default function ProfitSimulator() {
         setTechs(raw);
       })
       .catch(() => setTechs([]));
+    api.get('/roster-techs').then(r => setRoster(Array.isArray(r.data) ? r.data : [])).catch(() => {});
+    api.get('/sources/contacts').then(r => setSources(r.data?.contacts || r.data?.sources || (Array.isArray(r.data) ? r.data : []))).catch(() => {});
   }, []);
 
   const techOptions = [
@@ -121,6 +138,7 @@ export default function ProfitSimulator() {
         : `Commission ${Math.trunc(num(t.commission_pct))}%`;
       return { value: t.id, label: `${name} (${pay})` };
     }),
+    ...(roster || []).map((t) => ({ value: 'roster:' + t.id, label: `${t.name} (roster, ${Math.trunc(num(t.commission_pct))}%)` })),
   ];
 
   const canCalc = parseNum(jobTotal) != null && !loading;
@@ -132,11 +150,15 @@ export default function ProfitSimulator() {
     try {
       const res = await payrollExtraApi.simulate({
         job_total: parseNum(jobTotal),
-        material_cost: parseNum(materialCost),
-        material_sell_price: parseNum(matSellPrice),
-        material_paid_by: materialPaidBy,
-        tech_id: techId || null,
-        job_source: jobSource.trim() || null,
+        parts_company: parseNum(partsCompany) ?? 0,
+        parts_tech: parseNum(partsTech) ?? 0,
+        payment_method: payMethod,
+        hours: parseNum(hours),
+        tech_id: techId && !techId.startsWith('roster:') ? techId : null,
+        roster_tech_id: techId.startsWith('roster:') ? techId.slice(7) : null,
+        job_source_id: sourceId || null,
+        job_source: sourceId ? null : (jobSource.trim() || null),
+        ...(parseNum(ovSource) != null && parseNum(ovTech) != null ? { override_source_pct: parseNum(ovSource), override_tech_pct: parseNum(ovTech) } : {}),
       });
       setResult(res.data?.breakdown || null);
     } catch (err) {
@@ -167,59 +189,30 @@ export default function ProfitSimulator() {
           placeholder="e.g. 1000"
         />
 
-        <div>
-          <div className="flex gap-3">
-            <Input
-              label="Material Cost ($)"
-              type="number"
-              value={materialCost}
-              onChange={(e) => setMaterialCost(e.target.value)}
-            />
-            <Input
-              label="Sold At ($)"
-              type="number"
-              value={matSellPrice}
-              onChange={(e) => setMatSellPrice(e.target.value)}
-            />
-          </div>
-          <p className="text-[12px] text-muted mt-1">
-            Cost = what was paid. Sold At = what the customer was charged. Leave equal if no markup.
-          </p>
+        <div className="flex gap-3">
+          <Input label="Company parts ($)" type="number" value={partsCompany} onChange={(e) => setPartsCompany(e.target.value)} />
+          <Input label="Tech parts ($)" type="number" value={partsTech} onChange={(e) => setPartsTech(e.target.value)} />
         </div>
-
-        <div>
-          <p className="text-[12px] font-semibold text-muted mb-1 tracking-wide">WHO PAID FOR MATERIALS?</p>
-          <div className="flex gap-2">
-            {[['company', 'Company'], ['tech', 'Technician']].map(([v, label]) => {
-              const selected = materialPaidBy === v;
-              return (
-                <Button
-                  key={v}
-                  variant={selected ? 'success' : 'outlined'}
-                  aria-pressed={selected}
-                  className={`flex-1 ${selected ? '' : 'opacity-70'}`}
-                  onClick={() => setMaterialPaidBy(v)}
-                >
-                  {selected && <Check size={16} />} {label}
-                </Button>
-              );
-            })}
-          </div>
-        </div>
-
-        {techs.length > 0 && (
+        <p className="text-[12px] text-muted -mt-2">Both come off before the split; the tech gets his parts back.</p>
+        <Select label="Paid by" value={payMethod} onChange={(e) => setPayMethod(e.target.value)} options={payOptions} />
+        <Input label="Hours (hourly pay)" type="number" value={hours} onChange={(e) => setHours(e.target.value)} placeholder="0" />
+        {(techs.length > 0 || roster.length > 0) && (
           <div>
             <p className="text-[12px] font-semibold text-muted mb-1 tracking-wide">TECHNICIAN (optional)</p>
             <Select value={techId} onChange={(e) => setTechId(e.target.value)} options={techOptions} />
           </div>
         )}
 
-        <Input
-          label="Job Source (optional)"
-          value={jobSource}
-          onChange={(e) => setJobSource(e.target.value)}
-          placeholder="e.g. google, yelp, referral"
-        />
+        {sources.length > 0 ? (
+          <Select label="Job Source (optional)" value={sourceId} onChange={(e) => setSourceId(e.target.value)}
+            options={[{ value: '', label: 'None' }, ...sources.map(s => ({ value: s.id, label: `${s.name}${s.profit_allocation_pct != null ? ` (${Number(s.profit_allocation_pct)}%)` : ''}` }))]} />
+        ) : (
+          <Input label="Job Source (optional)" value={jobSource} onChange={(e) => setJobSource(e.target.value)} placeholder="e.g. google, yelp, referral" />
+        )}
+        <div className="flex gap-3">
+          <Input label="Override source %" type="number" value={ovSource} onChange={(e) => setOvSource(e.target.value)} />
+          <Input label="Override tech %" type="number" value={ovTech} onChange={(e) => setOvTech(e.target.value)} />
+        </div>
 
         <Button className="w-full min-h-[52px]" onClick={simulate} disabled={!canCalc} loading={loading}>
           {!loading && <Calculator size={18} />} Calculate Split

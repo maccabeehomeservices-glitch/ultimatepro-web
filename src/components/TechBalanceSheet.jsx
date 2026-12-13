@@ -28,7 +28,8 @@ function paymentLines(j) {
 }
 function partsFeesLines(j) {
   const out = [];
-  const tp = Number(j.tech_parts) || 0, cp = Number(j.company_parts) || 0, fe = Number(j.fees) || 0;
+  // David's 85: the parts and card fees the split really took off (job parts + method fees).
+  const tp = Number(j.parts_tech ?? j.tech_parts) || 0, cp = Number(j.parts_company ?? j.company_parts) || 0, fe = Number(j.fees) || 0;
   if (tp > 0) out.push(`T.Part: ${formatMoney(tp)}`);
   if (cp > 0) out.push(`C.Part: ${formatMoney(cp)}`);
   if (fe > 0) out.push(`Fees: ${formatMoney(fe)}`);
@@ -38,7 +39,9 @@ function techProfitLines(j) {
   const hours = Number(j.hours) || 0, rate = Number(j.hourly_rate) || 0, pct = Number(j.commission_pct) || 0;
   const lines = [`Cut: ${formatMoney(j.tech_profit)}`];
   if (hours > 0 && rate > 0) lines.push(`Hours: ${hours % 1 ? hours.toFixed(1) : hours} @ ${formatMoney(rate)}/hr`);
-  if (pct > 0) lines.push(`Rate: ${Number(pct).toFixed(0)}%`);
+  // David's 88: the rate the job used; an override is marked (the profile rate is unchanged).
+  if (pct > 0) lines.push(`Rate: ${Number(pct).toFixed(0)}%${j.overridden ? ' (overridden)' : ''}`);
+  if (Number(j.parts_tech) > 0) lines.push(`Parts back: ${formatMoney(j.parts_tech)}`);
   if (!(hours > 0 && rate > 0) && !(pct > 0)) lines.push('Rate: —');
   return lines;
 }
@@ -47,7 +50,8 @@ const Stacked = ({ lines }) => (
   <>{lines.map((l, k) => <div key={k} className="whitespace-nowrap">{l}</div>)}</>
 );
 
-export default function TechBalanceSheet({ jobs = [], summary = {} }) {
+// David's 92: per-job Paid / Unpaid (shown when onTogglePaid is given: people with Approve and pay out).
+export default function TechBalanceSheet({ jobs = [], summary = {}, onTogglePaid = null }) {
   const reportBalance = Number(summary.total_balance || 0);
   const owed = reportBalance < 0;
   return (
@@ -71,6 +75,7 @@ export default function TechBalanceSheet({ jobs = [], summary = {} }) {
                 <th className="text-left px-3 py-3 whitespace-nowrap">Parts &amp; Fees</th>
                 <th className="text-left px-3 py-3 whitespace-nowrap">Tech Profit</th>
                 <th className="text-right px-3 py-3">Balance</th>
+                <th className="text-center px-3 py-3">Paid</th>
               </tr>
             </thead>
             <tbody>
@@ -90,6 +95,14 @@ export default function TechBalanceSheet({ jobs = [], summary = {} }) {
                     <td className="px-3 py-2.5 text-ink text-xs"><Stacked lines={partsFeesLines(j)} /></td>
                     <td className="px-3 py-2.5 text-ink text-xs"><Stacked lines={techProfitLines(j)} /></td>
                     <td className="px-3 py-2.5 text-right font-semibold whitespace-nowrap" style={{ color: bal < 0 ? '#059669' : '#EA580C' }}>{signed(bal)}</td>
+                    <td className="px-3 py-2.5 text-center whitespace-nowrap">
+                      {onTogglePaid
+                        ? <button type="button" onClick={() => onTogglePaid(j, !j.paid)}
+                            className={`min-h-[44px] px-3 rounded-lg border text-xs font-semibold ${j.paid ? 'border-green-600 text-green-700' : 'border-hairline text-muted'}`}>
+                            {j.paid ? (Number(j.net_payout) !== Number(j.paid_amount ?? j.net_payout) ? 'Paid, more owed' : '✓ Paid') : 'Unpaid'}
+                          </button>
+                        : <span className="text-xs text-muted">{j.paid ? 'Paid' : 'Unpaid'}</span>}
+                    </td>
                   </tr>
                 );
               })}
@@ -100,6 +113,7 @@ export default function TechBalanceSheet({ jobs = [], summary = {} }) {
                 <td /><td />
                 <td className="px-3 py-3 text-xs whitespace-nowrap">Cut: {formatMoney(summary.total_tech_profit)}</td>
                 <td className="px-3 py-3 text-right whitespace-nowrap">{signed(reportBalance)}</td>
+                <td />
               </tr>
             </tbody>
           </table>

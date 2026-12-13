@@ -13,6 +13,8 @@ import { Card, Badge, Button, Modal, LoadingSpinner, Tabs, Input, Select, Toggle
 import { useSnackbar } from '../components/ui/Snackbar';
 import { formatInJobZone } from '../lib/timezone';
 import { OfferLine, JobEventsCard } from '../components/JobOffer';
+import usePaymentMethods from '../hooks/usePaymentMethods';
+import CollectedBy from '../components/CollectedBy';
 
 const JOB_STATUSES = [
   { value: 'unscheduled', label: 'Unscheduled' },
@@ -96,6 +98,7 @@ export default function JobDetail() {
   const { data: job, loading, refetch } = useGet(`/jobs/${id}`);
   const { mutate, loading: mutating } = useMutation();
   const { user, can, canDo } = useAuth();
+  const { options: PAY_OPTIONS } = usePaymentMethods();   // David's 91: company list, enabled only
 
   const [activeTab, setActiveTab]           = useState('details');
   const [statusModal, setStatusModal]       = useState(false);
@@ -571,6 +574,7 @@ export default function JobDetail() {
       await mutate('post', `/invoices/${jobInvoice.id}/payment`, {
         method: depositForm.method,
         amount: Number(depositForm.amount),
+        ...(depositForm.collected_by ? { collected_by: depositForm.collected_by } : {}),
       });
       setDepositModal(false);
       refetch();
@@ -979,12 +983,10 @@ export default function JobDetail() {
                   <p className="text-xs font-medium text-ink truncate px-1">
                     {jobData.job_source_name || jobData.ad_channel_name || 'My Company'}
                   </p>
-                  {/* QA#73: commission badge, same as Android (office roles only) */}
-                  {!isTech && (
-                    <p className={`text-[10px] truncate px-1 ${jobData.resolved_commission_pct != null ? 'text-purple-700' : 'text-muted'}`}>
-                      {jobData.resolved_commission_pct != null
-                        ? `Commission: ${Math.trunc(Number(jobData.resolved_commission_pct))}% (source rule)`
-                        : 'Commission: default rate'}
+                  {/* David's 89: the chip shows the SOURCE's own rate (or its override), like Uleadz; same as Android */}
+                  {canDo('see_job_source') && jobData.source_rate_pct != null && (
+                    <p className="text-[10px] truncate px-1 text-purple-700">
+                      {`Source rate: ${Number(jobData.source_rate_pct)}%${jobData.source_rate_overridden ? ' (overridden)' : ''}`}
                     </p>
                   )}
                 </button>
@@ -1940,7 +1942,8 @@ export default function JobDetail() {
           )}
           <Select label="Payment Method" value={depositForm.method}
             onChange={e => setDepositForm(p => ({ ...p, method: e.target.value }))}
-            options={PAYMENT_METHODS} />
+            options={PAY_OPTIONS} />
+          <CollectedBy value={depositForm.collected_by} method={depositForm.method} onChange={v => setDepositForm(f => ({ ...f, collected_by: v }))} />
           <Input label="Amount" type="number" value={depositForm.amount}
             onChange={e => setDepositForm(p => ({ ...p, amount: e.target.value }))}
             placeholder={jobInvoice?.balance_due?.toString() || '0.00'} />

@@ -1,15 +1,13 @@
 import { useState } from 'react';
 import { NavLink } from 'react-router-dom';
-import {
-  Building2,
+import {Building2,
   Users,
   Star,
   Globe,
   Tag,
   Wrench,
   UserCheck,
-  ChevronRight,
-} from 'lucide-react';
+  ChevronRight, CreditCard } from 'lucide-react';
 import { UpCard, UpBell } from '../components/ui/icons';
 
 const settingsItems = [
@@ -21,6 +19,7 @@ const settingsItems = [
   { to: '/settings/job-sources', icon: Tag, label: 'Job Sources' },
   { to: '/settings/job-types', icon: Wrench, label: 'Job Types' },
   { to: '/settings/tax', icon: Tag, label: 'Tax Areas' },
+  { to: '/settings/payment-methods', icon: CreditCard, label: 'Payment Methods' },
   { to: '/settings/membership-plans', icon: UpCard, label: 'Membership Plans' },
   { to: '/settings/notifications', icon: UpBell, label: 'Notifications' },
 ];
