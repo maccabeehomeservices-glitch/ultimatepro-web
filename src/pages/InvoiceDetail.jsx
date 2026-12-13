@@ -40,7 +40,7 @@ export default function InvoiceDetail() {
   const navigate = useNavigate();
   const { showSnack } = useSnackbar();
   const { can } = useAuth();
-  const { methods: PAY_METHODS_ALL, options: PAY_OPTIONS } = usePaymentMethods();   // David's 91
+  const { methods: PAY_METHODS_ALL, options: PAY_OPTIONS, cardReady } = usePaymentMethods();   // David's 91 + own card account
   const { data, loading, refetch } = useGet(`/invoices/${id}`);
   const { mutate, loading: acting } = useMutation();
   const [paymentModal, setPaymentModal] = useState(false);
@@ -809,6 +809,8 @@ export default function InvoiceDetail() {
           <Button onClick={() => setPaymentModal(true)} className="w-full">
             Charge Payment
           </Button>
+          {/* Card buttons only when this company has its own card account (never someone else's). */}
+          {cardReady ? (
           <div className="grid grid-cols-2 gap-2">
             <Button
               onClick={handleScanpayQr}
@@ -823,6 +825,9 @@ export default function InvoiceDetail() {
               {scanpayLoading ? '…' : '🔗 Send Payment Link'}
             </Button>
           </div>
+          ) : (
+            <p className="text-xs text-muted">Card payments are not set up for your company. An admin can add your ScanPay account in Settings, Payment Methods.</p>
+          )}
         </div>
       )}
       {/* David's 77: Add tax on the invoice (inherited from the estimate, or set here) */}

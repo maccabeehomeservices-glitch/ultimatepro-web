@@ -20,6 +20,23 @@ export default function PaymentMethods() {
   const [newName, setNewName] = useState('')
 
   useEffect(() => { api.get('/company/payment-methods').then(r => setMethods(r.data?.methods || [])).catch(() => setMethods([])) }, [])
+  // Card payments: this company's own ScanPay team (own tax ID, own payout). Never another company's.
+  const [acct, setAcct] = useState(null)
+  const [acctForm, setAcctForm] = useState({ api_key: '', member_id: '', team_id: '', label: '' })
+  const [acctBusy, setAcctBusy] = useState(false)
+  useEffect(() => { api.get('/company/payment-account').then(r => setAcct(r.data)).catch(() => setAcct(null)) }, [])
+  async function saveAccount() {
+    setAcctBusy(true)
+    try { const r = await api.put('/company/payment-account', acctForm); setAcct(r.data); setAcctForm({ api_key: '', member_id: '', team_id: '', label: '' }); showSnack('Card account checked with ScanPay and saved', 'success') }
+    catch (e) { showSnack(e?.response?.data?.error || 'Could not save', 'error') }
+    finally { setAcctBusy(false) }
+  }
+  async function removeAccount() {
+    setAcctBusy(true)
+    try { const r = await api.delete('/company/payment-account'); setAcct(r.data); showSnack('Card account removed. Card payments are off.', 'success') }
+    catch (e) { showSnack(e?.response?.data?.error || 'Could not remove', 'error') }
+    finally { setAcctBusy(false) }
+  }
 
   const set = (key, patch) => setMethods(ms => ms.map(m => m.key === key ? { ...m, ...patch } : m))
 
@@ -51,6 +68,29 @@ export default function PaymentMethods() {
         <h1 className="text-xl font-bold text-ink flex-1">Payment Methods</h1>
         {canEdit && <Button loading={saving} onClick={save}>Save</Button>}
       </div>
+      <Card className="mb-4">
+        <p className="font-bold text-ink">Card payments (ScanPay)</p>
+        <p className="text-sm text-muted mt-1">Card money goes to your company's own ScanPay team, with your tax ID and your payout bank. Set those up in ScanPay, then paste that team's API key here.</p>
+        {acct?.card_ready ? (
+          <div className="mt-3 text-sm text-ink space-y-1">
+            <p>✓ Card payments are on. Key ending {acct.key_last4}{acct.member_id ? ' · member ' + acct.member_id : ''}{acct.team_id ? ' · team ' + acct.team_id : ''}{acct.source === 'server' ? ' · set up by UltimatePro' : ''}</p>
+            {acct.verified_at && <p className="text-xs text-muted">Checked with ScanPay {new Date(acct.verified_at).toLocaleString()}</p>}
+            {canEdit && acct.source === 'company' && <Button variant="outlined" loading={acctBusy} onClick={removeAccount}>Remove card account</Button>}
+          </div>
+        ) : (
+          <p className="mt-3 text-sm text-ink">Card payments are off until your account is added. Card buttons stay hidden.</p>
+        )}
+        {canEdit && (
+          <div className="mt-3 space-y-2">
+            <Input label="ScanPay API key" type="password" value={acctForm.api_key} onChange={e => setAcctForm(f => ({ ...f, api_key: e.target.value }))} />
+            <div className="grid grid-cols-2 gap-2">
+              <Input label="Member ID" value={acctForm.member_id} onChange={e => setAcctForm(f => ({ ...f, member_id: e.target.value }))} />
+              <Input label="Team ID" value={acctForm.team_id} onChange={e => setAcctForm(f => ({ ...f, team_id: e.target.value }))} />
+            </div>
+            <Button className="w-full" loading={acctBusy} disabled={!acctForm.api_key.trim() || !acctForm.member_id.trim()} onClick={saveAccount}>{acct?.card_ready ? 'Replace card account' : 'Check and save'}</Button>
+          </div>
+        )}
+      </Card>
       <p className="text-sm text-muted mb-3">Only the methods switched on show when someone takes a payment. A card fee comes off the job before the tech split.</p>
       {!methods ? <LoadingSpinner /> : (
         <Card>

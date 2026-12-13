@@ -77,7 +77,7 @@ export default function EstimateDetail() {
   const navigate = useNavigate();
   const { showSnack } = useSnackbar();
   const { can } = useAuth();
-  const { options: PAY_OPTIONS } = usePaymentMethods();   // David's 91
+  const { options: PAY_OPTIONS, cardReady } = usePaymentMethods();   // David's 91 + own card account
   const { data, loading, refetch } = useGet(`/estimates/${id}`);
   const { data: tiersData } = useGet(
     data?.estimate?.presentation_mode === 'gbb' || data?.presentation_mode === 'gbb' ||
@@ -326,52 +326,37 @@ export default function EstimateDetail() {
     }
   }
 
+  // David's 75: converting looks for an open unpaid invoice on the job first. If there is one,
+  // Keep & Add puts these items on it (total goes up) or Replace swaps its items (only while
+  // nothing was paid). A paid invoice never takes new items: then this becomes a new invoice.
+  // The server links the estimate to that invoice, so it can never be billed twice.
+  const [convertTarget, setConvertTarget] = useState(null)   // { open_invoice, can_replace }
   async function handleConvert() {
     try {
-      const res = await mutate('post', `/estimates/${id}/convert-to-invoice`);
-      showSnack('Invoice created', 'success');
-      navigate(`/invoices/${res?.invoice?.id || res?.id}`);
-    } catch {
-      showSnack('Failed to convert estimate', 'error');
+      const opt = (await api.get(`/estimates/${id}/convert-options`)).data
+      if (opt?.open_invoice) { setConvertTarget(opt); setShowKeepReplaceModal(true); return }
+    } catch { /* fall through to a new invoice */ }
+    await convertAs('new')
+  }
+  async function convertAs(mode) {
+    try {
+      const body = mode === 'new' ? {} : { mode, invoice_id: convertTarget?.open_invoice?.id }
+      const res = await mutate('post', `/estimates/${id}/convert-to-invoice`, body)
+      setShowKeepReplaceModal(false)
+      showSnack(mode === 'keep_add' ? 'Items added to the invoice' : mode === 'replace' ? 'Invoice items replaced' : 'Invoice created', 'success')
+      navigate(`/invoices/${res?.invoice?.id || res?.id}`)
+    } catch (err) {
+      showSnack(err?.response?.data?.error || 'Failed to convert estimate', 'error')
     }
   }
 
   async function handleAddToInvoiceYes() {
     setShowAddToInvoiceModal(false);
-    if (estimate.job_id) {
-      setCheckingInvoice(true);
-      try {
-        const res = await api.get(`/invoices`, { params: { job_id: estimate.job_id } });
-        const invoices = res?.data?.invoices || res?.invoices || [];
-        const existing = Array.isArray(invoices) ? invoices[0] : null;
-        const existingItems = existing?.line_items || [];
-        if (existingItems.length > 0) {
-          setKeepReplaceOldItems(existingItems);
-          setShowKeepReplaceModal(true);
-          return;
-        }
-      } catch { /* ignore, just convert */ }
-      finally { setCheckingInvoice(false); }
-    }
     handleConvert();
   }
 
   async function handleKeepAndAdd() {
-    setShowKeepReplaceModal(false);
-    try {
-      const res = await mutate('post', `/estimates/${id}/convert-to-invoice`);
-      const newInvId = res?.invoice?.id || res?.id;
-      showSnack('Invoice created', 'success');
-      if (newInvId && keepReplaceOldItems.length > 0) {
-        const invRes = await api.get(`/invoices/${newInvId}`);
-        const newItems = invRes?.data?.invoice?.line_items || invRes?.data?.line_items || [];
-        const merged = [...newItems, ...keepReplaceOldItems];
-        await api.put(`/invoices/${newInvId}`, { line_items: merged });
-      }
-      navigate(`/invoices/${newInvId}`);
-    } catch {
-      showSnack('Failed to convert estimate', 'error');
-    }
+    await convertAs('keep_add');
   }
 
   async function handleCollectDeposit() {
@@ -823,19 +808,22 @@ export default function EstimateDetail() {
         <p className="text-sm text-ink">Signature captured! Would you like to convert this estimate to an invoice now?</p>
       </Modal>
 
-      {/* Keep / Replace Modal */}
+      {/* Keep / Replace Modal (David's 75) */}
       <Modal
         isOpen={showKeepReplaceModal}
-        onClose={() => { setShowKeepReplaceModal(false); handleConvert(); }}
-        title="Invoice already has items"
+        onClose={() => setShowKeepReplaceModal(false)}
+        title="This job already has an unpaid invoice"
         footer={
           <>
-            <Button variant="outlined" loading={acting} onClick={handleKeepAndAdd}>Keep &amp; Add</Button>
-            <Button loading={acting} onClick={() => { setShowKeepReplaceModal(false); handleConvert(); }}>Replace</Button>
+            <Button variant="outlined" onClick={() => setShowKeepReplaceModal(false)}>Cancel</Button>
+            <Button variant="outlined" loading={acting} disabled={!convertTarget?.can_replace} onClick={() => convertAs('replace')}>Replace</Button>
+            <Button loading={acting} onClick={handleKeepAndAdd}>Keep &amp; Add</Button>
           </>
         }
       >
-        <p className="text-sm text-ink">Keep existing items and add estimate items, or replace all items with estimate items?</p>
+        <p className="text-sm text-ink">{convertTarget?.open_invoice?.invoice_number} has {convertTarget?.open_invoice?.items} item{convertTarget?.open_invoice?.items === 1 ? '' : 's'} and is not paid yet.</p>
+        <p className="text-sm text-ink mt-2"><strong>Keep &amp; Add</strong> adds this estimate's items to it. <strong>Replace</strong> swaps its items for this estimate's items.</p>
+        {!convertTarget?.can_replace && <p className="text-xs text-muted mt-2">Money was already collected on it, so its items can't be replaced.</p>}
       </Modal>
 
       {/* Collect Deposit Modal */}
@@ -880,10 +868,12 @@ export default function EstimateDetail() {
             </div>
           ) : (
             <>
+              {cardReady && (
               <div className="grid grid-cols-2 gap-2">
                 <Button variant="outlined" loading={depScanpayBusy} onClick={handleDepositScanpayQr}>📲 Show QR (ScanPay)</Button>
                 <Button variant="outlined" loading={depScanpayBusy} onClick={handleDepositScanpayLink}>🔗 Send Link</Button>
               </div>
+              )}
               <div className="flex items-center gap-2 py-1">
                 <div className="flex-1 h-px bg-gray-200" />
                 <span className="text-xs text-muted">or record manually</span>

@@ -1324,45 +1324,39 @@ export default function JobDetail() {
 
             {/* Section 11: Before / After photos — card with bordered boxes (FIX 6) */}
             <Card>
-              <h3 className="text-xs font-semibold text-blue uppercase tracking-wider mb-3">Photos</h3>
-              <div className="grid grid-cols-2 gap-4">
-                {/* QA#122 + QA#72: same as Android: Camera (opens the camera on a phone) and
-                    Gallery buttons per box, and a confirm-then-delete on each photo. */}
+              <div className="grid grid-cols-2 gap-3">
+                {/* David's 76 (2026-12-13): looks and works like Android JobScreens.kt: a Before and an
+                    After column, each photo full width and square with a delete X (confirm first, QA#72),
+                    and under them two framed buttons: Camera (opens the phone camera) and Gallery. */}
                 {[["before", beforePhotos], ["after", afterPhotos]].map(([kind, photos]) => (
-                  <div key={kind} className="border border-hairline rounded-xl p-3 min-h-[120px]">
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-xs font-semibold text-muted uppercase">{kind === "before" ? "Before" : "After"}</span>
-                      <div className="flex items-center gap-1">
-                        <label className={`text-blue min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg hover:bg-blue-50 ${uploadingPhoto ? "opacity-50 pointer-events-none" : "cursor-pointer"}`} title="Take photo" aria-label={`Take ${kind} photo`}>
-                          <Camera size={16} />
+                  <div key={kind} className="min-w-0">
+                    <p className="text-sm font-semibold text-ink mb-1.5">{kind === "before" ? "Before" : "After"}</p>
+                    <div className="flex flex-col gap-1.5">
+                      {photos.map((photo, i) => (
+                        <div key={photo?.id || i} className="relative w-full aspect-square">
+                          <button onClick={() => setLightbox({ photos, index: i })} className="w-full h-full">
+                            <img src={photo?.url || photo} alt="" className="w-full h-full object-cover rounded-lg" />
+                          </button>
+                          {(photo?.filename || photo?.id) && (
+                            <button onClick={() => setPhotoToDelete(photo)} aria-label="Delete photo"
+                              className="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/40 text-white flex items-center justify-center">
+                              <X size={12} />
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                      <div className="flex gap-1.5">
+                        <label className={`flex-1 h-11 flex items-center justify-center rounded-lg border border-hairline text-muted ${uploadingPhoto ? "opacity-50 pointer-events-none" : "cursor-pointer active:bg-background"}`} aria-label={`Take ${kind} photo with the camera`}>
+                          <Camera size={20} />
                           <input type="file" accept="image/*" capture="environment" className="hidden"
-                            disabled={uploadingPhoto} onChange={e => handlePhotoUpload(e, kind)} />
+                            disabled={uploadingPhoto} onChange={e => { handlePhotoUpload(e, kind); e.target.value = '' }} />
                         </label>
-                        <label className={`text-blue min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg hover:bg-blue-50 ${uploadingPhoto ? "opacity-50 pointer-events-none" : "cursor-pointer"}`} title="Choose from gallery" aria-label={`Choose ${kind} photo from gallery`}>
-                          <ImageIcon size={16} />
+                        <label className={`flex-1 h-11 flex items-center justify-center rounded-lg border border-hairline text-muted ${uploadingPhoto ? "opacity-50 pointer-events-none" : "cursor-pointer active:bg-background"}`} aria-label={`Choose ${kind} photo from the gallery`}>
+                          <ImageIcon size={20} />
                           <input type="file" accept="image/*" className="hidden"
-                            disabled={uploadingPhoto} onChange={e => handlePhotoUpload(e, kind)} />
+                            disabled={uploadingPhoto} onChange={e => { handlePhotoUpload(e, kind); e.target.value = '' }} />
                         </label>
                       </div>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {photos.length > 0 ? (
-                        photos.slice(0,3).map((photo, i) => (
-                          <div key={photo?.id || i} className="relative">
-                            <button onClick={() => setLightbox({ photos, index: i })}>
-                              <img src={photo?.url || photo} alt="" className="w-16 h-16 object-cover rounded-lg" />
-                            </button>
-                            {(photo?.filename || photo?.id) && (
-                              <button onClick={() => setPhotoToDelete(photo)} aria-label="Delete photo"
-                                className="absolute -top-1.5 -right-1.5 w-6 h-6 rounded-full bg-black/60 text-white flex items-center justify-center">
-                                <X size={12} />
-                              </button>
-                            )}
-                          </div>
-                        ))
-                      ) : (
-                        <p className="text-xs text-muted text-center w-full py-4">{kind === "before" ? "No before photos" : "No after photos"}</p>
-                      )}
                     </div>
                   </div>
                 ))}
