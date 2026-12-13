@@ -248,3 +248,6 @@
 - **Notifications is a sub-page on web but inline toggles on Android.** Web `/settings/notifications` is a dedicated screen; Android shows 5 inline toggles writing **device-local** `NotificationPreferences` (not server-synced). The two are not the same surface.
 - **Updated 2026-12-04: 12 web sub-page routes registered** (App.jsx:130-141, Job Types added). Originally: **All 11 web sub-page routes are registered** (App.jsx:121–131), every Settings landing link resolves; no 404s. The 11 sub-pages are the remaining unmapped screens tracked in the index.
 - **UNVERIFIED:** whether the web app exposes the Android-only items (UCM-ID card, inline notification prefs, in-settings logout) anywhere else; the sub-page internals (deliberately out of scope for this landing map).
+
+## 2026-12-13 permissions build (David, batch 2)
+- Settings stays behind team_settings view. Office manager has team_settings full but not invite_team (Team writes) or company_payments (QuickBooks connect/sync). Dispatcher has team_settings view (sees the team list, no Add).

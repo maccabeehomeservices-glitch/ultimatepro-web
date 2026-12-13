@@ -210,3 +210,7 @@ The partner RECEIVER-side flow now functions end-to-end (was largely unbuilt/bro
 
 ## 2026-12-11 batch (G7)
 - **QA#92 FIXED (web):** pending agreement has Counter (Sender keeps % / Receiver keeps %, auto-balance to 100, notes) sending {action:counter, counter_sender_pct, counter_receiver_pct, counter_notes}, same as Android. Code + build check (no pending agreement on staging; sending notifies the partner).
+
+## 2026-12-13 permissions build (David, batch 2)
+- New 10th section **Partners** = 3 switches: partners_send (send jobs), partners_manage (connections, splits, partner permissions, agreements), partners_settle (partner reports + send). Web /network route and the Network nav entry need any of the three (RequirePermission partners); server GET connections/agreements need any, writes need partners_manage, reports partners_settle; POST /jobs/:id/send-to-partner needs partners_send.
+- Server now enforces on the partner's side: notes, photos (incl. /uploads) and parts (default on) per the sender's settings; a receiver without edit details may still add notes; edit details never touches money (P2.33). Cancel stays refused for a receiver.
