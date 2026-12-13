@@ -18,6 +18,7 @@ export function OfferLine({ offer, link, canManage, onResend, onRevoke }) {
     rejected:  { icon: <X size={16} className="text-red-600" />, text: `Rejected by ${name}` },
     expired:   { icon: <Clock size={16} className="text-red-600" />, text: `No answer from ${name}, offer expired` },
     cancelled: { icon: <X size={16} className="text-muted" />, text: `Offer to ${name} cancelled` },
+    failed:    { icon: <X size={16} className="text-red-600" />, text: `Could not reach ${name}: check his phone or email, then send again` },
   }[st] || { icon: null, text: st }
   return (
     <div className="mt-3 pt-3 border-t border-hairline">
@@ -41,7 +42,7 @@ export function OfferLine({ offer, link, canManage, onResend, onRevoke }) {
 }
 
 const KIND = {
-  offer_sent: 'Offer sent', offer_accepted: 'Accepted', offer_rejected: 'Rejected', offer_expired: 'Offer expired',
+  offer_sent: 'Offer sent', offer_accepted: 'Accepted', offer_rejected: 'Rejected', offer_expired: 'Offer expired', offer_failed: 'Offer not delivered',
   link_action: 'Through job link', link_revoked: 'Job link turned off', edit: 'Edited', status: 'Status',
 }
 function describe(e) {

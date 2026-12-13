@@ -358,7 +358,7 @@ export default function Dashboard() {
               <div className="p-2 bg-green-50 rounded-lg w-fit">
                 <DollarSign size={18} className="text-green-600" />
               </div>
-              <p className="text-2xl font-bold text-ink mt-1">{formatCurrency(monthRevenue)}</p>
+              <p className="text-2xl font-bold text-ink mt-1">{raw?.money_hidden ? "Hidden" : formatCurrency(monthRevenue)}</p>
               <p className="text-xs text-muted">This Month</p>
             </div>
           </Card>
