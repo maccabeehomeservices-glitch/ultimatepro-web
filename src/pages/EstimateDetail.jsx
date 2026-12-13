@@ -8,6 +8,7 @@ import { useSnackbar } from '../components/ui/Snackbar';
 import { useAuth } from '../hooks/useAuth';
 import usePaymentMethods from '../hooks/usePaymentMethods';
 import CollectedBy from '../components/CollectedBy';
+import AutoSaveField from '../components/AutoSaveField';
 import SignaturePad from '../components/SignaturePad';
 
 const PAYMENT_METHODS = [
@@ -666,13 +667,13 @@ export default function EstimateDetail() {
         <p className="text-ink">Editing will require a new signature. Continue?</p>
       </Modal>
 
-      {/* Notes */}
-      {estimate.notes && (
-        <Card className="mb-4">
-          <p className="text-xs text-muted uppercase font-medium mb-1">Notes</p>
-          <p className="text-sm text-ink">{estimate.notes}</p>
-        </Card>
-      )}
+      {/* Notes. David's 81f: editable at any time (signed too), saves on its own; mic adds text on top (80). */}
+      <Card className="mb-4">
+        <p className="text-xs text-muted uppercase font-medium mb-1">Notes</p>
+        {can('estimates_invoices', 'edit_self')
+          ? <AutoSaveField label="" toastLabel="Estimate notes" multiline mic value={estimate.notes || ''} placeholder="Add notes" onSave={v => api.patch(`/estimates/${id}/notes`, { notes: v }).then(refetch)} />
+          : <p className="text-sm text-ink whitespace-pre-wrap">{estimate.notes || 'No notes'}</p>}
+      </Card>
 
       {/* Terms */}
       {estimate.terms && (

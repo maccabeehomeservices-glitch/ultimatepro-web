@@ -1,6 +1,6 @@
 // Permissions build (David, 2026-12-13): roster tech job offer status on the job screen and the
 // job history log. Mirrors Android (JobScreens.kt OfferLine / JobEventsCard).
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { format } from 'date-fns'
 import { Check, X, Clock } from 'lucide-react'
 import { Button, Card, LoadingSpinner } from './ui'
@@ -44,6 +44,7 @@ export function OfferLine({ offer, link, canManage, onResend, onRevoke }) {
 const KIND = {
   offer_sent: 'Offer sent', offer_accepted: 'Accepted', offer_rejected: 'Rejected', offer_expired: 'Offer expired', offer_failed: 'Offer not delivered',
   link_action: 'Through job link', link_revoked: 'Job link turned off', edit: 'Edited', status: 'Status',
+  payment: 'Payment', parts: 'Parts', dispatch_started: 'Auto dispatch started', dispatch_nobody: 'Nobody accepted',
 }
 function describe(e) {
   if (e.kind === 'edit' && e.field) return `${e.field.replace(/_/g, ' ')}: ${e.old_value ?? 'empty'} → ${e.new_value ?? 'empty'}`
@@ -54,21 +55,41 @@ function describe(e) {
   return ''
 }
 
+// David's 81d: edits made close together by the same person show as one entry; filter for Edits.
+function grouped(events) {
+  const out = []
+  for (const e of events) {
+    const last = out[out.length - 1]
+    if (last && e.kind === 'edit' && last.kind === 'edit' && last.actor === e.actor &&
+        Math.abs(new Date(last.created_at) - new Date(e.created_at)) < 120000) { last.more = [...(last.more || []), e]; continue }
+    out.push({ ...e })
+  }
+  return out
+}
+
 export function JobEventsCard({ events, onLoad }) {
+  const [only, setOnly] = useState('all')
   useEffect(() => { onLoad?.() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const shown = grouped((events || []).filter(e => only === 'all' || e.kind === 'edit'))
   return (
     <Card>
-      <p className="font-semibold text-ink text-sm mb-2">Job history</p>
+      <div className="flex items-center justify-between mb-2">
+        <p className="font-semibold text-ink text-sm">Job history</p>
+        <div className="flex gap-1">
+          {[['all', 'All'], ['edits', 'Edits']].map(([v, l]) => <Button key={v} variant={only === v ? 'primary' : 'outlined'} onClick={() => setOnly(v)}>{only === v ? '✓ ' : ''}{l}</Button>)}
+        </div>
+      </div>
       {events === null ? <LoadingSpinner /> :
-        events.length === 0 ? <p className="text-sm text-muted py-2 text-center">Nothing yet</p> :
+        shown.length === 0 ? <p className="text-sm text-muted py-2 text-center">Nothing yet</p> :
           <div className="space-y-2">
-            {events.map(e => (
+            {shown.map(e => (
               <div key={e.id} className="text-sm border-b border-hairline last:border-0 pb-2">
                 <div className="flex justify-between gap-2">
                   <span className="font-medium text-ink">{KIND[e.kind] || e.kind}</span>
                   <span className="text-xs text-muted">{when(e.created_at)}</span>
                 </div>
                 <p className="text-xs text-muted">{[e.actor, describe(e)].filter(Boolean).join(' · ')}</p>
+                {(e.more || []).map(m => <p key={m.id} className="text-xs text-muted">{describe(m)}</p>)}
               </div>
             ))}
           </div>}

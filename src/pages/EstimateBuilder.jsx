@@ -7,6 +7,9 @@ import { useGet } from '../hooks/useApi';
 import { Button, Input, Card, Toggle, StepperInput, Modal, LoadingSpinner } from '../components/ui';
 import { useSnackbar } from '../components/ui/Snackbar';
 import QuickCreateCustomerModal from '../components/QuickCreateCustomerModal';
+import MicButton, { addOnTop } from '../components/MicButton';
+import useUnsavedWarning from '../hooks/useUnsavedWarning';
+import { useSaveToast } from '../components/SaveToast';
 
 const MAX_TIERS = 5;
 const MIN_TIERS = 1;
@@ -75,6 +78,9 @@ function splitLineItemsByType(items) {
 }
 
 export default function EstimateBuilder() {
+  // David's 81f: Save uses the small top toast; leaving with unsaved changes asks first.
+  const saveToast = useSaveToast();
+  const { markSaved } = useUnsavedWarning();
   const { id } = useParams();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -498,11 +504,11 @@ export default function EstimateBuilder() {
       let estimateId = id;
       if (isEdit) {
         await estimatesApi.update(id, basePayload);
-        showSnack('Estimate updated', 'success');
+        saveToast(true, 'Estimate', 'updated'); markSaved();
       } else {
         const res = await estimatesApi.create(basePayload);
         estimateId = res.data?.estimate?.id || res.data?.id;
-        showSnack('Estimate created', 'success');
+        saveToast(true, 'Estimate', 'created'); markSaved();
       }
 
       // David's 77: store the Add tax decision (area, rate, labor) on the estimate.
@@ -955,13 +961,16 @@ export default function EstimateBuilder() {
         {/* Notes */}
         <Card>
           <label className="block text-sm font-medium text-ink mb-1">Notes</label>
+          <div className="flex gap-2 items-start">
           <textarea
             value={notes}
             onChange={e => setNotes(e.target.value)}
             rows={3}
             placeholder="Internal notes or customer-facing notes..."
-            className="w-full rounded-xl border border-hairline px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue resize-none"
+            className="w-full rounded-xl border border-hairline px-3 py-2.5 text-[16px] focus:outline-none focus:ring-2 focus:ring-blue resize-none"
           />
+          <MicButton onText={t => setNotes(n => addOnTop(n, t))} />
+          </div>
         </Card>
 
         {/* Terms */}

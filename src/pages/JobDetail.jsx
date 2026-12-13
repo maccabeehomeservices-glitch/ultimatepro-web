@@ -16,6 +16,7 @@ import { OfferLine, JobEventsCard, DispatchLine } from '../components/JobOffer';
 import usePaymentMethods from '../hooks/usePaymentMethods';
 import CollectedBy from '../components/CollectedBy';
 import PartnerClosingCard from '../components/PartnerClosingCard';
+import AutoSaveField from '../components/AutoSaveField';
 
 const JOB_STATUSES = [
   { value: 'unscheduled', label: 'Unscheduled' },
@@ -64,6 +65,14 @@ const tabList = [
   { id: 'history',  label: 'History'  },
   { id: 'messages', label: 'Messages' },
 ];
+
+// Wall-clock 'YYYY-MM-DDTHH:MM' plus minutes, kept as wall clock (the server reads it in the job's zone).
+function addMinutesLocal(local, mins) {
+  const [d, t] = String(local).split('T'); const [y, mo, da] = d.split('-').map(Number); const [h, mi] = t.split(':').map(Number);
+  const x = new Date(Date.UTC(y, mo - 1, da, h, mi + Number(mins)));
+  const p = (n) => String(n).padStart(2, '0');
+  return `${x.getUTCFullYear()}-${p(x.getUTCMonth() + 1)}-${p(x.getUTCDate())}T${p(x.getUTCHours())}:${p(x.getUTCMinutes())}`;
+}
 
 function formatCurrency(v) {
   return '$' + Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -1016,6 +1025,16 @@ export default function JobDetail() {
                     View
                   </Button>
                 </div>
+                {/* David's 81a: edit in place; each field saves when you leave it (top toast; History logs it). */}
+                {can('customers', 'full') && !isPartnerReceiver && (
+                  <div className="grid grid-cols-2 gap-2 mb-3">
+                    <AutoSaveField label="First name" value={jobData.cust_first || ''} onSave={v => api.put(`/customers/${jobData.customer_id}`, { first_name: v, job_id: id }).then(refetch)} />
+                    <AutoSaveField label="Last name" value={jobData.cust_last || ''} onSave={v => api.put(`/customers/${jobData.customer_id}`, { last_name: v, job_id: id }).then(refetch)} />
+                    <AutoSaveField label="Phone" type="tel" value={jobData.cust_phone || ''} onSave={v => api.put(`/customers/${jobData.customer_id}`, { phone: v, job_id: id }).then(refetch)} />
+                    <AutoSaveField label="Phone 2" type="tel" value={jobData.cust_phone2 || ''} onSave={v => api.put(`/customers/${jobData.customer_id}`, { phone2: v, job_id: id }).then(refetch)} />
+                    <div className="col-span-2"><AutoSaveField label="Email" type="email" value={jobData.cust_email || ''} onSave={v => api.put(`/customers/${jobData.customer_id}`, { email: v, job_id: id }).then(refetch)} /></div>
+                  </div>
+                )}
                 <div className="space-y-2">
                   <div className="flex items-center gap-2">
                     <span className="text-muted text-sm">👤</span>
@@ -1077,6 +1096,43 @@ export default function JobDetail() {
               </Card>
             )}
 
+            {/* David's 81a/e: job details in place (address, schedule, duration, tags). On a completed job
+                money, technician and job type stay locked until it is reopened. */}
+            {can('jobs', 'edit_self') && !isPartnerReceiver && (
+              <Card>
+                <SectionLabel>Job details</SectionLabel>
+                {jobData.status === 'completed' && (
+                  <p className="text-xs text-muted mb-2">This job is completed. Notes and contact details can still change; money, technician and job type are locked until the job is reopened.</p>
+                )}
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="col-span-2"><AutoSaveField label="Address" value={jobData.address || ''} onSave={v => jobsApi.update(id, { address: v }).then(refetch)} /></div>
+                  <AutoSaveField label="City" value={jobData.city || ''} onSave={v => jobsApi.update(id, { city: v }).then(refetch)} />
+                  <AutoSaveField label="Zip" value={jobData.zip || ''} onSave={v => jobsApi.update(id, { zip: v }).then(refetch)} />
+                  <AutoSaveField label="Scheduled" type="datetime-local"
+                    value={jobData.scheduled_start ? formatInJobZone(jobData.scheduled_start, jobData, "yyyy-MM-dd'T'HH:mm") : ''}
+                    display={v => v ? v.replace('T', ' ') : 'not set'}
+                    onSave={v => {
+                      const mins = jobData.scheduled_start && jobData.scheduled_end ? Math.max(0, Math.round((new Date(jobData.scheduled_end) - new Date(jobData.scheduled_start)) / 60000)) : 0
+                      const end = v && mins ? addMinutesLocal(v, mins) : null
+                      return jobsApi.update(id, { scheduled_local: v || null, scheduled_end_local: end }).then(refetch)
+                    }} />
+                  <AutoSaveField label="Duration (minutes)" type="number"
+                    value={jobData.scheduled_start && jobData.scheduled_end ? String(Math.round((new Date(jobData.scheduled_end) - new Date(jobData.scheduled_start)) / 60000)) : ''}
+                    display={v => v ? v + ' min' : 'none'}
+                    onSave={v => {
+                      if (!jobData.scheduled_start) return Promise.reject(new Error('Set a time first'))
+                      const start = formatInJobZone(jobData.scheduled_start, jobData, "yyyy-MM-dd'T'HH:mm")
+                      return jobsApi.update(id, { scheduled_local: start, scheduled_end_local: Number(v) > 0 ? addMinutesLocal(start, Number(v)) : null }).then(refetch)
+                    }} />
+                  <div className="col-span-2"><AutoSaveField label="Tags (comma separated)" value={(jobData.tags || []).join(', ')}
+                    onSave={v => jobsApi.update(id, { tags: v.split(',').map(t => t.trim()).filter(Boolean) }).then(refetch)} /></div>
+                </div>
+                {jobData.money_saved?.at && (
+                  <p className="text-xs text-muted mt-2">Money saved by {jobData.money_saved.by || 'someone'} at {formatInJobZone(jobData.money_saved.at, jobData, 'MMM d, h:mm a')}</p>
+                )}
+              </Card>
+            )}
+
             {/* Section 6: Job Site */}
             {address && (
               <Card>
@@ -1129,11 +1185,11 @@ export default function JobDetail() {
 
             {/* Section 7: Notes */}
             <div>
-              <SectionLabel>Notes {notesSaving && <span className="text-blue ml-1">saving...</span>}</SectionLabel>
+              <SectionLabel>Notes</SectionLabel>
               <Card>
-                <textarea value={notes} onChange={e => setNotes(e.target.value)} onBlur={handleNotesBlur}
-                  placeholder="Add job notes..." rows={4}
-                  className="w-full text-sm text-ink resize-none focus:outline-none bg-transparent placeholder-muted" />
+                {/* David's 80/81: saves when you leave the field; the mic adds spoken text on top. */}
+                <AutoSaveField label="" toastLabel="Notes" multiline mic value={jobData.notes || ''} placeholder="Add job notes..."
+                  onSave={v => jobsApi.update(id, { notes: v }).then(() => { setNotes(v); refetch() })} />
               </Card>
             </div>
 

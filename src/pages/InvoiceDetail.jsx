@@ -9,6 +9,7 @@ import { useSnackbar } from '../components/ui/Snackbar';
 import { useAuth } from '../hooks/useAuth';
 import usePaymentMethods, { methodLabel } from '../hooks/usePaymentMethods';
 import CollectedBy from '../components/CollectedBy';
+import AutoSaveField from '../components/AutoSaveField';
 import { format } from 'date-fns';
 import SignaturePad from '../components/SignaturePad';
 import InvoiceTaxCard from '../components/InvoiceTaxCard';
@@ -722,13 +723,13 @@ export default function InvoiceDetail() {
         )}
       </Card>
 
-      {/* Notes */}
-      {invoice.notes && (
-        <Card className="mb-4">
-          <p className="text-xs text-muted uppercase font-medium mb-1">Notes</p>
-          <p className="text-sm text-ink whitespace-pre-wrap">{invoice.notes}</p>
-        </Card>
-      )}
+      {/* Notes. David's 81f: editable at any time (signed or paid too), saves on its own; mic adds text on top (80). */}
+      <Card className="mb-4">
+        <p className="text-xs text-muted uppercase font-medium mb-1">Notes</p>
+        {can('estimates_invoices', 'edit_self')
+          ? <AutoSaveField label="" toastLabel="Invoice notes" multiline mic value={invoice.notes || ''} placeholder="Add notes" onSave={v => api.patch(`/invoices/${id}/notes`, { notes: v }).then(refetch)} />
+          : <p className="text-sm text-ink whitespace-pre-wrap">{invoice.notes || 'No notes'}</p>}
+      </Card>
 
       {/* Terms */}
       {invoice.terms && (

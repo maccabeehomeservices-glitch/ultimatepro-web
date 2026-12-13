@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from './hooks/useAuth';
 import { SnackbarProvider } from './components/ui/Snackbar';
+import { SaveToastProvider } from './components/SaveToast';
 import Layout from './components/Layout';
 import ProtectedRoute from './components/ProtectedRoute';
 import JobLink from './pages/JobLink';
@@ -86,6 +87,7 @@ export default function App() {
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <SnackbarProvider>
+        <SaveToastProvider>
           <BrowserRouter>
             <Routes>
               {/* Public routes */}
@@ -179,6 +181,7 @@ export default function App() {
               <Route path="*" element={<Navigate to="/dashboard" replace />} />
             </Routes>
           </BrowserRouter>
+        </SaveToastProvider>
         </SnackbarProvider>
       </AuthProvider>
     </QueryClientProvider>

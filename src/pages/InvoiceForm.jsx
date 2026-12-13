@@ -7,6 +7,8 @@ import api from '../lib/api';
 import { Button, Input, Card, Modal, LoadingSpinner } from '../components/ui';
 import { useSnackbar } from '../components/ui/Snackbar';
 import DateField from '../components/ui/DateField';
+import MicButton, { addOnTop } from '../components/MicButton';
+import useUnsavedWarning from '../hooks/useUnsavedWarning';
 
 function formatCurrency(v) {
   return '$' + Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -17,6 +19,7 @@ function emptyItem() {
 }
 
 export default function InvoiceForm() {
+  useUnsavedWarning();   // David's 81c: warn before leaving with unsaved changes
   const navigate = useNavigate();
   const location = useLocation();
   const { showSnack } = useSnackbar();
@@ -283,9 +286,12 @@ export default function InvoiceForm() {
             </div>
             <div>
               <label className="block text-sm font-medium text-ink mb-1">Notes</label>
+              <div className="flex gap-2 items-start">
               <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={3}
                 placeholder="Optional notes..."
-                className="w-full rounded-xl border border-hairline px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue resize-none" />
+                className="w-full rounded-xl border border-hairline px-3 py-2.5 text-[16px] focus:outline-none focus:ring-2 focus:ring-blue resize-none" />
+              <MicButton onText={t => setNotes(n => addOnTop(n, t))} />
+              </div>
             </div>
           </div>
         </Card>

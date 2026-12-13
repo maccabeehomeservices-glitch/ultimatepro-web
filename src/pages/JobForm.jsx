@@ -10,6 +10,8 @@ import { Button, Input, Card, Modal, LoadingSpinner } from '../components/ui';
 import { useSnackbar } from '../components/ui/Snackbar';
 import QuickCreateCustomerModal from '../components/QuickCreateCustomerModal';
 import DateField from '../components/ui/DateField';
+import MicButton, { addOnTop } from '../components/MicButton';
+import useUnsavedWarning from '../hooks/useUnsavedWarning';
 
 // P3.8: job-type chips come from GET /company/job-types (the company's editable set,
 // tracked by `key` = the stored jobs.type value). This fallback is used only if that
@@ -95,6 +97,7 @@ const ASSIGN_CATS = [
 ];
 
 export default function JobForm() {
+  useUnsavedWarning();   // David's 81c: warn before leaving with unsaved changes
   const { id } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -944,10 +947,14 @@ export default function JobForm() {
         {/* ── NOTES ──────────────────────────────────────────────────────── */}
         <Card>
           <SectionLabel>Job Notes</SectionLabel>
+          {/* David's 80: mic, spoken text goes on top of what is there */}
+          <div className="flex gap-2 items-start">
           <textarea name="notes" value={form.notes}
             onChange={e => setForm(prev => ({ ...prev, notes: e.target.value }))}
             rows={3} placeholder="Job details, special instructions..."
             className="w-full rounded-xl border border-hairline px-3 py-2.5 text-ink text-[16px] placeholder-muted focus:outline-none focus:ring-2 focus:ring-blue resize-none" />
+          <MicButton onText={t => setForm(prev => ({ ...prev, notes: addOnTop(prev.notes, t) }))} />
+          </div>
         </Card>
 
         {/* ── SCHEDULE ───────────────────────────────────────────────────── */}
