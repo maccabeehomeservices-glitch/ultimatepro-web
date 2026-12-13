@@ -15,6 +15,7 @@ import { formatInJobZone } from '../lib/timezone';
 import { OfferLine, JobEventsCard } from '../components/JobOffer';
 import usePaymentMethods from '../hooks/usePaymentMethods';
 import CollectedBy from '../components/CollectedBy';
+import PartnerClosingCard from '../components/PartnerClosingCard';
 
 const JOB_STATUSES = [
   { value: 'unscheduled', label: 'Unscheduled' },
@@ -884,24 +885,15 @@ export default function JobDetail() {
         <div className="mb-3 bg-blue-50 border border-blue-200 rounded-xl px-4 py-3">
           <p className="text-sm font-semibold text-blue-800">Sent to: {jobData.sent_to_company_name || 'Partner Company'}</p>
           <p className="text-xs text-blue-600">This job was forwarded to a network partner</p>
-          {/* P2.31a: the receiver's proposed status change lands in partner_status; the sender
-              confirms (applies it + confirms the settlement) or disputes (clears + notes). */}
-          {jobData.partner_status && (
-            <div className="mt-2">
-              <p className="text-xs text-blue-700 mb-1">Partner marked this <strong>{jobData.partner_status}</strong> — review:</p>
-              <div className="flex gap-2">
-                <Button variant="ghost" onClick={() => handlePartnerStatus('confirm')} disabled={partnerActing}
-                  className="text-green-700 hover:bg-green-50">Confirm</Button>
-                <Button variant="ghost-danger" onClick={() => handlePartnerStatus('dispute')} disabled={partnerActing}>Dispute</Button>
-              </div>
-            </div>
-          )}
+          {/* David's 87: both sides approve a partner closing and any change (replaces Confirm / Dispute). */}
+          <PartnerClosingCard jobId={id} canAct={can('jobs', 'full')} onChanged={refetch} />
         </div>
       )}
       {isPartnerReceiver && (
         <div className="mb-3 bg-green-50 border border-green-200 rounded-xl px-4 py-3">
           <p className="text-sm font-semibold text-green-800">Received from: {jobData.sent_by_company_name || 'Partner Company'}</p>
           <p className="text-xs text-green-600">This job was sent by a network partner</p>
+          <PartnerClosingCard jobId={id} canAct={can('jobs', 'full')} onChanged={refetch} />
         </div>
       )}
       {jobData.membership_id && (
