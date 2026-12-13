@@ -133,15 +133,15 @@ export default function RosterTechs() {
             <p className="text-[12px] font-medium text-muted mb-1">Send jobs by</p>
             <div className="grid grid-cols-3 gap-2">
               {[['sms', 'Text'], ['email', 'Email'], ['both', 'Both']].map(([v, l]) => (
-                <Button key={v} variant={form.notify_method === v ? 'primary' : 'outlined'} onClick={() => setForm(p => ({ ...p, notify_method: v }))}>{l}</Button>
+                <Button key={v} variant={form.notify_method === v ? 'primary' : 'outlined'} onClick={() => setForm(p => ({ ...p, notify_method: v }))}>{form.notify_method === v ? '✓ ' : ''}{l}</Button>
               ))}
             </div>
           </div>
           <div>
             <p className="text-[12px] font-medium text-muted mb-1">New jobs</p>
             <div className="grid grid-cols-1 gap-2">
-              <Button variant={form.offer_mode === 'accept_first' ? 'primary' : 'outlined'} onClick={() => setForm(p => ({ ...p, offer_mode: 'accept_first' }))}>Jobs need Accept/Reject first</Button>
-              <Button variant={form.offer_mode === 'auto_accept' ? 'primary' : 'outlined'} onClick={() => setForm(p => ({ ...p, offer_mode: 'auto_accept' }))}>Auto-accept jobs</Button>
+              <Button variant={form.offer_mode === 'accept_first' ? 'primary' : 'outlined'} onClick={() => setForm(p => ({ ...p, offer_mode: 'accept_first' }))}>{form.offer_mode === 'accept_first' ? '✓ ' : ''}Jobs need Accept/Reject first</Button>
+              <Button variant={form.offer_mode === 'auto_accept' ? 'primary' : 'outlined'} onClick={() => setForm(p => ({ ...p, offer_mode: 'auto_accept' }))}>{form.offer_mode === 'auto_accept' ? '✓ ' : ''}Auto-accept jobs</Button>
             </div>
             <p className="text-xs text-muted mt-1">{form.offer_mode === 'auto_accept'
               ? 'Every job goes straight out as the full job text with his private job link.'

@@ -189,7 +189,7 @@ export default function JobLink() {
         </div>
         <div className="grid grid-cols-2 gap-2 mt-2">
           {[['tech', 'I paid'], ['company', 'Company paid']].map(([v, l]) => (
-            <Button key={v} variant={partForm.provider === v ? 'primary' : 'outlined'} onClick={() => setPartForm(f => ({ ...f, provider: v }))}>{l}</Button>
+            <Button key={v} variant={partForm.provider === v ? 'primary' : 'outlined'} onClick={() => setPartForm(f => ({ ...f, provider: v }))}>{partForm.provider === v ? '✓ ' : ''}{l}</Button>
           ))}
         </div>
         <Button className="w-full mt-2" disabled={busy || !partForm.name.trim()} onClick={async () => {
@@ -274,7 +274,7 @@ export default function JobLink() {
         {payFor && (
           <div className="space-y-3">
             <div className="grid grid-cols-3 gap-2">
-              {PAY_METHODS.map(([v, l]) => <Button key={v} variant={payForm.method === v ? 'primary' : 'outlined'} onClick={() => setPayForm(f => ({ ...f, method: v }))}>{l}</Button>)}
+              {PAY_METHODS.map(([v, l]) => <Button key={v} variant={payForm.method === v ? 'primary' : 'outlined'} onClick={() => setPayForm(f => ({ ...f, method: v }))}>{payForm.method === v ? '✓ ' : ''}{l}</Button>)}
             </div>
             <Input label="Amount $" type="number" value={payForm.amount} onChange={e => setPayForm(f => ({ ...f, amount: e.target.value }))} />
             <div className="flex gap-2">
