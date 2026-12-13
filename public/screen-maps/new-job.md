@@ -41,7 +41,7 @@ The form's **fields** are inventoried at the bottom (they don't each call a rout
 - **visibility:** always (top of form)
 - **precondition:** Clipboard / pasted text is non-empty.
 - **confirm:** n/a
-- **route_chain:** `POST /jobs/parse-ticket {text}` → Anthropic `claude-opus-4-5` parses → returns `customer_name, company_name, email, address, city, state, zip, job_title, job_description, scheduled_date, scheduled_time, source, source_review_link, leftover_notes, ticket_ref, phone_numbers[], phone, existing_customer_id, existing_customer, existing_jobs[]`
+- **route_chain:** `POST /jobs/parse-ticket {text}` → Anthropic `claude-sonnet-5-5` (low effort, utils/parse-ticket.js; told today's date; QA#130/131) parses → returns `customer_name, company_name, email, address, city, state, zip, job_title, job_description, scheduled_date, scheduled_time, source, source_review_link, leftover_notes, ticket_ref, phone_numbers[], phone, existing_customer_id, existing_customer, existing_jobs[]`
 - **request_body:** `{text}`
 - **side_effects:** `update-record` (form prefill, local), customer lookup (see customer-resolution)
 - **end_state:** Form fields pre-filled; customer matched or staged for creation.
