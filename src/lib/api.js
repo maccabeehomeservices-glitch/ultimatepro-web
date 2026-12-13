@@ -1121,3 +1121,12 @@ export const importApi = {
       categoryGuesses: data.categoryGuesses || {},
     }),
 };
+
+// David's 63 (2026-12-13): a Good/Better/Best estimate that is not picked yet has no single
+// total: show each option's own total ("Good $1,000 · Better $1,500 · Best $2,000").
+export function estimateTotalText(est) {
+  const gbb = est && ['gbb', 'good_better_best'].includes(est.presentation_mode) && !est.selected_tier_id;
+  const tiers = Array.isArray(est?.tier_totals) ? est.tier_totals : [];
+  if (gbb && tiers.length) return tiers.map(t => `${t.label} ${formatMoney(t.total)}`).join(' · ');
+  return formatMoney(est?.total);
+}

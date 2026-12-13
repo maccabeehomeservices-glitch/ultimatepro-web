@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Search, X } from 'lucide-react';
 import { UpPlus, UpEstimate } from '../components/ui/icons';
 import { useGet } from '../hooks/useApi';
+import { estimateTotalText } from '../lib/api';
 import { Card, Badge, Button, LoadingSpinner, EmptyState } from '../components/ui';
 
 const filters = [
@@ -113,7 +114,7 @@ export default function Estimates() {
                     )}
                   </div>
                   <div className="text-right ml-3 flex-shrink-0">
-                    <p className="font-bold text-ink">{formatCurrency(est.total)}</p>
+                    <p className="font-bold text-ink">{estimateTotalText(est)}</p>
                     <Badge status={est.status} label={est.status} />
                   </div>
                 </div>

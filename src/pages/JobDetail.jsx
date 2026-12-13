@@ -8,7 +8,7 @@ import {
 import { UpBack, UpSend, UpPin, UpChevronDown } from '../components/ui/icons';
 import { useGet, useMutation } from '../hooks/useApi';
 import { useAuth } from '../hooks/useAuth';
-import api, { formatDate, formatTime, formatPhone, jobsApi } from '../lib/api';
+import api, { formatDate, formatTime, formatPhone, jobsApi, estimateTotalText } from '../lib/api';
 import { Card, Badge, Button, Modal, LoadingSpinner, Tabs, Input, Select, Toggle, StepperInput } from '../components/ui';
 import { useSnackbar } from '../components/ui/Snackbar';
 import { formatInJobZone } from '../lib/timezone';
@@ -1217,7 +1217,7 @@ export default function JobDetail() {
                         className="w-full flex items-center justify-between text-left py-2 hover:bg-background rounded-lg px-1">
                         <div>
                           <p className="text-sm font-medium text-ink">{e.estimate_number || `EST-${e.id?.slice(0,6)}`}</p>
-                          <p className="text-xs text-muted">{formatCurrency(e.total)}</p>
+                          <p className="text-xs text-muted">{estimateTotalText(e)}</p>
                         </div>
                         <Badge status={e.status} label={e.status} />
                       </button>
@@ -1506,7 +1506,7 @@ export default function JobDetail() {
                             className="w-full flex items-center justify-between text-left py-2 hover:bg-background rounded-lg px-1">
                             <div>
                               <p className="text-sm font-medium text-ink">{e.estimate_number || `EST-${e.id?.slice(0,6)}`}</p>
-                              <p className="text-xs text-muted">{formatCurrency(e.total)}</p>
+                              <p className="text-xs text-muted">{estimateTotalText(e)}</p>
                             </div>
                             <Badge status={e.status} label={e.status} />
                           </button>
