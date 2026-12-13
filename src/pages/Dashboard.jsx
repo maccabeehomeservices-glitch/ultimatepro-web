@@ -7,6 +7,7 @@ import { Card, Badge, LoadingSpinner, EmptyState, Modal, Button } from '../compo
 import api, { timesheetsApi, jobsApi, statusColor, statusLabel } from '../lib/api';
 import { DollarSign, Receipt, Star, ChevronRight } from 'lucide-react';
 import { UpRefresh, UpPasteTicket, UpJobs, UpCalendar, UpPhone } from '../components/ui/icons';
+import MyOffersBanner from '../components/MyOffersBanner';
 
 const MAPS_KEY = 'AIzaSyDtSGWBuiTFR5BbomG8ZFNYeiwUszkJiNQ';
 
@@ -297,6 +298,8 @@ export default function Dashboard() {
 
   return (
     <div className="p-4 space-y-6 max-w-5xl mx-auto pb-24">
+      {/* David's 84: auto dispatch offers for this person / company */}
+      <MyOffersBanner />
       {/* Greeting */}
       <div className="flex items-center justify-between">
         <div>

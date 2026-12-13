@@ -75,3 +75,34 @@ export function JobEventsCard({ events, onLoad }) {
     </Card>
   )
 }
+
+// David's 84: auto dispatch progress on the job: "Offering to Mike (2 of 4), 3 min left",
+// "Accepted by Mike", "Nobody accepted". Office can stop it or start it again.
+export function DispatchLine({ dispatch, canManage, onStart, onStop }) {
+  if (!dispatch) return null
+  const mins = dispatch.seconds_left != null ? Math.max(1, Math.ceil(dispatch.seconds_left / 60)) : null
+  let text
+  if (dispatch.status === 'running') {
+    const who = (dispatch.offering_to || []).join(', ')
+    text = dispatch.mode === 'everyone'
+      ? `Offering to everyone at once (${who})${mins ? `, ${mins} min left` : ''}`
+      : `Offering to ${who} (${dispatch.position} of ${dispatch.total})${mins ? `, ${mins} min left` : ''}`
+  } else if (dispatch.status === 'accepted') text = `Auto dispatch: accepted by ${dispatch.accepted_by || 'someone'}`
+  else if (dispatch.status === 'nobody') text = 'Auto dispatch: nobody accepted. The job is unassigned.'
+  else text = 'Auto dispatch stopped'
+  return (
+    <div className="mt-3 pt-3 border-t border-hairline">
+      <div className="flex items-center gap-2 text-sm text-ink">
+        {dispatch.status === 'accepted' ? <Check size={16} className="text-green-700" /> : dispatch.status === 'nobody' ? <X size={16} className="text-red-600" /> : <Clock size={16} className="text-muted" />}
+        <span className="font-medium">{text}</span>
+      </div>
+      {canManage && (
+        <div className="flex gap-2 mt-2">
+          {dispatch.status === 'running'
+            ? <Button variant="outlined" onClick={onStop}>Stop auto dispatch</Button>
+            : dispatch.status !== 'accepted' && <Button variant="outlined" onClick={onStart}>Run auto dispatch again</Button>}
+        </div>
+      )}
+    </div>
+  )
+}

@@ -5,6 +5,8 @@ import { UpBack, UpPlus } from '../../components/ui/icons';
 import { companyApi } from '../../lib/api';
 import { Card, LoadingSpinner, Button, Input, Modal, Toggle } from '../../components/ui';
 import { useSnackbar } from '../../components/ui/Snackbar';
+import AutoDispatchCard from '../../components/AutoDispatchCard';
+import { useAuth } from '../../hooks/useAuth';
 
 // QA#22: rule editor. Same triggers, timing, recipients and fields as Android AilotScreen.kt.
 // These are the events the server actually fires rules on.
@@ -71,6 +73,7 @@ function RuleCard({ rule, onToggle, onOpen }) {
 }
 
 export default function AutomationRules() {
+  const { company } = useAuth();
   const navigate = useNavigate();
   const { showSnack } = useSnackbar();
   const [rules, setRules] = useState([]);
@@ -157,6 +160,9 @@ export default function AutomationRules() {
         </div>
         <Button onClick={openNew}><UpPlus size={16} /> New Rule</Button>
       </div>
+
+      {/* David's 84: Ailot is the home for automations; Auto dispatch sits next to the alert rules. */}
+      <AutoDispatchCard companyName={company?.name || ''} />
 
       {loading ? (
         <LoadingSpinner />

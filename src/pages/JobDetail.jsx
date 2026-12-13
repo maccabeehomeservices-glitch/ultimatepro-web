@@ -12,7 +12,7 @@ import api, { formatDate, formatTime, formatPhone, jobsApi } from '../lib/api';
 import { Card, Badge, Button, Modal, LoadingSpinner, Tabs, Input, Select, Toggle, StepperInput } from '../components/ui';
 import { useSnackbar } from '../components/ui/Snackbar';
 import { formatInJobZone } from '../lib/timezone';
-import { OfferLine, JobEventsCard } from '../components/JobOffer';
+import { OfferLine, JobEventsCard, DispatchLine } from '../components/JobOffer';
 import usePaymentMethods from '../hooks/usePaymentMethods';
 import CollectedBy from '../components/CollectedBy';
 import PartnerClosingCard from '../components/PartnerClosingCard';
@@ -117,11 +117,11 @@ export default function JobDetail() {
   }
   // While a roster tech offer waits for an answer, refresh every 10 s so Accepted / Rejected shows on its own.
   useEffect(() => {
-    if (job?.latest_offer?.status !== 'sent') return
+    if (job?.latest_offer?.status !== 'sent' && job?.dispatch?.status !== 'running') return
     const t = setInterval(() => { refetch(); if (activeTab === 'history') loadEvents() }, 10000)
     return () => clearInterval(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [job?.latest_offer?.status, activeTab])
+  }, [job?.latest_offer?.status, job?.dispatch?.status, activeTab])
   async function offerAction(path, okMsg) {
     try { await api.post(`/jobs/${id}/${path}`); showSnack(okMsg, 'success'); refetch() }
     catch (e) { showSnack(e?.response?.data?.error || 'Could not do that', 'error') }
@@ -999,6 +999,8 @@ export default function JobDetail() {
                   </p>
                 </button>
               </div>
+              <DispatchLine dispatch={jobData.dispatch} canManage={can('jobs', 'full')}
+                onStart={() => offerAction('dispatch/start', 'Auto dispatch started')} onStop={() => offerAction('dispatch/stop', 'Auto dispatch stopped')} />
               {jobData.latest_offer && (
                 <OfferLine offer={jobData.latest_offer} link={jobData.job_link} canManage={can('jobs', 'full')}
                   onResend={() => offerAction('link/resend', 'Sent again')} onRevoke={() => offerAction('link/revoke', 'Job link turned off')} />

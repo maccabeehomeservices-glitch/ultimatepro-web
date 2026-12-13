@@ -90,6 +90,8 @@ const ASSIGN_CATS = [
   { id: 'team',    label: 'Team' },
   { id: 'roster',  label: 'Roster' },
   { id: 'partner', label: 'Partner' },
+  // David's 84: offer the job by the Ailot Auto dispatch list; Save starts the offers.
+  { id: 'auto',    label: 'Auto dispatch' },
 ];
 
 export default function JobForm() {
@@ -586,6 +588,9 @@ export default function JobForm() {
       lng: form.lng ?? null,
       assigned_to,
       assigned_roster_tech_id,
+      ...(form.assign_cat === 'auto' ? { auto_dispatch: true } : {}),
+      // David's 84: a Paste Ticket job counts as a new job from a ticket for Auto dispatch.
+      ...(!id && location.state?.parsedData ? { from_paste: true } : {}),
       source_type,
       job_source_id,
       ad_channel_id,
@@ -743,6 +748,9 @@ export default function JobForm() {
             ))}
           </div>
 
+          {form.assign_cat === 'auto' && (
+            <p className="text-sm text-muted">Save offers this job to the people on your Ailot Auto dispatch list, in its order. You can watch it on the job.</p>
+          )}
           {form.assign_cat === 'self' && (
             <p className="text-sm text-muted py-1">Job assigned to you.</p>
           )}
