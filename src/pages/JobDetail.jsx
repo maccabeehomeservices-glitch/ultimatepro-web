@@ -724,7 +724,8 @@ export default function JobDetail() {
     window.open('https://maps.google.com/?q=' + encodeURIComponent(addr), '_blank');
   }
 
-  if (loading) return <LoadingSpinner fullPage />;
+  // Only the first load shows the full-page spinner; a reload after an in-place save (David's 81) keeps the screen.
+  if (loading && !job) return <LoadingSpinner fullPage />;
   if (!jobData) return <div className="p-4 text-muted">Job not found.</div>;
 
   function openProfitModal() {

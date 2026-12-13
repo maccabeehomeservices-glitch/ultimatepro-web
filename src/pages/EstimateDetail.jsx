@@ -420,7 +420,7 @@ export default function EstimateDetail() {
     return () => clearInterval(iv);
   }, [depositModal, depQr, depLink, id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (loading) return <LoadingSpinner fullPage />;
+  if (loading && !data) return <LoadingSpinner fullPage />;   // reloads after a notes save keep the screen (81)
   if (!estimate) return <div className="p-4 text-muted">Estimate not found.</div>;
 
   // QA#28: same rule as Android (EstimateScreens depositDollarAmt).

@@ -509,7 +509,7 @@ export default function InvoiceDetail() {
     setNewPhone('');
   }
 
-  if (loading) return <LoadingSpinner fullPage />;
+  if (loading && !data) return <LoadingSpinner fullPage />;   // reloads after a notes save keep the screen (81)
   if (!invoice) return <div className="p-4 text-muted">Invoice not found.</div>;
 
   const lineItems = invoice.line_items || invoice.items || [];
