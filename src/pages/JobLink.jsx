@@ -46,15 +46,15 @@ export default function JobLink() {
     const id = jobId || info?.job_id
     const j = (await http.get(`/jobs/${id}`)).data
     setJob(j); setNotes(j.notes || '')
-    const [c, p, b, a, est, inv] = await Promise.all([
-      http.get(`/customers/${j.customer_id}`).catch(() => ({ data: null })),
+    const [p, b, a, est, inv] = await Promise.all([
       http.get(`/jobs/${id}/parts`).catch(() => ({ data: [] })),
       http.get('/uploads', { params: { entity_type: 'job', entity_id: id, purpose: 'before_photo' } }).catch(() => ({ data: [] })),
       http.get('/uploads', { params: { entity_type: 'job', entity_id: id, purpose: 'after_photo' } }).catch(() => ({ data: [] })),
       http.get('/estimates', { params: { job_id: id } }).catch(() => ({ data: [] })),
       http.get('/invoices', { params: { job_id: id } }).catch(() => ({ data: [] })),
     ])
-    setCustomer(c.data?.customer || c.data)
+    // Customer details come with the job (cust_*): read only, and nothing about other jobs.
+    setCustomer({ first_name: j.cust_first, last_name: j.cust_last, phone: j.cust_phone, phone2: j.cust_phone2, email: j.cust_email })
     setParts(p.data?.parts || p.data || [])
     const list = (r) => r.data?.uploads || r.data?.files || r.data || []
     setPhotos({ before_photo: list(b), after_photo: list(a) })
