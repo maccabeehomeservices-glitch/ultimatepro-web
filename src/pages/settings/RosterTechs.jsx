@@ -144,11 +144,11 @@ export default function RosterTechs() {
               <Button variant={form.offer_mode === 'auto_accept' ? 'primary' : 'outlined'} onClick={() => setForm(p => ({ ...p, offer_mode: 'auto_accept' }))}>{form.offer_mode === 'auto_accept' ? '✓ ' : ''}Auto-accept jobs</Button>
             </div>
             <p className="text-xs text-muted mt-1">{form.offer_mode === 'auto_accept'
-              ? 'Every job goes straight out as the full job text with his private job link.'
-              : 'He first gets a short preview (no customer details) and replies ACCEPT or REJECT. On accept, the full job text and his job link go out right away.'}</p>
+              ? 'Every job goes straight out as the full job text with their private job link.'
+              : 'They first get a short preview (no customer details) and reply ACCEPT or REJECT. On accept, the full job text and their job link go out right away.'}</p>
           </div>
           <div>
-            <p className="text-[12px] font-medium text-muted mb-1">His job link can also</p>
+            <p className="text-[12px] font-medium text-muted mb-1">Their job link can also</p>
             {LINK_EXTRAS.map(([k, l]) => (
               <div key={k} className="flex items-center justify-between min-h-[44px]">
                 <span className="text-sm text-ink">{l}</span>
