@@ -41,8 +41,8 @@ export function AuthProvider({ children }) {
     const refreshMe = async () => {
       try {
         const res = await api.get('/auth/me');
-        const { user: u, company: c, permissions_resolved } = res.data;
-        const up = { ...u, permissions_resolved };
+        const { user: u, company: c, permissions_resolved, toggles_resolved } = res.data;
+        const up = { ...u, permissions_resolved, toggles_resolved };
         setUser(up);
         setCompany(c);
         setStoredUser(up);
@@ -88,11 +88,11 @@ export function AuthProvider({ children }) {
 
   async function login(email, password) {
     const res = await api.post('/auth/login', { email, password });
-    const { token, refresh_token, user: u, company: c, permissions_resolved } = res.data;
+    const { token, refresh_token, user: u, company: c, permissions_resolved, toggles_resolved } = res.data;
     setToken(token);
     if (refresh_token) localStorage.setItem('up_refresh_token', refresh_token);
     // Carry the resolved permission levels immediately at login (no reload needed).
-    const up = { ...u, permissions_resolved };
+    const up = { ...u, permissions_resolved, toggles_resolved };
     setStoredUser(up);
     setStoredCompany(c);
     setUser(up);
@@ -109,7 +109,8 @@ export function AuthProvider({ children }) {
   }
   // canDo(switch): an on/off permission (refunds, reopen_jobs, see_job_source, partners_send ...).
   function canDo(key) {
-    return user?.permissions_resolved?.toggles?.[key] === true;
+    // The switches travel in their own field (released Android apps read permissions_resolved as a flat map).
+    return (user?.toggles_resolved ?? user?.permissions_resolved?.toggles)?.[key] === true;
   }
   // Partners section: any of its three switches opens the Network screen.
   function canPartners() {

@@ -52,7 +52,7 @@ export default function UserManagement() {
   function roleLabel(u) {
     if (u.role === 'owner') return labels.owner
     if (u.custom_role_name) return u.custom_role_name
-    const custom = u.permissions && Object.keys(u.permissions).length > 0
+    const custom = (u.permissions && Object.keys(u.permissions).length > 0) || (u.permission_toggles && Object.keys(u.permission_toggles).length > 0)
     return `${labels[u.role] || u.role}${custom ? ' (Custom)' : ''}`
   }
 
@@ -80,7 +80,8 @@ export default function UserManagement() {
       commission_pct: user.commission_pct ?? '', hourly_rate: user.hourly_rate ?? '',
       custom_role_id: user.custom_role_id || null,
     })
-    setPkg(resolvePackage(schema, user.role || 'technician', user.permissions || {}))
+    // Sections and switches come back in separate fields (see backend wireUserRow).
+    setPkg(resolvePackage(schema, user.role || 'technician', { ...(user.permissions || {}), ...(user.permission_toggles ? { toggles: user.permission_toggles } : {}) }))
     setShowForm(true)
   }
 

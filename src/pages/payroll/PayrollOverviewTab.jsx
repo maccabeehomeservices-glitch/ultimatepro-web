@@ -51,7 +51,7 @@ function TechPayCard({ tech, canWrite, onBonus, onDeduct, onSettings, unpaid }) 
           <p className="text-[11px] text-muted">balance owed</p>
           {/* David's 92: all-time unpaid balance for this tech (any date) */}
           {unpaid != null && <p className="text-[11px] text-muted">All time unpaid {money(unpaid)}</p>}
-          {num(tech.salary_amount) > 0 && <p className="text-[11px] text-muted">incl. salary {money(tech.salary_amount)}</p>}
+          {num(tech.salary_amount) > 0 && <p className="text-[11px] text-muted">salary for these dates {money(tech.salary_amount)}</p>}
         </div>
       </div>
 
