@@ -418,6 +418,15 @@ export default function Reports() {
                   <p className="text-xs text-muted uppercase font-medium mb-2">
                     {selectedConnection.company_name || selectedConnection.partner_name} — {from} to {to}
                   </p>
+                  {/* David's 87: jobs still waiting for one side (not in the balance until both agree) */}
+                  {(partnerReport.waiting || []).length > 0 && (
+                    <div className="mb-3 rounded-lg border border-hairline p-2">
+                      <p className="text-xs font-semibold text-ink mb-1">Waiting for approval</p>
+                      {partnerReport.waiting.map(w => (
+                        <p key={w.job_id} className="text-xs text-muted">{w.job_number}{w.title ? ` · ${w.title}` : ''} · waiting for {w.waiting_for === 'you' ? 'you' : 'your partner'}{w.has_change ? ' (change proposed)' : ''}</p>
+                      ))}
+                    </div>
+                  )}
                   {/* Net balance headline — mirrors the settlement PDF */}
                   <div className={`rounded-xl px-4 py-3 mb-3 ${net < 0 ? 'bg-red-50 border border-red-200' : net > 0 ? 'bg-green-50 border border-green-200' : 'bg-gray-50 border border-gray-200'}`}>
                     <p className="text-xs uppercase font-medium text-muted">{net < 0 ? 'You Owe Them' : net > 0 ? 'They Owe You' : 'Settled'}</p>
