@@ -360,3 +360,7 @@
 
 ## 2026-12-13 batch 3 (David's 80, 81f)
 - Notes have the mic (spoken text on top). Save shows the small top toast; leaving with unsaved changes asks first. On the estimate screen, notes are editable at any time (signed too) and save on their own (PATCH /estimates/:id/notes); deposit uses the company's enabled methods + Who collected.
+
+## 2026-12-13 David's 75 and 63
+- Convert: when the job has an open unpaid invoice, "This job already has an unpaid invoice": Keep & Add (adds items) or Replace (only while nothing was paid); POST convert-to-invoice {mode, invoice_id}; GET /estimates/:id/convert-options. Paid invoices never take items; the estimate is linked to the invoice so it cannot bill twice.
+- Good/Better/Best: lists show each option's own total until one is picked; no combined or lowest total.

@@ -718,3 +718,6 @@ Each action carries: label · section · actors · purpose · visibility · prec
 - 87: shared partner jobs show the Partner closing card on both sides (GET /jobs/:id/closing): numbers, proposed change, Approve closing / Approve change / Reject, Change numbers (parts, card fee, who pays it, who collected, this job's split). Replaces Confirm / Dispute.
 - 81: edit in place: customer name, phones, email (PUT /customers/:id with job_id), job address, city, zip, scheduled time, duration, tags, notes; saves on leaving the field; top toast (green / red + old value back); unsaved text saved on leaving; tab close warns. Completed jobs: plain line that money, technician and job type are locked until reopened (server 409); "Money saved by X at T" (money_saved). History: every save logged (field, old, new, who, when), Edits filter, close edits grouped.
 - 80: mic on the notes field, spoken text on top.
+
+## 2026-12-13 David's 76
+- Photos: Before / After columns like Android, each photo square with a delete X, and two framed buttons under them: Camera (capture=environment) and Gallery.

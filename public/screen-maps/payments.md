@@ -186,3 +186,6 @@ Android PaymentScreen `vm.loadInv(id)`, prefills the amount with `balance_due`. 
 - 91: ONE payment method list per company: Settings, Payment Methods (web /settings/payment-methods, Android Payment Methods): built-ins on/off, card fee % per method, custom methods; GET/PUT /company/payment-methods (PUT needs Company payment settings). Every payment screen shows only enabled methods. The server checks the method against the company list (payments method CHECK dropped, migration 0054).
 - 90: every payment records who holds the money (payments.collected_by): card in the app / payment link = company; a tech or his job link recording = tech; the "Who collected the money" choice (Tech / Company) wins.
 - Bug 8: the ScanPay webhook confirms each notice with ScanPay's API (GET invoice must be PAID), retrying 0/5/20/60 s; the owner is told if ScanPay never confirms.
+
+## 2026-12-13 per-company card accounts (bug-list 1)
+- Settings, Payment Methods has "Card payments (ScanPay)": the company's own ScanPay team (API key, member id, team id), checked with ScanPay and stored encrypted (GET/PUT/DELETE /company/payment-account). Charge, payment link, QR, deposit and the webhook check use the job's own company account. Without one, card payments are refused (400 no_payment_account) and the card buttons are hidden (card_ready).
