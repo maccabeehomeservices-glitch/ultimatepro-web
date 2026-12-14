@@ -13,6 +13,7 @@ import AutoSaveField from '../components/AutoSaveField';
 import { format } from 'date-fns';
 import SignaturePad from '../components/SignaturePad';
 import InvoiceTaxCard from '../components/InvoiceTaxCard';
+import DiscountModal from '../components/DiscountModal';   // David 2026-12-13: same dialog as estimates
 
 function formatCurrency(v) {
   return '$' + Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -176,13 +177,30 @@ export default function InvoiceDetail() {
     setEditItems((prev) => [...prev, { name: '', description: '', quantity: 1, unit_price: '', item_type: 'service' }]);
 
   async function saveEditItems() {
-    const cleaned = (editItems || [])
+    return putItems(editItems || []);
+  }
+
+  // David 2026-12-13: Add Discount / remove discount on an invoice, exactly like Android. Same PUT
+  // as editing items, so the server's rules apply (paid/void refused, never below money collected,
+  // a signed invoice is re-signed).
+  const [showDiscount, setShowDiscount] = useState(false);
+  const currentItems = () => (invoice?.line_items || invoice?.items || []);
+  async function addDiscount(item) {
+    setShowDiscount(false);
+    await putItems([...currentItems(), item], 'Discount added');
+  }
+  async function removeDiscount(item) {
+    await putItems(currentItems().filter((it) => it !== item), 'Discount removed');
+  }
+
+  async function putItems(list, okMsg = 'Invoice updated') {
+    const cleaned = (list || [])
       .filter((it) => (it.name || '').trim())
       .map((it) => ({
         name: it.name.trim(),
         description: it.description || null,
-        quantity: Number(it.quantity) || 1,
-        unit_price: Number(it.unit_price) || 0,
+        quantity: Number(it.quantity ?? it.qty) || 1,
+        unit_price: Number(it.unit_price ?? it.price) || 0,
         item_type: it.item_type || 'service',
         taxable: it.taxable ?? false,
         tax_rate: Number(it.tax_rate) || 0,
@@ -192,7 +210,7 @@ export default function InvoiceDetail() {
         sku: it.sku ?? null,
         discount_pct: Number(it.discount_pct) || 0,
         unit: it.unit ?? 'ea',
-        total: (Number(it.quantity) || 1) * (Number(it.unit_price) || 0),
+        total: (Number(it.quantity ?? it.qty) || 1) * (Number(it.unit_price ?? it.price) || 0),
       }));
     if (!cleaned.length) { showSnack('An invoice needs at least one line item', 'error'); return; }
     setSavingItems(true);
@@ -204,7 +222,7 @@ export default function InvoiceDetail() {
         showSnack('Items changed — the prior signature was cleared. Please re-capture the signature.', 'info');
         setShowSignature(true);
       } else {
-        showSnack('Invoice updated', 'success');
+        showSnack(okMsg, 'success');
       }
       refetch();
     } catch (err) {
@@ -574,6 +592,14 @@ export default function InvoiceDetail() {
         </Card>
       )}
 
+      {showDiscount && (
+        <DiscountModal
+          base={lineItems.filter((it) => it.item_type !== 'discount')
+            .reduce((s, it) => s + Number(it.quantity ?? it.qty ?? 1) * Number(it.unit_price ?? it.price ?? 0), 0)}
+          onClose={() => setShowDiscount(false)}
+          onAdd={addDiscount} />
+      )}
+
       {/* Line Items */}
       <Card className="mb-4">
         <div className="flex items-center justify-between mb-3">
@@ -590,7 +616,7 @@ export default function InvoiceDetail() {
 
         {editItems === null ? (
           <>
-            {lineItems.map((item, i) => {
+            {lineItems.filter((item) => item.item_type !== 'discount').map((item, i) => {
               const qty = Number(item.qty || item.quantity || 1);
               const price = Number(item.unit_price || item.price || 0);
               const itemTotal = Number(item.total || qty * price);
@@ -621,15 +647,51 @@ export default function InvoiceDetail() {
                 </div>
               );
             })}
-            {/* QA#62: same summary as Android (subtotal, tax, total, deposit, paid, balance). */}
-            <div className="mt-3 pt-3 border-t border-hairline space-y-1 text-sm">
-              <div className="flex justify-between"><span>Subtotal</span><span>{formatCurrency(invoice.subtotal)}</span></div>
-              <div className="flex justify-between"><span>{invoice.tax_enabled && invoice.tax_area_name ? `Tax, ${invoice.tax_area_name} ${Number(invoice.tax_rate)}%` : 'Tax'}</span><span>{formatCurrency(invoice.tax_total)}</span></div>
-            </div>
-            <div className="mt-2 pt-2 border-t border-hairline flex justify-between">
-              <p className="font-bold">Total</p>
-              <p className="font-bold text-xl text-blue">{formatCurrency(invoice.total)}</p>
-            </div>
+            {/* David 2026-12-13: Discounts exactly like Android (estimate builder): Add Discount
+                (Fixed $ / Percentage %) and "name, -$X" rows with remove, while the invoice can change. */}
+            {(() => {
+              const discs = lineItems.filter((item) => item.item_type === 'discount');
+              const canDiscount = !isPaid && invoice.status !== 'void' && can('estimates_invoices', 'edit_self');
+              if (!discs.length && !canDiscount) return null;
+              return (
+                <div className="mt-3 pt-3 border-t border-hairline">
+                  <div className="flex items-center justify-between mb-1">
+                    <p className="text-xs text-muted uppercase font-medium">Discounts</p>
+                    {canDiscount && <Button variant="outlined" onClick={() => setShowDiscount(true)} disabled={savingItems}>Add Discount</Button>}
+                  </div>
+                  {discs.map((d, k) => (
+                    <div key={k} className="flex items-center gap-2 py-1">
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium text-ink truncate">{d.name || 'Discount'}</p>
+                        <p className="text-sm text-orange-600">-{formatCurrency(Number(d.quantity ?? d.qty ?? 1) * Number(d.unit_price ?? d.price ?? 0))}</p>
+                      </div>
+                      {canDiscount && (
+                        <button type="button" aria-label="Remove discount" onClick={() => removeDiscount(d)} disabled={savingItems}
+                          className="p-2 text-muted hover:text-ink rounded-lg min-h-[44px] min-w-[44px] flex items-center justify-center">✕</button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
+            {/* Summary, same rows as Android: Subtotal (before discounts), Potential Savings, Tax,
+                Grand Total, then deposit / paid / balance due. */}
+            {(() => {
+              const discTotal = lineItems.filter((it) => it.item_type === 'discount')
+                .reduce((s, it) => s + Number(it.quantity ?? it.qty ?? 1) * Number(it.unit_price ?? it.price ?? 0), 0);
+              const gross = Number(invoice.subtotal || 0) + discTotal;
+              return (<>
+                <div className="mt-3 pt-3 border-t border-hairline space-y-1 text-sm">
+                  <div className="flex justify-between"><span>Subtotal</span><span>{formatCurrency(gross)}</span></div>
+                  {discTotal > 0 && <div className="flex justify-between text-orange-600"><span>Potential Savings</span><span>-{formatCurrency(discTotal)}</span></div>}
+                  <div className="flex justify-between"><span>{invoice.tax_enabled && invoice.tax_area_name ? `Tax, ${invoice.tax_area_name} ${Number(invoice.tax_rate)}%` : 'Tax'}</span><span>{formatCurrency(invoice.tax_total)}</span></div>
+                </div>
+                <div className="mt-2 pt-2 border-t border-hairline flex justify-between">
+                  <p className="font-bold">Grand Total</p>
+                  <p className="font-bold text-xl text-blue">{formatCurrency(invoice.total)}</p>
+                </div>
+              </>);
+            })()}
             {(() => {
               const paid = Number(invoice.amount_paid) || 0;
               const dep = Number(invoice.deposit_paid) || 0;

@@ -265,3 +265,9 @@
 
 ## 2026-12-13 LIVE on production (v2.1)
 - The one-page customer flow (View, Sign & Pay; old /pay links redirect) is live. Customer links start with https://api.ultimatepro.pro (production APP_BASE_URL; the Railway address still works). Seaside's card payments use the server ScanPay key through SCANPAY_ENV_COMPANY_ID; any other company needs its own card account (Settings, Payment Methods) before Pay shows.
+
+## 2026-12-13 Add Discount on invoices (David, both apps)
+- Invoice screen, web + Android: a DISCOUNTS block with "Add Discount" (the same dialog as the estimate builder: Fixed $ / Percentage %, Description, Amount, "= -$X discount" preview; a % is converted to dollars against labor + materials when added) and "name, -$X" rows with a remove X. Shown while the invoice can change: hidden on paid / void (the server also refuses: 400 "Cannot edit a paid invoice"; a partly paid invoice cannot drop below the money collected; a signed invoice must be re-signed).
+- Saved exactly like an estimate discount and a converted estimate discount: one item_type "discount" line, quantity 1, unit_price = dollars, name "Description (10%)", via PUT /invoices/:id line_items. Balance due, PDF, customer page and the ScanPay amount all read the saved total.
+- Summary on both apps: Subtotal (before discounts), Potential Savings, Tax, Grand Total, then deposit / paid / Balance Due.
+- VERIFIED staging: web INV-00049 and Android INV-00050 ($200 labor + $100 part, + 10% + $20) both: Subtotal $300, Potential Savings -$50, Grand Total $250, Balance Due $250, same saved lines, PDF 200, customer page total $250. INV-00049 paid (TEST cash): no Add Discount on web or Android, server refuses (400). Playwright invoice-discount.spec.js.
