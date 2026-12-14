@@ -268,22 +268,12 @@
 - **parity:** PARTIAL, web hides delete once signed; Android allows it with a confirm.
 - **status:** OK
 - **status_note:** n/a
-### `estimate-builder.attach-photo`
-- **label:** "📎 Attach Photo"
-- **section:** attachments
-- **actors:** office, owner, tech
-- **purpose:** Attach a photo to the estimate.
-- **visibility:** web: always. Android: attaches via the upload flow (sends a URL).
-- **precondition:** n/a
-- **confirm:** file picker.
-- **route_chain:** `POST /uploads` (cloudinary) → `POST /estimates/:id/add-photo {url, photo_type}`.
-- **request_body:** web now uploads the file to `/uploads` → gets `{url}` → `estimatesApi.addPhoto(id, {url, photo_type:'before'})` (JSON). Backend appends the url to `before_photos`/`after_photos`.
-- **side_effects:** appends the url to `before_photos[]` (or `after_photos[]`).
-- **end_state:** photo attached.
-- **failure_modes:** none (the 5-step ZIP/contract mismatch is resolved).
-- **parity:** MATCH _(web fixed 2026-06-07, 2645a04)_ — both upload-then-send-url; mirrors the web job-photo flow. Pre-fix: web posted a raw multipart file → 400 "Photo URL required".
-- **status:** OK _(FIXED 2026-06-07)_
-- **status_note:** Reuses the existing `uploadsApi.upload` helper (the same /uploads 2-step web jobs use).
+### `estimate-builder.attach-photo` (REMOVED 2026-12-13)
+- **status:** REMOVED on web (staging, David 2026-12-13: "Remove it from web"). Photos are added only on Job Details (Before / After), same as Android, which never had a photo button on the estimate screen.
+- **was:** "ATTACHMENTS" with "📷 Take Photo" + "📎 From Gallery" (production: one "📎 Attach Photo"), `POST /uploads` then `POST /estimates/:id/add-photo`.
+- **data:** photos already attached to an estimate stay in `estimates.before_photos` / `after_photos` (nothing deleted). The backend add-photo route is unchanged. The web estimate page never displayed them; the sent PDF uses the job's photos.
+- **parity:** MATCH (no photo-add on the estimate screen on either app).
+- **verified:** Playwright additions-parity.spec.js (estimate page has no photo buttons or file inputs; Job Details keeps Before/After Camera + Gallery).
 
 ---
 

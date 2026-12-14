@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { UpBack } from '../components/ui/icons';
 import { useGet, useMutation } from '../hooks/useApi';
-import api, { estimatesApi, customersApi, uploadsApi } from '../lib/api';
+import api, { estimatesApi, customersApi } from '../lib/api';
 import { Card, Badge, Button, LoadingSpinner, Modal, Input, Select, Toggle } from '../components/ui';
 import { useSnackbar } from '../components/ui/Snackbar';
 import { useAuth } from '../hooks/useAuth';
@@ -107,7 +107,6 @@ export default function EstimateDetail() {
   const [showTierSelect, setShowTierSelect] = useState(false);
   const [selectedTierId, setSelectedTierId] = useState(null);
   const [selectingTier, setSelectingTier] = useState(false);
-  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [showAddToInvoiceModal, setShowAddToInvoiceModal] = useState(false);
   const [showKeepReplaceModal, setShowKeepReplaceModal] = useState(false);
   const [keepReplaceOldItems, setKeepReplaceOldItems] = useState([]);
@@ -122,8 +121,6 @@ export default function EstimateDetail() {
   const [newPhone, setNewPhone] = useState('');
   const [saveContactsToProfile, setSaveContactsToProfile] = useState(true);
   const [sending, setSending] = useState(false);
-  const photoInputRef = useRef(null);
-  const cameraInputRef = useRef(null);
 
   // Track which recipients were already on the customer profile when the
   // modal was opened. Newly-added recipients (not in these sets) are
@@ -182,28 +179,6 @@ export default function EstimateDetail() {
       showSnack(err.response?.data?.error || 'Failed to select option', 'error');
     } finally {
       setSelectingTier(false);
-    }
-  }
-
-  async function handlePhotoUpload(e) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setUploadingPhoto(true);
-    try {
-      // 2-step (mirrors the web job-photo flow): upload the file to cloudinary
-      // via /uploads → get the url → POST the url to the estimate (the backend
-      // add-photo handler stores a url string, not a file).
-      const up = await uploadsApi.upload(file, 'estimate', id, 'estimate_photo');
-      const url = up.data?.url || up.data?.secure_url;
-      if (!url) throw new Error('Upload returned no url');
-      await estimatesApi.addPhoto(id, { url, photo_type: 'before' });
-      showSnack('Photo attached!', 'success');
-      refetch();
-    } catch (err) {
-      showSnack(err.response?.data?.error || 'Failed to upload photo', 'error');
-    } finally {
-      setUploadingPhoto(false);
-      e.target.value = '';
     }
   }
 
@@ -668,28 +643,8 @@ export default function EstimateDetail() {
         </Card>
       )}
 
-      {/* Photo upload */}
-      <div className="mb-4">
-        <p className="text-xs font-semibold text-blue uppercase tracking-wider mb-2">ATTACHMENTS</p>
-        <input
-          type="file"
-          accept="image/*"
-          className="hidden"
-          ref={photoInputRef}
-          onChange={handlePhotoUpload}
-        />
-        {/* QA#122: a separate Take Photo input (capture) so phones offer the camera; newer
-            Android Chrome opens a gallery-only picker for a plain image input. */}
-        <input type="file" accept="image/*" capture="environment" className="hidden" ref={cameraInputRef} onChange={handlePhotoUpload} />
-        <div className="flex gap-2">
-          <Button variant="outlined" className="flex-1" onClick={() => cameraInputRef.current?.click()} disabled={uploadingPhoto}>
-            {uploadingPhoto ? 'Uploading...' : '📷 Take Photo'}
-          </Button>
-          <Button variant="outlined" className="flex-1" onClick={() => photoInputRef.current?.click()} disabled={uploadingPhoto}>
-            📎 From Gallery
-          </Button>
-        </div>
-      </div>
+      {/* David 2026-12-13: no photo-add on the estimate screen. Photos are added only on Job
+          Details (Before / After), same as Android. */}
 
       {/* Actions */}
       <div className="flex flex-col gap-2 pb-4">

@@ -58,3 +58,21 @@ test('own card account section on Payment Methods', async ({ page }) => {
   await expect(page.getByText('Card payments are off until your account is added. Card buttons stay hidden.')).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/payment-methods.png` });
 });
+
+test('no photo-add on the estimate screen; Job Details keeps Before/After Camera + Gallery', async ({ page, request }) => {
+  const a = await api(request);
+  const jobs = (await a.get('/jobs?limit=20&search=TEST android keep add')).jobs || [];
+  test.skip(!jobs.length, 'needs the TEST job');
+  const est = ((await a.get('/estimates?limit=100')).estimates || []).find(e => e.job_id === jobs[0].id);
+  await gotoApp(page, `/estimates/${est.id}`);
+  await expect(page.getByText(est.estimate_number).first()).toBeVisible();
+  await expect(page.getByText('ATTACHMENTS')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Take Photo|From Gallery|Attach Photo/ })).toHaveCount(0);
+  await expect(page.locator('input[type=file]')).toHaveCount(0);
+  await page.screenshot({ path: `${SHOTS}/estimate-no-photo.png`, fullPage: true });
+  await gotoApp(page, `/jobs/${jobs[0].id}`);
+  for (const k of ['before', 'after']) {
+    await expect(page.getByLabel(`Take ${k} photo with the camera`)).toBeVisible();
+    await expect(page.getByLabel(`Choose ${k} photo from the gallery`)).toBeVisible();
+  }
+});
