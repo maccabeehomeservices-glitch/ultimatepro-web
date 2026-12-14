@@ -42,6 +42,8 @@ export default function JobLink() {
   // Add tax (company area rule), then what he charged and who got the money. Same routes as the office.
   const [close, setClose] = useState(null)          // { step: 'items'|'pay', inv, items, taxOn, area, rate }
   const [closePay, setClosePay] = useState({ paid: true, who: 'tech', method: 'cash', amount: '' })
+  // Send receipt: the office's flow (on-file contacts, add another, review request toggle).
+  const [receipt, setReceipt] = useState(null)      // { inv, emails:[{value,checked}], phones:[...], newEmail, newPhone, review }
   // David's 91: the company's enabled methods (falls back to the basics)
   const [PAY_METHODS, setPayMethods] = useState(FALLBACK_METHODS)
   useEffect(() => { http.get('/company/payment-methods').then(r => { const m = (r.data?.methods || []).filter(x => x.enabled && x.key !== 'payment_link').map(x => [x.key, x.label]); if (m.length) setPayMethods(m) }).catch(() => {}) }, [http])
@@ -159,12 +161,35 @@ export default function JobLink() {
     if (close.inv && closePay.paid && !(amt > 0)) { say('Type the amount charged', false); return }
     setBusy(true)
     try {
-      if (close.inv && closePay.paid && amt > 0) {
-        await http.post(`/invoices/${close.inv.id}/payment`, { method: closePay.method, amount: amt, collected_by: closePay.who })
+      const paidNow = close.inv && closePay.paid && amt > 0
+      if (paidNow) {
+        // David item 101: "paid to me" = his own system; cash or card is his business, no company fee.
+        await http.post(`/invoices/${close.inv.id}/payment`, closePay.who === 'tech'
+          ? { method: 'other', amount: amt, collected_by: 'tech', notes: 'Collected by the technician on his own system' }
+          : { method: closePay.method, amount: amt, collected_by: 'company' })
       }
       if (job.status !== 'completed') await http.post(`/jobs/${job.id}/complete`, { notes: notes || undefined })
+      const inv = close.inv
       setClose(null); say(job.status === 'completed' ? 'Closing saved' : 'Job closed'); await loadAll()
+      if (paidNow) openReceipt(inv)
     } catch (e) { err(e, 'Could not close the job'); await loadAll().catch(() => {}) } finally { setBusy(false) }
+  }
+
+  function openReceipt(inv) {
+    const cust = customer || {}
+    const emails = [cust.email].filter(Boolean).map(v => ({ value: v, checked: true }))
+    const phones = [cust.phone, cust.phone2].filter(Boolean).map(v => ({ value: v, checked: true }))
+    setReceipt({ inv, emails, phones, newEmail: '', newPhone: '', review: false })
+  }
+  async function sendReceipt() {
+    const emails = receipt.emails.filter(e => e.checked).map(e => e.value)
+    const phones = receipt.phones.filter(p => p.checked).map(p => p.value)
+    if (!emails.length && !phones.length) { say('Pick at least one recipient', false); return }
+    setBusy(true)
+    try {
+      await http.post(`/invoices/${receipt.inv.id}/send-receipt`, { emails, phones, send_email: emails.length > 0, send_sms: phones.length > 0, send_review_request: receipt.review })
+      setReceipt(null); say('Receipt sent')
+    } catch (e) { err(e, 'Receipt not sent') } finally { setBusy(false) }
   }
 
   if (dead) return (
@@ -235,7 +260,8 @@ export default function JobLink() {
       </Card>
 
       <Card>
-        <p className="text-xs font-semibold text-muted uppercase mb-2">Parts</p>
+        <p className="text-xs font-semibold text-muted uppercase mb-1">Parts</p>
+        <p className="text-xs text-muted mb-2">Your own fees (for example card fees): add a part named "Fees" and tap I paid.</p>
         {(parts || []).map(p => (
           <div key={p.id} className="flex items-center justify-between text-sm py-1">
             <span className="text-ink">{p.name}{p.provider ? ` · paid by ${p.provider === 'tech' ? 'me' : 'company'}` : ''}</span>
@@ -285,7 +311,7 @@ export default function JobLink() {
             <div className="flex flex-wrap gap-2 mt-2">
               <Button variant="outlined" disabled={busy} onClick={() => act(() => http.post(`/invoices/${i.id}/send`, { send_sms: true, send_email: true }), 'Invoice sent', 'Could not send')}>Send</Button>
               {Number(i.balance_due) > 0 && <Button disabled={busy} onClick={() => { setPayFor(i); setPayForm({ method: 'cash', amount: String(i.balance_due || '') }) }}>Collect payment</Button>}
-              {Number(i.amount_paid) > 0 && <Button variant="outlined" disabled={busy} onClick={() => act(() => http.post(`/invoices/${i.id}/send-receipt`, { send_sms: true, send_email: true, send_review_request: true }), 'Receipt sent', 'Could not send')}>Send receipt</Button>}
+              {Number(i.amount_paid) > 0 && <Button variant="outlined" disabled={busy} onClick={() => openReceipt(i)}>Send receipt</Button>}
             </div>
           </div>
         ))}
@@ -390,9 +416,11 @@ export default function JobLink() {
                     <div className="grid grid-cols-2 gap-2">
                       {[['tech', 'Me (my own system)'], ['company', 'The company']].map(([v, l]) => <Button key={v} variant={closePay.who === v ? 'primary' : 'outlined'} onClick={() => setClosePay(p => ({ ...p, who: v }))}>{closePay.who === v ? '✓ ' : ''}{l}</Button>)}
                     </div>
-                    <div className="grid grid-cols-3 gap-2">
-                      {PAY_METHODS.map(([v, l]) => <Button key={v} variant={closePay.method === v ? 'primary' : 'outlined'} onClick={() => setClosePay(p => ({ ...p, method: v }))}>{closePay.method === v ? '✓ ' : ''}{l}</Button>)}
-                    </div>
+                    {closePay.who === 'company' ? (
+                      <div className="grid grid-cols-3 gap-2">
+                        {PAY_METHODS.map(([v, l]) => <Button key={v} variant={closePay.method === v ? 'primary' : 'outlined'} onClick={() => setClosePay(p => ({ ...p, method: v }))}>{closePay.method === v ? '✓ ' : ''}{l}</Button>)}
+                      </div>
+                    ) : <p className="text-xs text-muted">Cash or card on your own system is up to you. Your own fees (card fees and so on): add them in Parts as a part you paid, for example "Fees".</p>}
                     <Input label="Amount charged $" type="number" value={closePay.amount} onChange={e => setClosePay(p => ({ ...p, amount: e.target.value }))} />
                   </>
                 )}
@@ -402,6 +430,38 @@ export default function JobLink() {
             <div className="flex gap-2">
               {close.inv && <Button variant="outlined" className="flex-1" disabled={busy} onClick={() => setClose(c => ({ ...c, step: 'items', items: (c.inv?.line_items || []).map(toRow) }))}>Back</Button>}
               <Button className="flex-1" disabled={busy} onClick={closeFinish}>{job.status === 'completed' ? 'Save' : 'Close job'}</Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      <Modal isOpen={!!receipt} onClose={() => !busy && setReceipt(null)} title="Send Receipt">
+        {receipt && (
+          <div className="space-y-4">
+            {[['emails', 'Email Recipients', 'newEmail', 'Add email...', 'email', 'No emails on file.'], ['phones', 'SMS / Phone Recipients', 'newPhone', 'Add phone...', 'tel', 'No phones on file.']].map(([k, title, nk, ph, type, none]) => (
+              <div key={k}>
+                <p className="text-xs text-muted uppercase font-medium mb-2">{title}</p>
+                {receipt[k].length === 0 && <p className="text-sm text-muted">{none}</p>}
+                {receipt[k].map((entry, i) => (
+                  <label key={i} className="flex items-center gap-2 py-1 min-h-[32px]">
+                    <input type="checkbox" checked={entry.checked} onChange={e => setReceipt(r => ({ ...r, [k]: r[k].map((x, idx) => idx === i ? { ...x, checked: e.target.checked } : x) }))} />
+                    <span className="text-sm text-ink">{entry.value}</span>
+                  </label>
+                ))}
+                <div className="flex items-center gap-2 mt-2">
+                  <input type={type} value={receipt[nk]} placeholder={ph} onChange={e => setReceipt(r => ({ ...r, [nk]: e.target.value }))}
+                    className="flex-1 rounded-xl border border-hairline px-3 py-2 text-base min-h-[44px] bg-card text-ink" />
+                  <Button variant="outlined" onClick={() => setReceipt(r => { const v = r[nk].trim(); if (!v || r[k].some(x => x.value === v)) return { ...r, [nk]: '' }; return { ...r, [k]: [...r[k], { value: v, checked: true }], [nk]: '' } })}>Add</Button>
+                </div>
+              </div>
+            ))}
+            <label className="flex items-center gap-2 pt-2 border-t border-hairline">
+              <input type="checkbox" checked={receipt.review} onChange={e => setReceipt(r => ({ ...r, review: e.target.checked }))} />
+              <span className="text-sm text-ink">Include review request link</span>
+            </label>
+            <div className="flex gap-2">
+              <Button variant="outlined" className="flex-1" disabled={busy} onClick={() => setReceipt(null)}>Skip</Button>
+              <Button className="flex-1" disabled={busy} onClick={sendReceipt}>Send Receipt</Button>
             </div>
           </div>
         )}
