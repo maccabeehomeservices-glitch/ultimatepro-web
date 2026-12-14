@@ -136,6 +136,7 @@ export default function EstimateBuilder() {
   // David 2026-12-13: Add Discount dialog, same as Android DiscountDialog. { setter, base }
   const [discountFor, setDiscountFor] = useState(null);
   const [showVoice, setShowVoice] = useState(false);
+  const [pendingAsk, setPendingAsk] = useState(null);   // spoken discount waiting for every line to have a price
   const [pricebookSearch, setPricebookSearch] = useState('');
   const [pickerShowAll, setPickerShowAll] = useState(false);  // P2.22: "show all" escape hatch
   const searchTimeout = useRef(null);
@@ -451,12 +452,16 @@ export default function EstimateBuilder() {
     if (res.tax === 'on' && appliedTax == null) addTax();
     if (res.tax === 'off' && appliedTax != null) setTaxArea(null);
     const toCheck = goods.filter(r => r._check).length;
+    // A spoken discount that still needs an amount: the Add Discount dialog opens prefilled now if
+    // every line has a price; otherwise the Discounts section shows it with "Add it" for later, so a
+    // percent is worked out on the real subtotal.
     if (ask.length) {
-      const base = [...(sec.services || []), ...(sec.materials || []), ...goods].reduce((s, i) => s + Number(i.unit_price || 0) * Number(i.quantity || 1), 0);
-      setDiscountFor({ setter: activeSetter, base, initial: ask[0] });
+      const goodsAll = [...(sec.services || []), ...(sec.materials || []), ...goods];
+      if (unpricedCheckLine(goodsAll)) setPendingAsk(ask[0]);
+      else setDiscountFor({ setter: activeSetter, base: goodsAll.reduce((t, i) => t + Number(i.unit_price || 0) * Number(i.quantity || 1), 0), initial: ask[0] });
     }
     const added = goods.length + discounts.length;
-    showSnack(toCheck ? `${added} lines added. ${toCheck} need a price (marked Check this).` : `${added} lines added`, toCheck ? 'info' : 'success');
+    showSnack(toCheck ? `${added} lines added. ${toCheck} need a price (marked Check this).${ask.length ? ' Add the spoken discount after pricing them.' : ''}` : `${added} lines added`, toCheck ? 'info' : 'success');
   }
 
   async function setRateForCity() {
@@ -627,6 +632,12 @@ export default function EstimateBuilder() {
             <p className="text-xs font-semibold text-muted uppercase">{label}</p>
             <Button type="button" variant="outlined" onClick={() => setDiscountFor({ setter, base: discountBase })}>Add Discount</Button>
           </div>
+          {pendingAsk && (
+            <div className="flex items-center justify-between gap-2 rounded-xl bg-orange-50 px-3 py-2 mb-2">
+              <span className="text-sm text-orange-700">Spoken: {pendingAsk.name}{pendingAsk.percent != null ? ` ${pendingAsk.percent}%` : ''}. Price every line, then add it.</span>
+              <Button type="button" variant="outlined" onClick={() => { setDiscountFor({ setter, base: discountBase, initial: pendingAsk }); setPendingAsk(null); }}>Add it</Button>
+            </div>
+          )}
           {items.length === 0 && <p className="text-xs text-muted py-2 text-center">No {label.toLowerCase()} added.</p>}
           <div className="space-y-1">
             {items.map((item, idx) => (

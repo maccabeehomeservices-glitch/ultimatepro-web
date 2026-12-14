@@ -636,14 +636,15 @@ export default function InvoiceDetail() {
       {/* Line Items */}
       <Card className="mb-4">
         <div className="flex items-center justify-between mb-3">
-          <p className="text-xs text-muted uppercase font-medium">Line Items</p>
+          <p className="text-xs text-muted uppercase font-medium whitespace-nowrap">Line Items</p>
           <div className="flex gap-1">
           {speechSupported && !isPaid && invoice.status !== 'void' && can('estimates_invoices', 'edit_self') && (
-            <Button variant="ghost" onClick={() => setShowVoice(true)} aria-label="Speak items"><Mic size={14} /> Speak items</Button>
+            <Button variant="ghost" className="whitespace-nowrap" onClick={() => setShowVoice(true)} aria-label="Speak items"><Mic size={14} /> Speak</Button>
           )}
           {editItems === null && !isPaid && invoice.status !== 'void' && can('estimates_invoices', 'edit_self') && (
             <Button
               variant="ghost"
+              className="whitespace-nowrap"
               onClick={startEditItems}
             >
               <Pencil size={14} /> Edit items
