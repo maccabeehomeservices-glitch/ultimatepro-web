@@ -1,7 +1,7 @@
 // Tap-to-answer job offer page (David 2026-12-14: "tap to answer is a better way").
 // Opened from the offer text: /o/<token>. No login: the token answers only this one offer.
 // Shows the preview only (company, job type, time, zip, job number; never the customer) and
-// big Accept / Reject. Accept = replying Y (the full job text + job link go out); Reject = N.
+// big Accept / Reject. Accept = replying Y (the full job text + job link go out) and opens the job page; Reject = N.
 // Backend: routes/offer-answer.js.
 import { useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
@@ -32,7 +32,12 @@ export default function OfferAnswer() {
 
   async function answer(action) {
     setBusy(action)
-    try { setO((await http.post(`/offer-answer/${token}`, { action })).data) }
+    try {
+      const r = (await http.post(`/offer-answer/${token}`, { action })).data
+      // David 2026-12-14: tap Accept takes him straight into the job page (the full text + link still go out).
+      if (action === 'accept' && r.state === 'accepted' && r.link_url) { window.location.href = r.link_url; return }
+      setO(r)
+    }
     catch (e) { setBad(e?.response?.data?.error || 'Something went wrong. Please try again.') }
     finally { setBusy(null); setConfirmReject(false) }
   }
