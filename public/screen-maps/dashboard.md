@@ -218,3 +218,6 @@
 
 ## 2026-12-14 voice to job
 - **New action `dashboard.speak-job` (Speak Job):** a mic button next to Paste Ticket (web: beside the Paste Ticket FAB, only when the browser has speech recognition; Android: "Speak Job" just above Paste Ticket on the map, only when the phone has a recognizer). Opens "Speak the Job": listening starts at once (browser speech keeps going through pauses until the mic is tapped; Android uses the phone's recognizer, tap the mic to add more), the words land in an editable box, and Fill Job sends them through the SAME `POST /jobs/parse-ticket` and New Job form as Paste Ticket (same customer match). Free: device/browser speech + the existing Paste Ticket call. VERIFIED on staging: web (Playwright, words typed into the box) and Android emulator (no mic audio there; words typed into the box).
+
+## 2026-12-14 customer match
+- Paste Ticket / Speak Job from the Dashboard hand the parse to New Job; any customer match there now opens "Returning Customer Found" on web too (same as Android). See new-job.md 2026-12-14.

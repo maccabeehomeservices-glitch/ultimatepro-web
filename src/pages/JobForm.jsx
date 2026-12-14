@@ -1,12 +1,12 @@
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
-import { X, UserCheck, Mic } from 'lucide-react';
+import { X, UserCheck, Mic, Check } from 'lucide-react';
 import { UpBack, UpPlus, UpPasteTicket } from '../components/ui/icons';
 import { jobsApi, customersApi, sourcesApi, companyApi, rosterTechsApi } from '../lib/api';
 import { formatInJobZone } from '../lib/timezone';
 import { useGet } from '../hooks/useApi';
 import { useAuth } from '../hooks/useAuth';
-import { Button, Input, Card, Modal, LoadingSpinner } from '../components/ui';
+import { Button, Input, Card, Modal, LoadingSpinner, Badge } from '../components/ui';
 import { useSnackbar } from '../components/ui/Snackbar';
 import QuickCreateCustomerModal from '../components/QuickCreateCustomerModal';
 import DateField from '../components/ui/DateField';
@@ -148,7 +148,13 @@ export default function JobForm() {
   const [pasteText, setPasteText]                 = useState('');
   const [pasteLoading, setPasteLoading]           = useState(false);
   const [pasteError, setPasteError]               = useState(null);
+  // Returning Customer Found (Android DuplicateCustomerSheet parity): the pending match stays
+  // until the user picks an option; closing only hides it, and Save opens it again.
   const [duplicateModal, setDuplicateModal]       = useState(null);
+  const [dupOpen, setDupOpen]                     = useState(false);
+  const [dupStep, setDupStep]                     = useState(null);   // null | 'go_back' | 'follow_up'
+  const [dupJobId, setDupJobId]                   = useState(null);
+  const dupSendMode                               = useRef(false);
   // Voice to job: the same Paste Ticket box and route, filled by speaking (browser speech to text).
   const [pasteVoice, setPasteVoice]               = useState(false);
   const [listening, setListening]                 = useState(false);
@@ -220,13 +226,9 @@ export default function JobForm() {
       const ec = parsed.existing_customer;
       const parsedPhone = (parsed.phone || parsed.phone_numbers?.[0] || '').replace(/\D/g, '');
       const parsedName = (parsed.customer_name||'').trim();
-      // P2.1l Part B: gate on the backend match_type (never silently attach a name-only match).
+      // Android parity: ANY match (phone or name, pasted or spoken) opens Returning Customer Found.
       if (parsed.existing_customer_id && ec) {
-        if (parsed.match_type === 'phone') {
-          selectCustomer(ec);                                   // strong phone match → auto-attach
-        } else {
-          setDuplicateModal({ matched: ec, parsedName, parsedPhone, parsed }); // name-only → surface the choice (default Create New)
-        }
+        openDuplicate({ matched: ec, recentJobs: parsed.existing_jobs || [], parsedName, parsedPhone, parsed });
       } else if (parsedName || parsedPhone) {
         const parts = parsedName.split(' ');
         stageNewCustomer({
@@ -406,12 +408,11 @@ export default function JobForm() {
     //   'name'  → name-only (even name+address, no phone) → NEVER silently attach; surface
     //             the duplicate-choice modal (defaults to Create New).
     // Any candidate with a non-phone/unknown match_type is treated as 'name' (safer).
+    // Android parity: any backend match (phone or name) → the Returning Customer Found choice.
     if (p.existing_customer_id && p.existing_customer) {
       const ec = p.existing_customer;
       const ecName = `${ec.first_name} ${ec.last_name||''}`.trim();
-      if (p.match_type === 'phone')
-        return { customer: ec, action: 'attach', message: `Matched by phone: ${ecName}` };
-      return { customer: ec, action: 'matched', message: `Possible match: ${ecName}` };
+      return { customer: ec, action: 'matched', recentJobs: p.existing_jobs || [], message: `Returning customer: ${ecName}` };
     }
 
     if (parsedPhone || parsedName) {
@@ -473,8 +474,9 @@ export default function JobForm() {
 
     const result = await resolveCustomer(p);
     if (result.action === 'matched' && result.customer) {
-      setDuplicateModal({
+      openDuplicate({
         matched: result.customer,
+        recentJobs: result.recentJobs || [],
         parsedName: p.customer_name || '',
         parsedPhone: (p.phone || p.phone_numbers?.[0] || '').replace(/\D/g, ''),
         parsed: p,
@@ -498,26 +500,77 @@ export default function JobForm() {
     else showSnack('Ticket parsed!', 'success');
   }
 
-  // P2.1l Part B: the duplicate-choice modal DEFAULTS to Create New — this runs for the
-  // "Create New" button AND on dismiss (backdrop / close). It creates the new customer from
-  // the PARSED ticket name+phone (never the matched customer's phone), so a name-match with
-  // a different phone produces a correct new record instead of silently reusing the old one.
-  async function createNewFromDuplicate() {
-    const dm = duplicateModal;
-    setDuplicateModal(null);
-    if (!dm) return;
-    // QA#68: keep phone2 / email (address comes from the form at Save), same as Android.
+  // ── Returning Customer Found (Android DuplicateCustomerSheet parity) ─────────
+  // The PARSED name/phone (never the matched customer's) is the new customer for Create New.
+  // QA#68: keep phone2 / email (address comes from the form at Save), same as Android.
+  function parsedCustomerOf(dm) {
     const parts = (dm.parsedName || '').trim().split(' ');
     const pp = dm.parsed || {};
-    stageNewCustomer({
+    return {
       first_name: parts[0] || fallbackCustomerName(dm.parsedPhone),
       last_name: parts.slice(1).join(' ') || '',
       phone: dm.parsedPhone || null,
       phone2: (pp.phone_numbers?.[1] || '').replace(/\D/g, '') || null,
       email: pp.email || null,
       type: 'residential',
+    };
+  }
+
+  function openDuplicate(dm) {
+    // The form shows the parsed name until a choice is made (Android keeps custName filled).
+    stageNewCustomer(parsedCustomerOf(dm));
+    setDuplicateModal(dm);
+    setDupStep(null);
+    setDupJobId(null);
+    dupSendMode.current = false;
+    setDupOpen(true);
+  }
+
+  // Returning / Go-Back / Follow-Up: attach the matched customer, prefix the notes, and SAVE now.
+  function pickExisting(prefix, linkedJobId = null) {
+    const dm = duplicateModal;
+    if (!dm) return;
+    const send = dupSendMode.current;
+    setDupOpen(false);
+    setDuplicateModal(null);
+    selectCustomer(dm.matched);
+    setForm(prev => ({ ...prev, notes: prev.notes?.trim() ? `${prefix}\n\n${prev.notes}` : prefix }));
+    handleSubmit(null, send, {
+      customer_id: dm.matched.id || dm.matched._id,
+      notesPrefix: prefix,
+      linked_job_id: linkedJobId,
     });
-    showSnack('New customer will be saved with the job', 'info');
+  }
+
+  // Create New Customer: a brand-new customer from the parsed fields, saved with the job now.
+  function pickCreateNew() {
+    const dm = duplicateModal;
+    if (!dm) return;
+    const send = dupSendMode.current;
+    const staged = parsedCustomerOf(dm);
+    setDupOpen(false);
+    setDuplicateModal(null);
+    stageNewCustomer(staged);
+    handleSubmit(null, send, { newCustomer: staged });
+  }
+
+  // Cancel — Clear All Fields: dismiss and start over (Android onCancel).
+  function cancelAndClear() {
+    dupSendMode.current = false;
+    setDupOpen(false);
+    setDuplicateModal(null);
+    setPendingCustomer(null);
+    setSelectedCustomer(null);
+    setCustomerSearch('');
+    setExtraPhones([]);
+    setExtraEmails([]);
+    setForm(prev => ({
+      ...prev,
+      notes: '', customer_id: '', customer_name: '',
+      address: '', city: '', state: '', zip: '', lat: null, lng: null,
+      scheduled_date: '', scheduled_time: '', scheduled_end_time: '',
+      source_option: 'company',
+    }));
   }
 
   async function handleParseTicket() {
@@ -633,18 +686,33 @@ export default function JobForm() {
   }
 
   // ── submit ─────────────────────────────────────────────────────────────────
-  async function handleSubmit(e, sendMode = false) {
+  // `ov` comes only from the Returning Customer Found choices (the state updates they make
+  // are not visible yet in this call): customer_id | newCustomer, notesPrefix, linked_job_id.
+  async function handleSubmit(e, sendMode = false, ov = null) {
     if (e) e.preventDefault();
-    if (!form.customer_id && !pendingCustomer) { setFieldErrors({ customer_id: 'Customer is required' }); return; }
+    // Android doSave: while a match is unresolved, Save opens the choice again (keeps Save & Send).
+    if (!isEdit && !ov && duplicateModal) {
+      dupSendMode.current = sendMode;
+      setDupStep(null);
+      setDupJobId(null);
+      setDupOpen(true);
+      return;
+    }
+    if (!ov && !form.customer_id && !pendingCustomer) { setFieldErrors({ customer_id: 'Customer is required' }); return; }
 
     setSaving(true);
     setSendAfterSave(sendMode);
     try {
       const payload = buildPayload(sendMode);
+      if (ov?.customer_id) payload.customer_id = ov.customer_id;
+      if (ov?.newCustomer) payload.customer_id = null;
+      if (ov?.notesPrefix) payload.notes = payload.notes ? `${ov.notesPrefix}\n\n${payload.notes}` : ov.notesPrefix;
+      if (ov?.linked_job_id) payload.linked_job_id = ov.linked_job_id;
+      const staged = ov?.newCustomer || pendingCustomer;
       // QA#68: create the staged new customer now, with the job's address (Android parity).
-      if (!payload.customer_id && pendingCustomer && !isEdit) {
+      if (!payload.customer_id && staged && !isEdit) {
         const cRes = await customersApi.create({
-          ...pendingCustomer,
+          ...staged,
           address: form.address || null, city: form.city || null,
           state: form.state || null, zip: form.zip || null,
         });
@@ -701,7 +769,7 @@ export default function JobForm() {
             <span className="hidden sm:inline">Speak Job</span>
           </Button>
         )}
-        <Button type="button" variant="ghost" onClick={handlePasteFromClipboard}>
+        <Button type="button" variant="ghost" onClick={handlePasteFromClipboard} aria-label="Paste Ticket">
           <UpPasteTicket size={16} />
           <span className="hidden sm:inline">Paste Ticket</span>
         </Button>
@@ -1080,31 +1148,75 @@ export default function JobForm() {
         </div>
       </Modal>
 
-      {/* Duplicate Customer Modal — P2.1l Part B: a NAME-only match (never phone) surfaces
-          this choice and DEFAULTS to Create New; dismissing it creates the new customer. */}
-      <Modal isOpen={Boolean(duplicateModal)} onClose={createNewFromDuplicate} title="Possible Existing Customer">
-        {duplicateModal && (
-          <div className="space-y-4">
-            <p className="text-sm text-ink">
-              A customer with a similar name to <strong>{duplicateModal.parsedName||'this contact'}</strong> already
-              exists. We'll create a NEW customer unless this is the same person:
+      {/* Returning Customer Found: Android DuplicateCustomerSheet parity. Opens on ANY parse
+          match (phone or name, pasted or spoken). Each option saves the job right away; closing
+          keeps the fields and Save opens it again. */}
+      <Modal isOpen={dupOpen && Boolean(duplicateModal)} onClose={() => setDupOpen(false)}
+        title={dupStep ? 'Link to Previous Job?' : 'Returning Customer Found'}>
+        {duplicateModal && !dupStep && (() => {
+          const m = duplicateModal.matched;
+          const jobs = duplicateModal.recentJobs || [];
+          const last = jobs[0];
+          const addr = [m.address, m.city, m.state].filter(Boolean).join(', ');
+          const opt = (label, sub, onClick, testId) => (
+            <div>
+              <Button className="w-full" onClick={onClick} disabled={saving} data-testid={testId}>{label}</Button>
+              <p className="text-xs text-muted mt-1 ml-1">{sub}</p>
+            </div>
+          );
+          return (
+            <div className="space-y-3">
+              <div className="space-y-1">
+                <p className="font-semibold text-blue">{`${m.first_name||''} ${m.last_name||''}`.trim() || m.name}</p>
+                {m.phone && <p className="text-sm text-muted">{m.phone}</p>}
+                {addr && <p className="text-sm text-muted">{addr}</p>}
+                {last && (
+                  <div className="flex items-center gap-2 rounded-lg bg-chip px-3 py-2 mt-1">
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs text-muted">Last job: {last.job_number}</p>
+                      <p className="text-sm font-medium text-ink truncate">{last.title}</p>
+                    </div>
+                    <Badge status={last.status} label={(last.status||'').replace(/_/g,' ').replace(/^./, c => c.toUpperCase())} />
+                  </div>
+                )}
+              </div>
+              <hr className="border-hairline" />
+              {opt('Returning Customer', 'Use existing record, book a new job',
+                () => pickExisting('⭐ RETURNING CUSTOMER'), 'dup-returning')}
+              {opt('Go-Back / Warranty', 'Issue with a previous job, link to original',
+                () => jobs.length ? setDupStep('go_back') : pickExisting('🔄 GO-BACK (WARRANTY)'), 'dup-goback')}
+              {opt('Follow-Up', 'Continuation of a previous visit, link to original',
+                () => jobs.length ? setDupStep('follow_up') : pickExisting('📋 FOLLOW-UP'), 'dup-followup')}
+              {opt('Create New Customer', 'Not the same person — create a separate customer from the entered name/phone',
+                pickCreateNew, 'dup-new')}
+              {opt('Cancel — Clear All Fields', 'Dismiss and start over', cancelAndClear, 'dup-cancel')}
+            </div>
+          );
+        })()}
+        {duplicateModal && dupStep && (
+          <div className="space-y-2">
+            <p className="text-sm text-muted">
+              Select the job this {dupStep === 'go_back' ? 'go-back' : 'follow-up'} is for, or skip:
             </p>
-            <div className="bg-blue-50 border border-blue rounded-xl p-3">
-              <p className="font-semibold text-ink">
-                {`${duplicateModal.matched.first_name||''} ${duplicateModal.matched.last_name||''}`.trim() || duplicateModal.matched.name}
-              </p>
-              {duplicateModal.matched.phone    && <p className="text-sm text-ink">{duplicateModal.matched.phone}</p>}
-              {duplicateModal.matched.address  && <p className="text-xs text-muted">{duplicateModal.matched.address}</p>}
-            </div>
-            <div className="grid grid-cols-1 gap-2">
-              <Button onClick={createNewFromDuplicate} className="w-full">
-                Create New Customer
-              </Button>
-              <Button variant="outlined" className="w-full"
-                onClick={() => { selectCustomer(duplicateModal.matched); setDuplicateModal(null); showSnack('Using existing customer', 'success'); }}>
-                Use This Customer
-              </Button>
-            </div>
+            {(duplicateModal.recentJobs || []).map(j => {
+              const sel = dupJobId === j.id;
+              return (
+                <button key={j.id} type="button" onClick={() => setDupJobId(sel ? null : j.id)}
+                  className={`w-full text-left rounded-xl border p-3 min-h-[44px] flex items-center gap-2 ${sel ? 'border-2 border-blue bg-blue-50' : 'border-hairline'}`}>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs text-muted">{j.job_number}</p>
+                    <p className="font-semibold text-ink truncate">{j.title}</p>
+                    <Badge status={j.status} label={(j.status||'').replace(/_/g,' ').replace(/^./, c => c.toUpperCase())} className="mt-1" />
+                  </div>
+                  {sel && <Check size={18} className="text-blue" />}
+                </button>
+              );
+            })}
+            <Button className="w-full" disabled={saving}
+              onClick={() => pickExisting(dupStep === 'go_back' ? '🔄 GO-BACK (WARRANTY)' : '📋 FOLLOW-UP', dupJobId)}>
+              {dupJobId ? 'Link & Save' : 'Skip — Save Without Link'}
+            </Button>
+            <Button className="w-full" onClick={() => { setDupStep(null); setDupJobId(null); }}>Back</Button>
           </div>
         )}
       </Modal>
