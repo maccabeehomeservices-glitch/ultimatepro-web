@@ -134,7 +134,7 @@ export default function RosterTechs() {
             <p className="text-[12px] font-medium text-muted mb-1">Tax in the split</p>
             <div className="grid grid-cols-3 gap-2">
               {[['company', 'Company setting'], ['off', 'Take tax off'], ['in', 'Keep tax in']].map(([v, l]) => (
-                <Button key={v} variant={(form.split_tax || 'company') === v ? 'primary' : 'outlined'} onClick={() => setForm(f => ({ ...f, split_tax: v }))}>{l}</Button>
+                <Button key={v} variant={(form.split_tax || 'company') === v ? 'primary' : 'outlined'} onClick={() => setForm(f => ({ ...f, split_tax: v }))}>{(form.split_tax || 'company') === v ? '✓ ' : ''}{l}</Button>
               ))}
             </div>
           </div>
