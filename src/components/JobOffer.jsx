@@ -10,7 +10,12 @@ const when = (d) => { try { return format(new Date(d), 'MMM d, h:mm a') } catch 
 // "Offer sent, waiting" / "✓ Accepted" / "Rejected" by the tech's name.
 export function OfferLine({ offer, link, canManage, onResend, onRevoke }) {
   if (!offer) return null
+  return <OfferLineBody offer={offer} link={link} canManage={canManage} onResend={onResend} onRevoke={onRevoke} />
+}
+
+function OfferLineBody({ offer, link, canManage, onResend, onRevoke }) {
   const name = offer.tech_name || 'Technician'
+  const [copied, setCopied] = useState(false)
   const st = offer.status
   const view = {
     sent:      { icon: <Clock size={16} className="text-muted" />, text: `Offer sent to ${name}, waiting` },
@@ -20,6 +25,9 @@ export function OfferLine({ offer, link, canManage, onResend, onRevoke }) {
     cancelled: { icon: <X size={16} className="text-muted" />, text: `Offer to ${name} cancelled` },
     failed:    { icon: <X size={16} className="text-red-600" />, text: `Could not reach ${name}: check the tech's phone or email, then send again` },
   }[st] || { icon: null, text: st }
+  const copyLink = async () => {
+    try { await navigator.clipboard.writeText(link.url); setCopied(true); setTimeout(() => setCopied(false), 2000) } catch { window.prompt('Tech link', link.url) }
+  }
   return (
     <div className="mt-3 pt-3 border-t border-hairline">
       <div className="flex items-center gap-2 text-sm text-ink">
@@ -30,11 +38,12 @@ export function OfferLine({ offer, link, canManage, onResend, onRevoke }) {
         <p className="text-xs text-muted mt-1">Job link active{link.last_used_at ? `, last opened ${when(link.last_used_at)}` : ', not opened yet'}</p>
       )}
       {canManage && (
-        <div className="flex gap-2 mt-2">
+        <div className="flex flex-wrap gap-2 mt-2">
           {['rejected', 'expired', 'cancelled'].includes(st) ? null : (
             <Button variant="outlined" onClick={onResend}>{st === 'sent' ? 'Send offer again' : 'Send job text again'}</Button>
           )}
           {st === 'accepted' && link?.active && <Button variant="outlined" onClick={onRevoke}>Turn off job link</Button>}
+          {st === 'accepted' && link?.active && link.url && <Button variant="outlined" onClick={copyLink}>{copied ? 'Copied' : 'Copy tech link'}</Button>}
         </div>
       )}
     </div>
