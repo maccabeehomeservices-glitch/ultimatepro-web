@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import axios from 'axios'
 import { format } from 'date-fns'
-import { Card, Button, Input, Modal, LoadingSpinner, Badge } from '../components/ui'
+import { Card, Button, Input, Modal, LoadingSpinner, Badge, Toggle } from '../components/ui'
 
 const FALLBACK_METHODS = [['cash', 'Cash'], ['check', 'Check'], ['credit_card', 'Card'], ['other', 'Other']]
 const money = (v) => '$' + Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -38,6 +38,10 @@ export default function JobLink() {
   const [partForm, setPartForm] = useState({ name: '', cost: '', provider: 'tech' })
   const [pricebook, setPricebook] = useState([])
   const [pbSearch, setPbSearch] = useState('')
+  // Item 101 (David 2026-12-14): one Close job flow. What he sold (price book or his own items),
+  // Add tax (company area rule), then what he charged and who got the money. Same routes as the office.
+  const [close, setClose] = useState(null)          // { step: 'items'|'pay', inv, items, taxOn, area, rate }
+  const [closePay, setClosePay] = useState({ paid: true, who: 'tech', method: 'cash', amount: '' })
   // David's 91: the company's enabled methods (falls back to the basics)
   const [PAY_METHODS, setPayMethods] = useState(FALLBACK_METHODS)
   useEffect(() => { http.get('/company/payment-methods').then(r => { const m = (r.data?.methods || []).filter(x => x.enabled && x.key !== 'payment_link').map(x => [x.key, x.label]); if (m.length) setPayMethods(m) }).catch(() => {}) }, [http])
@@ -113,6 +117,56 @@ export default function JobLink() {
     setBuilder(null)
   }
 
+  const openInvoice = () => (invoices || []).find(i => !['paid', 'void'].includes(i.status) && !(Number(i.amount_paid) > 0))
+  const toRow = (it) => ({ name: it.name || '', description: it.description || '', quantity: Number(it.quantity) || 1,
+    unit_price: Number(it.unit_price) || 0, item_type: it.item_type === 'material' || it.item_type === 'part' ? 'material' : 'labor',
+    ...(it.pricebook_item_id ? { pricebook_item_id: it.pricebook_item_id } : {}) })
+
+  async function openClose() {
+    let inv = openInvoice()
+    if (inv) { try { inv = (await http.get(`/invoices/${inv.id}`)).data } catch { } }
+    const paidInvs = (invoices || []).filter(i => Number(i.amount_paid) > 0)
+    let area = null
+    try { area = (await http.get('/company/tax-area', { params: { city: job.city || '', state: job.state || '' } })).data?.area || null } catch { }
+    if (!pricebook.length) { try { const r = await http.get('/pricebook/items'); setPricebook(r.data?.items || r.data || []) } catch { } }
+    setClosePay({ paid: true, who: 'tech', method: PAY_METHODS[0]?.[0] || 'cash', amount: inv ? String(inv.balance_due || '') : '' })
+    // Nothing left to report (every invoice already paid): straight to closing.
+    if (!inv && paidInvs.length) { setClose({ step: 'pay', inv: null, items: [], taxOn: false, area, rate: '' }); return }
+    setClose({ step: 'items', inv: inv || null, items: (inv?.line_items || []).map(toRow), taxOn: !!inv?.tax_enabled, area,
+      rate: inv?.tax_enabled && !area ? String(inv.tax_rate ?? '') : '' })
+  }
+
+  async function closeNext() {
+    const items = close.items.filter(i => i.name.trim()).map(toRow)
+    if (!items.length) { say('Add what you sold first', false); return }
+    if (close.taxOn && !close.area && !(Number(close.rate) >= 0 && close.rate !== '')) { say('Type the tax rate', false); return }
+    setBusy(true)
+    try {
+      let inv = close.inv
+      inv = inv ? (await http.put(`/invoices/${inv.id}`, { line_items: items })).data
+                : (await http.post('/invoices', { customer_id: job.customer_id, job_id: job.id, line_items: items })).data
+      inv = (await http.put(`/invoices/${inv.id}/tax`, close.taxOn
+        ? { tax_enabled: true, tax_rate: close.area ? Number(close.area.rate) : Number(close.rate), tax_area_name: close.area?.name || null, tax_labor: close.area ? close.area.labor_taxable === true : false }
+        : { tax_enabled: false })).data
+      setClose(c => ({ ...c, step: 'pay', inv }))
+      setClosePay(p => ({ ...p, amount: String(inv.balance_due ?? inv.total ?? '') }))
+      await loadAll()
+    } catch (e) { err(e, 'Could not save the items') } finally { setBusy(false) }
+  }
+
+  async function closeFinish() {
+    const amt = Number(closePay.amount)
+    if (close.inv && closePay.paid && !(amt > 0)) { say('Type the amount charged', false); return }
+    setBusy(true)
+    try {
+      if (close.inv && closePay.paid && amt > 0) {
+        await http.post(`/invoices/${close.inv.id}/payment`, { method: closePay.method, amount: amt, collected_by: closePay.who })
+      }
+      if (job.status !== 'completed') await http.post(`/jobs/${job.id}/complete`, { notes: notes || undefined })
+      setClose(null); say(job.status === 'completed' ? 'Closing saved' : 'Job closed'); await loadAll()
+    } catch (e) { err(e, 'Could not close the job'); await loadAll().catch(() => {}) } finally { setBusy(false) }
+  }
+
   if (dead) return (
     <Shell><Card><h1 className="text-lg font-semibold text-ink mb-2">Job link not active</h1><p className="text-sm text-muted">{dead}. Ask the office to send the job again.</p></Card></Shell>
   )
@@ -141,8 +195,11 @@ export default function JobLink() {
           <div className="grid grid-cols-3 gap-2 mt-3">
             <Button variant="outlined" disabled={busy} onClick={() => act(() => http.post(`/jobs/${job.id}/dispatch`, { tech_lat: 0, tech_lng: 0 }), 'On the way sent', 'Could not send')}>On the way</Button>
             <Button variant="outlined" disabled={busy} onClick={() => act(() => http.post(`/jobs/${job.id}/arrived`), 'Arrived', 'Could not update')}>Arrived</Button>
-            <Button disabled={busy} onClick={() => act(() => http.post(`/jobs/${job.id}/complete`, { notes: notes || undefined }), 'Job marked completed', 'Could not complete')}>Completed</Button>
+            <Button disabled={busy} onClick={openClose}>Close job</Button>
           </div>
+        )}
+        {done && !(invoices || []).some(i => Number(i.amount_paid) > 0) && (
+          <Button className="w-full mt-3" disabled={busy} onClick={openClose}>Report what you charged</Button>
         )}
       </Card>
 
@@ -255,6 +312,7 @@ export default function JobLink() {
                 <Button variant="outlined" onClick={() => setBuilder(b => ({ ...b, items: b.items.filter((_, i) => i !== idx) }))}>Remove</Button>
               </div>
             ))}
+            <OwnItem onAdd={it => setBuilder(b => ({ ...b, items: [...b.items, it] }))} />
             <Input label="Search the price book" value={pbSearch} onChange={e => setPbSearch(e.target.value)} />
             <div className="max-h-64 overflow-y-auto divide-y divide-hairline border border-hairline rounded-xl">
               {shownPb.map(p => (
@@ -268,6 +326,82 @@ export default function JobLink() {
             <div className="flex gap-2">
               <Button variant="outlined" className="flex-1" onClick={() => setBuilder(null)}>Cancel</Button>
               <Button className="flex-1" disabled={busy} onClick={saveBuilder}>Save</Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      <Modal isOpen={!!close} onClose={() => setClose(null)} title={close?.step === 'pay' ? 'Close job · payment' : 'Close job · what you sold'}>
+        {close?.step === 'items' && (
+          <div className="space-y-3">
+            {close.items.length === 0 && <p className="text-sm text-muted">No items yet. Pick from the price book or add your own.</p>}
+            {close.items.map((it, idx) => (
+              <div key={idx} className="border border-hairline rounded-xl p-2 space-y-2">
+                <div className="flex justify-between gap-2"><p className="text-sm text-ink">{it.name}</p><p className="text-xs text-muted">{it.item_type === 'material' ? 'Part' : 'Labor'}</p></div>
+                <div className="grid grid-cols-2 gap-2">
+                  <Input label="Qty" type="number" value={String(it.quantity)} onChange={e => setClose(c => ({ ...c, items: c.items.map((x, i) => i === idx ? { ...x, quantity: e.target.value } : x) }))} />
+                  <Input label="Price $" type="number" value={String(it.unit_price)} onChange={e => setClose(c => ({ ...c, items: c.items.map((x, i) => i === idx ? { ...x, unit_price: e.target.value } : x) }))} />
+                </div>
+                <Button variant="outlined" onClick={() => setClose(c => ({ ...c, items: c.items.filter((_, i) => i !== idx) }))}>Remove</Button>
+              </div>
+            ))}
+            <OwnItem onAdd={it => setClose(c => ({ ...c, items: [...c.items, it] }))} />
+            <Input label="Search the price book" value={pbSearch} onChange={e => setPbSearch(e.target.value)} />
+            <div className="max-h-48 overflow-y-auto divide-y divide-hairline border border-hairline rounded-xl">
+              {shownPb.map(p => (
+                <button key={p.id} type="button" onClick={() => setClose(c => ({ ...c, items: [...c.items, toRow({ ...p, pricebook_item_id: p.id })] }))} className="w-full flex justify-between px-3 min-h-[44px] items-center text-sm text-ink text-left">
+                  <span className="truncate">{p.name}</span><span>{money(p.unit_price)}</span>
+                </button>
+              ))}
+              {!shownPb.length && <p className="text-sm text-muted p-3">No items</p>}
+            </div>
+            <div className="border border-hairline rounded-xl p-3 space-y-2">
+              <Toggle checked={close.taxOn} onChange={e => setClose(c => ({ ...c, taxOn: e.target.checked }))} label="Add tax" />
+              {close.taxOn && (close.area
+                ? <p className="text-sm text-muted">Tax, {close.area.name} {Number(close.area.rate)}%: parts{close.area.labor_taxable ? ' and labor' : ' only'}</p>
+                : <Input label="Tax rate % (job city is outside the tax areas)" type="number" value={close.rate} onChange={e => setClose(c => ({ ...c, rate: e.target.value }))} />)}
+            </div>
+            <p className="text-sm text-ink text-right">Before tax {money(close.items.reduce((s, i) => s + (Number(i.quantity) || 1) * (Number(i.unit_price) || 0), 0))}</p>
+            <div className="flex gap-2">
+              <Button variant="outlined" className="flex-1" onClick={() => setClose(null)}>Cancel</Button>
+              <Button className="flex-1" disabled={busy} onClick={closeNext}>Next</Button>
+            </div>
+          </div>
+        )}
+        {close?.step === 'pay' && (
+          <div className="space-y-3">
+            {close.inv ? (
+              <div className="border border-hairline rounded-xl p-3 text-sm text-ink space-y-1">
+                <div className="flex justify-between"><span>{close.inv.invoice_number}</span><span /></div>
+                <div className="flex justify-between"><span className="text-muted">Subtotal</span><span>{money(close.inv.subtotal)}</span></div>
+                <div className="flex justify-between"><span className="text-muted">Tax{close.inv.tax_enabled ? ` ${Number(close.inv.tax_rate)}%` : ''}</span><span>{money(close.inv.tax_total)}</span></div>
+                <div className="flex justify-between font-semibold"><span>Total</span><span>{money(close.inv.total)}</span></div>
+              </div>
+            ) : <p className="text-sm text-muted">Everything on this job is already paid.</p>}
+            {close.inv && (
+              <>
+                <p className="text-sm font-medium text-ink">Did the customer pay?</p>
+                <div className="grid grid-cols-2 gap-2">
+                  {[[true, 'Paid'], [false, 'Not paid yet']].map(([v, l]) => <Button key={l} variant={closePay.paid === v ? 'primary' : 'outlined'} onClick={() => setClosePay(p => ({ ...p, paid: v }))}>{closePay.paid === v ? '✓ ' : ''}{l}</Button>)}
+                </div>
+                {closePay.paid && (
+                  <>
+                    <p className="text-sm font-medium text-ink">Who got the money?</p>
+                    <div className="grid grid-cols-2 gap-2">
+                      {[['tech', 'Me (my own system)'], ['company', 'The company']].map(([v, l]) => <Button key={v} variant={closePay.who === v ? 'primary' : 'outlined'} onClick={() => setClosePay(p => ({ ...p, who: v }))}>{closePay.who === v ? '✓ ' : ''}{l}</Button>)}
+                    </div>
+                    <div className="grid grid-cols-3 gap-2">
+                      {PAY_METHODS.map(([v, l]) => <Button key={v} variant={closePay.method === v ? 'primary' : 'outlined'} onClick={() => setClosePay(p => ({ ...p, method: v }))}>{closePay.method === v ? '✓ ' : ''}{l}</Button>)}
+                    </div>
+                    <Input label="Amount charged $" type="number" value={closePay.amount} onChange={e => setClosePay(p => ({ ...p, amount: e.target.value }))} />
+                  </>
+                )}
+              </>
+            )}
+            {(parts || []).length > 0 && <p className="text-xs text-muted">Parts on this job: {money((parts || []).reduce((s, p) => s + Number(p.cost || 0), 0))} (Parts section).</p>}
+            <div className="flex gap-2">
+              {close.inv && <Button variant="outlined" className="flex-1" disabled={busy} onClick={() => setClose(c => ({ ...c, step: 'items', items: (c.inv?.line_items || []).map(toRow) }))}>Back</Button>}
+              <Button className="flex-1" disabled={busy} onClick={closeFinish}>{job.status === 'completed' ? 'Save' : 'Close job'}</Button>
             </div>
           </div>
         )}
@@ -291,6 +425,22 @@ export default function JobLink() {
         )}
       </Modal>
     </Shell>
+  )
+}
+
+// David item 101: the tech types his own item (not in the price book): name, labor or part, price.
+function OwnItem({ onAdd }) {
+  const [f, setF] = useState({ name: '', type: 'labor', price: '' })
+  return (
+    <div className="border border-hairline rounded-xl p-2 space-y-2">
+      <p className="text-xs font-semibold text-muted uppercase">Add your own item</p>
+      <Input label="Item" value={f.name} onChange={e => setF(x => ({ ...x, name: e.target.value }))} />
+      <div className="grid grid-cols-3 gap-2">
+        {[['labor', 'Labor'], ['material', 'Part']].map(([v, l]) => <Button key={v} variant={f.type === v ? 'primary' : 'outlined'} onClick={() => setF(x => ({ ...x, type: v }))}>{f.type === v ? '✓ ' : ''}{l}</Button>)}
+        <Input label="Price $" type="number" value={f.price} onChange={e => setF(x => ({ ...x, price: e.target.value }))} />
+      </div>
+      <Button variant="outlined" className="w-full" disabled={!f.name.trim()} onClick={() => { onAdd({ name: f.name.trim(), description: '', quantity: 1, unit_price: Number(f.price) || 0, item_type: f.type }); setF({ name: '', type: 'labor', price: '' }) }}>Add item</Button>
+    </div>
   )
 }
 
