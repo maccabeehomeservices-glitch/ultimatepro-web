@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
-import { X, UserCheck } from 'lucide-react';
+import { X, UserCheck, Mic } from 'lucide-react';
 import { UpBack, UpPlus, UpPasteTicket } from '../components/ui/icons';
 import { jobsApi, customersApi, sourcesApi, companyApi, rosterTechsApi } from '../lib/api';
 import { formatInJobZone } from '../lib/timezone';
@@ -10,7 +10,7 @@ import { Button, Input, Card, Modal, LoadingSpinner } from '../components/ui';
 import { useSnackbar } from '../components/ui/Snackbar';
 import QuickCreateCustomerModal from '../components/QuickCreateCustomerModal';
 import DateField from '../components/ui/DateField';
-import MicButton, { addOnTop } from '../components/MicButton';
+import MicButton, { addOnTop, speechSupported } from '../components/MicButton';
 import useUnsavedWarning from '../hooks/useUnsavedWarning';
 
 // P3.8: job-type chips come from GET /company/job-types (the company's editable set,
@@ -149,6 +149,9 @@ export default function JobForm() {
   const [pasteLoading, setPasteLoading]           = useState(false);
   const [pasteError, setPasteError]               = useState(null);
   const [duplicateModal, setDuplicateModal]       = useState(null);
+  // Voice to job: the same Paste Ticket box and route, filled by speaking (browser speech to text).
+  const [pasteVoice, setPasteVoice]               = useState(false);
+  const [listening, setListening]                 = useState(false);
 
   // ── source data ────────────────────────────────────────────────────────────
   const [companyName, setCompanyName]             = useState('My Company');
@@ -210,6 +213,7 @@ export default function JobForm() {
         scheduled_time: parsed.scheduled_time
           || (parsed.scheduled_start ? parsed.scheduled_start.slice(11,16) : '')
           || prev.scheduled_time,
+        scheduled_end_time: parsed.scheduled_end_time || prev.scheduled_end_time,
       }));
       const phones = parsed.phone_numbers || (parsed.phone ? [parsed.phone] : []);
       if (phones.length > 0) setExtraPhones(phones.slice(0,3));
@@ -323,7 +327,7 @@ export default function JobForm() {
   // Pre-fill paste textarea from clipboard when modal opens (desktop convenience).
   // Mobile / permission-denied silently no-ops, user pastes manually.
   useEffect(() => {
-    if (pasteModal) {
+    if (pasteModal && !pasteVoice) {
       navigator.clipboard?.readText?.()
         .then(text => { if (text) setPasteText(text); })
         .catch(() => {});
@@ -462,6 +466,7 @@ export default function JobForm() {
       scheduled_date: p.scheduled_date ? p.scheduled_date.slice(0,10)
         : p.scheduled_start ? p.scheduled_start.slice(0,10) : prev.scheduled_date,
       scheduled_time: p.scheduled_time || (p.scheduled_start ? p.scheduled_start.slice(11,16) : '') || prev.scheduled_time,
+      scheduled_end_time: p.scheduled_end_time || prev.scheduled_end_time,
     }));
     const phones = p.phone_numbers || (p.phone ? [p.phone] : []);
     if (phones.length > 0) setExtraPhones(phones.slice(0,3));
@@ -542,6 +547,14 @@ export default function JobForm() {
   function handlePasteFromClipboard() {
     setPasteText('');
     setPasteError(null);
+    setPasteVoice(false);
+    setPasteModal(true);
+  }
+
+  function handleVoiceJob() {
+    setPasteText('');
+    setPasteError(null);
+    setPasteVoice(true);
     setPasteModal(true);
   }
 
@@ -682,6 +695,12 @@ export default function JobForm() {
           <UpBack size={20} />
         </button>
         <h1 className="text-xl font-bold text-ink flex-1">{isEdit ? 'Edit Job' : 'New Job'}</h1>
+        {!isEdit && speechSupported && (
+          <Button type="button" variant="ghost" onClick={handleVoiceJob} aria-label="Speak a job">
+            <Mic size={16} />
+            <span className="hidden sm:inline">Speak Job</span>
+          </Button>
+        )}
         <Button type="button" variant="ghost" onClick={handlePasteFromClipboard}>
           <UpPasteTicket size={16} />
           <span className="hidden sm:inline">Paste Ticket</span>
@@ -1032,17 +1051,27 @@ export default function JobForm() {
 
       {/* Paste Ticket Modal */}
       <Modal isOpen={pasteModal} onClose={() => { if (!pasteLoading) { setPasteModal(false); setPasteText(''); setPasteError(null); } }}
-        title="Paste Job Ticket"
+        title={pasteVoice ? 'Speak the Job' : 'Paste Job Ticket'}
         footer={
           <>
             <Button variant="outlined" disabled={pasteLoading} onClick={() => { setPasteModal(false); setPasteText(''); setPasteError(null); }}>Cancel</Button>
-            <Button loading={pasteLoading} disabled={!pasteText.trim()} onClick={handleParseTicket}>Parse with AI</Button>
+            <Button loading={pasteLoading} disabled={!pasteText.trim()} onClick={handleParseTicket}>{pasteVoice ? 'Fill Job' : 'Parse with AI'}</Button>
           </>
         }>
         <div className="space-y-2">
-          <p className="text-sm text-muted">Paste any job ticket, email, or work order. AI will extract job details automatically.</p>
+          {pasteVoice ? (
+            <div className="flex items-center gap-3">
+              <MicButton continuous autoStart label="Speak the job" onListening={setListening}
+                onText={t => setPasteText(prev => (prev.trim() ? `${prev.trim()} ${t}` : t))} />
+              <p className="text-sm text-muted">{listening
+                ? 'Listening. Say the customer, address, phone, the job, notes and the appointment. Tap the mic when done.'
+                : 'Tap the mic to speak, or type below.'}</p>
+            </div>
+          ) : (
+            <p className="text-sm text-muted">Paste any job ticket, email, or work order. AI will extract job details automatically.</p>
+          )}
           <textarea value={pasteText} onChange={e => setPasteText(e.target.value)} rows={8}
-            placeholder="Paste any job ticket text here, emails, screenshots OCR, etc."
+            placeholder={pasteVoice ? 'Your words show here. You can fix them before Fill Job.' : 'Paste any job ticket text here, emails, screenshots OCR, etc.'}
             className="w-full rounded-xl border border-hairline px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue resize-none"
             autoFocus />
           {pasteError && (

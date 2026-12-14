@@ -5,9 +5,10 @@ import { useAuth } from '../hooks/useAuth';
 import { useSnackbar } from '../components/ui/Snackbar';
 import { Card, Badge, LoadingSpinner, EmptyState, Modal, Button } from '../components/ui';
 import api, { timesheetsApi, jobsApi, statusColor, statusLabel } from '../lib/api';
-import { DollarSign, Receipt, Star, ChevronRight } from 'lucide-react';
+import { DollarSign, Receipt, Star, ChevronRight, Mic } from 'lucide-react';
 import { UpRefresh, UpPasteTicket, UpJobs, UpCalendar, UpPhone } from '../components/ui/icons';
 import MyOffersBanner from '../components/MyOffersBanner';
+import MicButton, { speechSupported } from '../components/MicButton';
 
 const MAPS_KEY = 'AIzaSyDtSGWBuiTFR5BbomG8ZFNYeiwUszkJiNQ';
 
@@ -176,6 +177,9 @@ export default function Dashboard() {
   const [pasteText, setPasteText] = useState('');
   const [pasteLoading, setPasteLoading] = useState(false);
   const [pasteError, setPasteError] = useState(null);
+  // Voice to job: the same Paste Ticket box and route, filled by speaking (browser speech to text).
+  const [pasteVoice, setPasteVoice] = useState(false);
+  const [listening, setListening] = useState(false);
   const mapsReady = useGoogleMaps();
 
   const [refreshing, setRefreshing] = useState(false);
@@ -206,7 +210,7 @@ export default function Dashboard() {
   // Pre-fill paste textarea from clipboard when modal opens (desktop convenience).
   // Mobile / permission-denied silently no-ops, user pastes manually.
   useEffect(() => {
-    if (pasteModal) {
+    if (pasteModal && !pasteVoice) {
       navigator.clipboard?.readText?.()
         .then(text => { if (text) setPasteText(text); })
         .catch(() => {});
@@ -293,6 +297,14 @@ export default function Dashboard() {
   function handlePasteTicket() {
     setPasteText('');
     setPasteError(null);
+    setPasteVoice(false);
+    setPasteModal(true);
+  }
+
+  function handleVoiceJob() {
+    setPasteText('');
+    setPasteError(null);
+    setPasteVoice(true);
     setPasteModal(true);
   }
 
@@ -516,9 +528,16 @@ export default function Dashboard() {
       </div>
 
       {/* Paste Ticket FAB */}
-      <Button onClick={handlePasteTicket} className="fixed bottom-20 md:bottom-6 right-4 md:right-6 shadow-lg z-10">
-        <UpPasteTicket size={20} /><span className="hidden sm:inline">Paste Ticket</span>
-      </Button>
+      <div className="fixed bottom-20 md:bottom-6 right-4 md:right-6 z-10 flex gap-2">
+        {speechSupported && (
+          <Button onClick={handleVoiceJob} className="shadow-lg" aria-label="Speak a job">
+            <Mic size={20} /><span className="hidden sm:inline">Speak Job</span>
+          </Button>
+        )}
+        <Button onClick={handlePasteTicket} className="shadow-lg">
+          <UpPasteTicket size={20} /><span className="hidden sm:inline">Paste Ticket</span>
+        </Button>
+      </div>
 
       {/* Paste Ticket Modal */}
       <Modal isOpen={confirmClockOut} onClose={() => setConfirmClockOut(false)} title="Clock Out">
@@ -531,21 +550,31 @@ export default function Dashboard() {
       <Modal
         isOpen={pasteModal}
         onClose={() => { if (!pasteLoading) { setPasteModal(false); setPasteText(''); setPasteError(null); } }}
-        title="Paste Job Ticket"
+        title={pasteVoice ? 'Speak the Job' : 'Paste Job Ticket'}
         footer={
           <>
             <Button variant="outlined" disabled={pasteLoading} onClick={() => { setPasteModal(false); setPasteText(''); setPasteError(null); }}>Cancel</Button>
-            <Button loading={pasteLoading} disabled={!pasteText.trim()} onClick={handleParseTicket}>Parse with AI</Button>
+            <Button loading={pasteLoading} disabled={!pasteText.trim()} onClick={handleParseTicket}>{pasteVoice ? 'Fill Job' : 'Parse with AI'}</Button>
           </>
         }
       >
         <div className="space-y-3">
-          <p className="text-sm text-muted">Paste any job ticket, email, or work order. AI will extract job details automatically.</p>
+          {pasteVoice ? (
+            <div className="flex items-center gap-3">
+              <MicButton continuous autoStart label="Speak the job" onListening={setListening}
+                onText={t => setPasteText(prev => (prev.trim() ? `${prev.trim()} ${t}` : t))} />
+              <p className="text-sm text-muted">{listening
+                ? 'Listening. Say the customer, address, phone, the job, notes and the appointment. Tap the mic when done.'
+                : 'Tap the mic to speak, or type below.'}</p>
+            </div>
+          ) : (
+            <p className="text-sm text-muted">Paste any job ticket, email, or work order. AI will extract job details automatically.</p>
+          )}
           <textarea
             value={pasteText}
             onChange={e => setPasteText(e.target.value)}
             rows={8}
-            placeholder="Paste any job ticket text here, emails, screenshots OCR, etc."
+            placeholder={pasteVoice ? 'Your words show here. You can fix them before Fill Job.' : 'Paste any job ticket text here, emails, screenshots OCR, etc.'}
             className="w-full rounded-xl border border-hairline px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue resize-none"
             autoFocus
           />

@@ -232,3 +232,8 @@ The form's **fields** are inventoried at the bottom (they don't each call a rout
 
 ## 2026-12-13 batch 1 + batch 3
 - Assign Technician has "Auto dispatch" (Save starts offers from the Ailot list); a job made from Paste Ticket sends from_paste. Notes have the mic; leaving with unsaved changes asks first.
+
+## 2026-12-14 voice to job
+- **New action `new-job.speak-job` (Speak Job):** mic button left of Paste Ticket on a new job (both apps; hidden when the device/browser has no speech recognition). Same "Speak the Job" box as the Dashboard; Fill Job runs the same parse and customer flow as Paste Ticket (web: phone match attaches with "Matched by phone", name-only match opens "Possible Existing Customer"; Android: any match opens the "Returning Customer Found" sheet). Customer matching is unchanged; the web/Android difference on a phone match is the existing one.
+- **Paste Ticket parse now returns `scheduled_end_time`** (a window like "tomorrow 12 to 2" or "12-2pm"); both apps put it in Arrival window end. Spoken digits become phones; notes come back as a short summary; a missing zip is filled from Google when the street is found in the same city and state (the spoken state, else the company's state; none: no zip).
+- **Android street suggestions open only while typing in the street box** (as on web). Before, a Paste Ticket or voice fill opened the list over the form and a stray tap could pick another city's address.

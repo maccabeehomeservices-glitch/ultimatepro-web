@@ -215,3 +215,6 @@
 - **QA#115 FIXED (web):** Active Techs lists only techs with a recent ping (same rule as Android). VERIFIED: no tech online, strip empty.
 
 - **QA#78 FIXED (Android):** 2nd Chance tile reads second_chance.total (server field, same as web); was new_count (never sent), always 0.
+
+## 2026-12-14 voice to job
+- **New action `dashboard.speak-job` (Speak Job):** a mic button next to Paste Ticket (web: beside the Paste Ticket FAB, only when the browser has speech recognition; Android: "Speak Job" just above Paste Ticket on the map, only when the phone has a recognizer). Opens "Speak the Job": listening starts at once (browser speech keeps going through pauses until the mic is tapped; Android uses the phone's recognizer, tap the mic to add more), the words land in an editable box, and Fill Job sends them through the SAME `POST /jobs/parse-ticket` and New Job form as Paste Ticket (same customer match). Free: device/browser speech + the existing Paste Ticket call. VERIFIED on staging: web (Playwright, words typed into the box) and Android emulator (no mic audio there; words typed into the box).
