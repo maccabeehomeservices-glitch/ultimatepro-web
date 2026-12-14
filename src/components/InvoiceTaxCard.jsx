@@ -7,7 +7,8 @@ import api, { companyApi } from '../lib/api';
 import { Card, Button, Input, Modal } from './ui';
 import { useSnackbar } from './ui/Snackbar';
 
-export default function InvoiceTaxCard({ invoice, onChanged }) {
+// `request` (voice to invoice, 2026-12-14): { action: 'on'|'off', n } runs Add tax / Remove tax once.
+export default function InvoiceTaxCard({ invoice, onChanged, request }) {
   const { showSnack } = useSnackbar();
   const [busy, setBusy] = useState(false);
   const [lookup, setLookup] = useState(null);   // { city, state } when the city is in no area
@@ -16,9 +17,14 @@ export default function InvoiceTaxCard({ invoice, onChanged }) {
   // David 2026-12-14: a rate for this invoice only follows the company labor setting, same as estimates.
   const [companyLabor, setCompanyLabor] = useState(false);
   useEffect(() => { if (lookup && !lookup.city) companyApi.getTaxSettings().then(r => { setAreas(r.data?.rates || []); setCompanyLabor(!!r.data?.labor_taxable); }).catch(() => {}); }, [lookup]);
+  const locked = invoice ? ['paid', 'void', 'cancelled'].includes(invoice.status) : true;
+  const on = invoice?.tax_enabled === true;
+  useEffect(() => {
+    if (!request || !invoice || locked) return;
+    if (request.action === 'on' && !on) addTax();
+    if (request.action === 'off' && on) remove();
+  }, [request?.n]); // eslint-disable-line
   if (!invoice) return null;
-  const locked = ['paid', 'void', 'cancelled'].includes(invoice.status);
-  const on = invoice.tax_enabled === true;
 
   async function apply(area) {
     await api.put(`/invoices/${invoice.id}/tax`, area

@@ -5,10 +5,11 @@ import { Button, Modal } from './ui';
 // David 2026-12-13: exactly like Android's DiscountDialog. Fixed $ or Percentage %; a percentage
 // is turned into dollars against the current subtotal (labor + materials) when it is added, and
 // saved as one "discount" line (quantity 1, unit_price = dollars), labeled "Name (10%)".
-export default function DiscountModal({ base, onClose, onAdd }) {
-  const [name, setName] = useState('');
-  const [amount, setAmount] = useState('');
-  const [isPercent, setIsPercent] = useState(false);
+// `initial` (voice to estimate): { name, percent } prefills a spoken discount that still needs an amount.
+export default function DiscountModal({ base, onClose, onAdd, initial }) {
+  const [name, setName] = useState(initial?.name || '');
+  const [amount, setAmount] = useState(initial?.percent != null ? String(initial.percent) : '');
+  const [isPercent, setIsPercent] = useState(initial?.percent != null);
   const n = parseFloat(amount);
   const dollars = Number.isFinite(n) ? (isPercent ? base * n / 100 : n) : null;
   const ok = dollars != null && dollars > 0;

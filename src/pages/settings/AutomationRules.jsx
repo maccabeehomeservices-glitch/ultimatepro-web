@@ -6,6 +6,7 @@ import { companyApi } from '../../lib/api';
 import { Card, LoadingSpinner, Button, Input, Modal, Toggle } from '../../components/ui';
 import { useSnackbar } from '../../components/ui/Snackbar';
 import AutoDispatchCard from '../../components/AutoDispatchCard';
+import VoiceUsageCard from '../../components/VoiceUsageCard';
 import { useAuth } from '../../hooks/useAuth';
 
 // QA#22: rule editor. Same triggers, timing, recipients and fields as Android AilotScreen.kt.
@@ -163,6 +164,7 @@ export default function AutomationRules() {
 
       {/* David's 84: Ailot is the home for automations; Auto dispatch sits next to the alert rules. */}
       <AutoDispatchCard companyName={company?.name || ''} />
+      <VoiceUsageCard />
 
       {loading ? (
         <LoadingSpinner />

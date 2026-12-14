@@ -13,7 +13,12 @@ import AutoSaveField from '../components/AutoSaveField';
 import { format } from 'date-fns';
 import SignaturePad from '../components/SignaturePad';
 import InvoiceTaxCard from '../components/InvoiceTaxCard';
-import DiscountModal from '../components/DiscountModal';   // David 2026-12-13: same dialog as estimates
+import DiscountModal from '../components/DiscountModal';
+import VoiceLinesDialog from '../components/VoiceLinesDialog';
+import { speechSupported } from '../components/MicButton';
+import { toRows, planVoice, unpricedCheckLine } from '../lib/voiceLines';
+import { addOnTop } from '../components/MicButton';
+import { Mic } from 'lucide-react';   // David 2026-12-13: same dialog as estimates
 
 function formatCurrency(v) {
   return '$' + Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -151,8 +156,9 @@ export default function InvoiceDetail() {
   }
 
   // ── P2.40: inline line-item editing (remove + price edit), mirrors the estimate builder ──
-  function startEditItems() {
-    setEditItems((invoice.line_items || invoice.items || []).map((it) => ({
+  function startEditItems() { setEditItems(editRowsFromInvoice()); }
+  function editRowsFromInvoice() {
+    return ((invoice.line_items || invoice.items || []).map((it) => ({
       name: it.name || '',
       description: it.description || '',
       quantity: it.qty ?? it.quantity ?? 1,
@@ -170,6 +176,26 @@ export default function InvoiceDetail() {
       unit: it.unit ?? 'ea',
     })));
   }
+
+  // Voice to invoice (David 2026-12-14): the spoken draft goes into the item editor (nothing is
+  // saved until Save changes). Notes and the tax on/off are applied after the save succeeds.
+  // A discount still needing an amount is added as a "Check this" row with an empty price.
+  const [showVoice, setShowVoice] = useState(false);
+  const [voicePending, setVoicePending] = useState(null);
+  const [taxRequest, setTaxRequest] = useState(null);
+  function applyVoice(res) {
+    setShowVoice(false);
+    const base = editItems ?? editRowsFromInvoice();
+    const rows = toRows(res.lines).map(r => ({ ...r, _new: true }));
+    const { goods, discounts, ask } = planVoice(base.filter(it => it.item_type !== 'discount'), rows);
+    const askRows = ask.map(a => ({ name: a.percent != null ? `${a.name} (${a.percent}%)` : a.name, description: '', quantity: 1, unit_price: '',
+      item_type: 'discount', taxable: false, tax_rate: 0, _check: true }));
+    setEditItems([...base, ...goods, ...discounts, ...askRows]);
+    if (res.notes || res.tax === 'on' || res.tax === 'off') setVoicePending({ notes: res.notes || null, tax: res.tax });
+    const toCheck = goods.filter(r => r._check).length + askRows.length;
+    const added = goods.length + discounts.length + askRows.length;
+    showSnack(toCheck ? `${added} lines added. ${toCheck} need a price (marked Check this). Save changes when ready.` : `${added} lines added. Save changes when ready.`, 'info');
+  }
   const updateEditItem = (idx, field, val) =>
     setEditItems((prev) => prev.map((it, i) => (i === idx ? { ...it, [field]: val } : it)));
   const removeEditItem = (idx) => setEditItems((prev) => prev.filter((_, i) => i !== idx));
@@ -177,6 +203,8 @@ export default function InvoiceDetail() {
     setEditItems((prev) => [...prev, { name: '', description: '', quantity: 1, unit_price: '', item_type: 'labor', _new: true }]);
 
   async function saveEditItems() {
+    const needsPrice = unpricedCheckLine(editItems);
+    if (needsPrice) { showSnack(`Add a price for "${needsPrice.name}" before saving`, 'error'); return; }
     return putItems(editItems || []);
   }
 
@@ -217,6 +245,11 @@ export default function InvoiceDetail() {
     try {
       const res = await invoicesApi.update(id, { line_items: cleaned });
       setEditItems(null);
+      if (voicePending) {
+        const vp = voicePending; setVoicePending(null);
+        if (vp.notes) { try { await api.patch(`/invoices/${id}/notes`, { notes: addOnTop(invoice.notes || '', vp.notes) }); } catch { showSnack('Could not add the spoken notes', 'error'); } }
+        if (vp.tax === 'on' || vp.tax === 'off') setTaxRequest({ action: vp.tax, n: Date.now() });
+      }
       if (res.data?.requires_resign) {
         // Editing a signed invoice invalidated the signature — prompt to re-capture (per the record).
         showSnack('Items changed — the prior signature was cleared. Please re-capture the signature.', 'info');
@@ -604,6 +637,10 @@ export default function InvoiceDetail() {
       <Card className="mb-4">
         <div className="flex items-center justify-between mb-3">
           <p className="text-xs text-muted uppercase font-medium">Line Items</p>
+          <div className="flex gap-1">
+          {speechSupported && !isPaid && invoice.status !== 'void' && can('estimates_invoices', 'edit_self') && (
+            <Button variant="ghost" onClick={() => setShowVoice(true)} aria-label="Speak items"><Mic size={14} /> Speak items</Button>
+          )}
           {editItems === null && !isPaid && invoice.status !== 'void' && can('estimates_invoices', 'edit_self') && (
             <Button
               variant="ghost"
@@ -612,6 +649,7 @@ export default function InvoiceDetail() {
               <Pencil size={14} /> Edit items
             </Button>
           )}
+          </div>
         </div>
 
         {editItems === null ? (
@@ -729,6 +767,8 @@ export default function InvoiceDetail() {
                     placeholder="Item name"
                     className="w-full px-2 py-2 border border-hairline rounded-lg text-sm min-h-[44px]"
                   />
+                  {it._check && <span className="inline-block text-xs font-semibold text-orange-700 bg-orange-100 rounded-full px-2 py-0.5">Check this</span>}
+                  {it.item_type === 'discount' && it._new && <span className="inline-block ml-1 text-[10px] font-semibold text-red-500 bg-red-50 px-1.5 py-0.5 rounded">DISCOUNT</span>}
                   <div className="flex items-center gap-2">
                     <label className="text-[10px] text-muted uppercase">Qty</label>
                     <input
@@ -739,7 +779,7 @@ export default function InvoiceDetail() {
                     <label className="text-[10px] text-muted uppercase ml-1">Price</label>
                     <input
                       type="number" min="0" step="0.01" placeholder="0.00" value={it.unit_price}
-                      onChange={(e) => updateEditItem(idx, 'unit_price', e.target.value)}
+                      onChange={(e) => { const v = e.target.value; setEditItems((prev) => prev.map((x, i) => (i === idx ? { ...x, unit_price: v, _check: v === '' ? x._check : false } : x))); }}
                       className="w-24 px-2 py-1.5 border border-hairline rounded-lg text-sm"
                     />
                     <span className="ml-auto text-sm font-semibold text-ink">
@@ -748,7 +788,7 @@ export default function InvoiceDetail() {
                   </div>
                   {/* David 2026-12-14: an added line says if it is labor or a part, so tax follows the area rule
                       (parts always taxed, labor only when the area taxes labor). Before, every added line was labor. */}
-                  {it._new && (
+                  {it._new && it.item_type !== 'discount' && (
                     <div className="flex gap-2" role="radiogroup" aria-label="Item type">
                       {[['labor', 'Labor'], ['material', 'Part']].map(([v, l]) => (
                         <button key={v} type="button" role="radio" aria-checked={it.item_type === v}
@@ -791,7 +831,7 @@ export default function InvoiceDetail() {
               </p>
             )}
             <div className="flex gap-2 mt-3">
-              <Button variant="secondary" onClick={() => setEditItems(null)} disabled={savingItems} className="flex-1">Cancel</Button>
+              <Button variant="secondary" onClick={() => { setEditItems(null); setVoicePending(null); }} disabled={savingItems} className="flex-1">Cancel</Button>
               <Button onClick={saveEditItems} loading={savingItems} className="flex-1">Save changes</Button>
             </div>
           </>
@@ -906,7 +946,8 @@ export default function InvoiceDetail() {
         </div>
       )}
       {/* David's 77: Add tax on the invoice (inherited from the estimate, or set here) */}
-      <InvoiceTaxCard invoice={invoice} onChanged={refetch} />
+      <InvoiceTaxCard invoice={invoice} onChanged={refetch} request={taxRequest} />
+      <VoiceLinesDialog isOpen={showVoice} onClose={() => setShowVoice(false)} docType="invoice" onLines={applyVoice} />
       {(isPaid || isPartiallyPaid) && !invoice.receipt_sent && (
         <div className="mb-4">
           <Button variant="outlined" onClick={openReceiptModal} className="w-full">

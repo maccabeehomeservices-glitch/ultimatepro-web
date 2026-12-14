@@ -10,6 +10,10 @@ import QuickCreateCustomerModal from '../components/QuickCreateCustomerModal';
 import MicButton, { addOnTop } from '../components/MicButton';
 import useUnsavedWarning from '../hooks/useUnsavedWarning';
 import DiscountModal from '../components/DiscountModal';
+import VoiceLinesDialog from '../components/VoiceLinesDialog';
+import { speechSupported } from '../components/MicButton';
+import { toRows, planVoice, unpricedCheckLine } from '../lib/voiceLines';
+import { Mic } from 'lucide-react';
 import { useSaveToast } from '../components/SaveToast';
 
 const MAX_TIERS = 5;
@@ -131,6 +135,7 @@ export default function EstimateBuilder() {
   const [pricebookModal, setPricebookModal] = useState(null);
   // David 2026-12-13: Add Discount dialog, same as Android DiscountDialog. { setter, base }
   const [discountFor, setDiscountFor] = useState(null);
+  const [showVoice, setShowVoice] = useState(false);
   const [pricebookSearch, setPricebookSearch] = useState('');
   const [pickerShowAll, setPickerShowAll] = useState(false);  // P2.22: "show all" escape hatch
   const searchTimeout = useRef(null);
@@ -429,6 +434,31 @@ export default function EstimateBuilder() {
     } catch (err) { showSnack(err?.response?.data?.error || 'Could not look up the tax area', 'error'); }
     finally { setTaxBusy(false); }
   }
+  // Voice to estimate (David 2026-12-14): the spoken draft lands in the current section (or the
+  // open option); nothing is saved until Save. "Check this" lines need a price before Save.
+  function applyVoice(res) {
+    setShowVoice(false);
+    const rows = toRows(res.lines);
+    const sec = activeSection;
+    const { goods, discounts, ask } = planVoice([...(sec.services || []), ...(sec.materials || [])], rows);
+    activeSetter(prev => ({
+      ...prev,
+      services: [...(prev.services || []), ...goods.filter(r => r.item_type !== 'material')],
+      materials: [...(prev.materials || []), ...goods.filter(r => r.item_type === 'material')],
+      discounts: [...(prev.discounts || []), ...discounts],
+    }));
+    if (res.notes) setNotes(n => addOnTop(n, res.notes));
+    if (res.tax === 'on' && appliedTax == null) addTax();
+    if (res.tax === 'off' && appliedTax != null) setTaxArea(null);
+    const toCheck = goods.filter(r => r._check).length;
+    if (ask.length) {
+      const base = [...(sec.services || []), ...(sec.materials || []), ...goods].reduce((s, i) => s + Number(i.unit_price || 0) * Number(i.quantity || 1), 0);
+      setDiscountFor({ setter: activeSetter, base, initial: ask[0] });
+    }
+    const added = goods.length + discounts.length;
+    showSnack(toCheck ? `${added} lines added. ${toCheck} need a price (marked Check this).` : `${added} lines added`, toCheck ? 'info' : 'success');
+  }
+
   async function setRateForCity() {
     setTaxBusy(true);
     try {
@@ -444,6 +474,10 @@ export default function EstimateBuilder() {
     const fe = {};
     if (!customerId) fe.customer_id = 'Please select or create a customer';
     const cleanLineItems = (arr) => (arr || []).filter(it => (it.name || '').trim().length > 0);
+    const needsPrice = unpricedCheckLine(gbbMode
+      ? tiers.flatMap(t => [...t.services, ...t.materials, ...t.discounts])
+      : [...stdSection.services, ...stdSection.materials, ...stdSection.discounts]);
+    if (needsPrice) { showSnack(`Add a price for "${needsPrice.name}" before saving`, 'error'); return; }
     const stdSec = taxed(stdSection);
     const tierSecs = tiers.map(t => taxed(t));
     const activeSec = tierSecs[activeTierIdx] || tierSecs[0];
@@ -661,6 +695,7 @@ export default function EstimateBuilder() {
                   placeholder="Item name"
                   className="flex-1 rounded-xl border border-hairline px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue min-h-[44px]"
                 />
+                {item._check && <span className="shrink-0 text-xs font-semibold text-orange-700 bg-orange-100 rounded-full px-2 py-1">Check this</span>}
                 <div className="flex flex-col gap-0.5">
                   <button
                     type="button"
@@ -770,7 +805,7 @@ export default function EstimateBuilder() {
                     onChange={e => {
                       setter(prev => {
                         const next = { ...prev, [sectionKey]: [...prev[sectionKey]] };
-                        next[sectionKey][idx] = { ...next[sectionKey][idx], unit_price: e.target.value, total: Number(e.target.value || 0) * Number(next[sectionKey][idx].quantity || 1) };
+                        next[sectionKey][idx] = { ...next[sectionKey][idx], unit_price: e.target.value, total: Number(e.target.value || 0) * Number(next[sectionKey][idx].quantity || 1), _check: e.target.value === '' ? next[sectionKey][idx]._check : false };
                         return next;
                       });
                     }}
@@ -951,6 +986,11 @@ export default function EstimateBuilder() {
 
         {/* Line item sections */}
         <Card>
+          {speechSupported && (
+            <div className="flex justify-end mb-2">
+              <Button type="button" variant="outlined" onClick={() => setShowVoice(true)} aria-label="Speak items"><Mic size={14} /> Speak items</Button>
+            </div>
+          )}
           <ItemSection
             section={activeSection}
             setter={activeSetter}
@@ -1139,8 +1179,10 @@ export default function EstimateBuilder() {
         </Button>
       </div>
 
+      <VoiceLinesDialog isOpen={showVoice} onClose={() => setShowVoice(false)} docType="estimate" onLines={applyVoice} />
+
       {discountFor && (
-        <DiscountModal base={discountFor.base} onClose={() => setDiscountFor(null)}
+        <DiscountModal base={discountFor.base} initial={discountFor.initial} onClose={() => setDiscountFor(null)}
           onAdd={item => { discountFor.setter(prev => ({ ...prev, discounts: [...(prev.discounts || []), item] })); setDiscountFor(null); }} />
       )}
 
