@@ -922,31 +922,7 @@ export default function JobDetail() {
         {activeTab === 'details' && (
           <>
             {/* QA#73: completion banner (Android parity) */}
-            {/* Partner jobs only: review/confirm exists only between partners (David 2026-12-14: empty sheet on our own jobs). */}
-            {completion && jobData.status === 'completed' && jobData.agreement_id != null && (
-              completion.status === 'confirmed' ? (
-                <div className="rounded-xl bg-green-50 border border-green-200 p-3 flex items-center gap-3">
-                  <CheckCircle size={18} className="text-green-600 shrink-0" />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold text-green-700">Job completion confirmed</p>
-                    {(Number(completion.sender_earns) > 0 || Number(completion.receiver_earns) > 0) && (
-                      <p className="text-xs text-muted">Your share: {formatCurrency(isPartnerSender ? completion.sender_earns : completion.receiver_earns)}</p>
-                    )}
-                  </div>
-                  <Button variant="outlined" onClick={() => setShowCompletion(true)}>Details</Button>
-                </div>
-              ) : (
-                <button onClick={() => setShowCompletion(true)} className="w-full text-left rounded-xl bg-amber-50 border border-amber-200 p-3 flex items-center gap-3 min-h-[44px]">
-                  <span className="text-lg">⏳</span>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold text-amber-800">
-                      {(jobData.sent_to_company_name || jobData.sent_by_company_name) ? `Awaiting confirmation from ${jobData.sent_to_company_name || jobData.sent_by_company_name}` : 'Completion pending review'}
-                    </p>
-                    <p className="text-xs text-muted">Tap to review or confirm</p>
-                  </div>
-                </button>
-              )
-            )}
+            {/* No "Completion pending review" card (David 2026-12-14): a closed job is closed; reopen to edit the closing. */}
 
             {/* Section 3: Compact reminder + schedule row */}
             <Card>

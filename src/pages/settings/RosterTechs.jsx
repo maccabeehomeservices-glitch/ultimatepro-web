@@ -17,7 +17,7 @@ const LINK_EXTRAS = [
 ];
 const MAP_COLORS = ['#1565C0', '#2E7D32', '#C62828', '#6A1B9A', '#EF6C00', '#00838F', '#AD1457', '#5D4037'];
 function emptyForm() {
-  return { name: '', phone: '', email: '', commission_pct: '', cc_fee_pct: '', notify_method: 'sms', offer_mode: 'accept_first', link_perms: {}, map_color: '#2E7D32' };
+  return { name: '', phone: '', email: '', commission_pct: '', cc_fee_pct: '', notify_method: 'sms', offer_mode: 'accept_first', link_perms: {}, map_color: '#2E7D32', split_tax: 'company' };
 }
 
 export default function RosterTechs() {
@@ -42,7 +42,7 @@ export default function RosterTechs() {
   function openEdit(t) {
     setEditItem(t);
     setForm({ name: t.name || '', phone: t.phone || '', email: t.email || '', commission_pct: t.commission_pct?.toString() || '', cc_fee_pct: t.cc_fee_pct?.toString() || '',
-      notify_method: t.notify_method || 'sms', offer_mode: t.offer_mode || 'accept_first', link_perms: t.link_perms || {}, map_color: t.map_color || '#2E7D32' });
+      notify_method: t.notify_method || 'sms', offer_mode: t.offer_mode || 'accept_first', link_perms: t.link_perms || {}, map_color: t.map_color || '#2E7D32', split_tax: t.split_tax || 'company' });
     setModal(true);
   }
 
@@ -129,6 +129,15 @@ export default function RosterTechs() {
           <Input label="Email" name="email" value={form.email} onChange={handleChange} placeholder="john@example.com" />
           <Input label="Commission %" name="commission_pct" type="number" value={form.commission_pct} onChange={handleChange} placeholder="0" />
           <Input label="CC Fee %" name="cc_fee_pct" type="number" value={form.cc_fee_pct} onChange={handleChange} placeholder="0" />
+          {/* David's item 97: follow the company's tax-in-split setting or override it for this tech. */}
+          <div>
+            <p className="text-[12px] font-medium text-muted mb-1">Tax in the split</p>
+            <div className="grid grid-cols-3 gap-2">
+              {[['company', 'Company setting'], ['off', 'Take tax off'], ['in', 'Keep tax in']].map(([v, l]) => (
+                <Button key={v} variant={(form.split_tax || 'company') === v ? 'primary' : 'outlined'} onClick={() => setForm(f => ({ ...f, split_tax: v }))}>{l}</Button>
+              ))}
+            </div>
+          </div>
           <div>
             <p className="text-[12px] font-medium text-muted mb-1">Send jobs by</p>
             <div className="grid grid-cols-3 gap-2">

@@ -41,6 +41,7 @@ export default function TechPaySettingsModal({ userId, name, onClose }) {
           pay_period: t.pay_period || 'monthly',
           deduct_parts: t.deduct_parts !== false,
           deduct_fees: t.deduct_fees !== false,
+          split_tax: t.split_tax || 'company',
           hourly_rate: str(t.hourly_rate),
           commission_pct: str(t.commission_pct),
           sub_pct: str(t.sub_pct),
@@ -60,6 +61,7 @@ export default function TechPaySettingsModal({ userId, name, onClose }) {
         pay_period: form.pay_period,
         deduct_parts: form.deduct_parts,
         deduct_fees: form.deduct_fees,
+        split_tax: form.split_tax || 'company',
         hourly_rate: num(form.hourly_rate),
         commission_pct: num(form.commission_pct),
         sub_pct: num(form.sub_pct),
@@ -138,6 +140,15 @@ export default function TechPaySettingsModal({ userId, name, onClose }) {
                     <Toggle checked={form.deduct_parts} onChange={() => setForm(p => ({ ...p, deduct_parts: !p.deduct_parts }))} /></div>
                   <div className="flex items-center justify-between min-h-[44px]"><span className="text-sm text-ink">Card fees</span>
                     <Toggle checked={form.deduct_fees} onChange={() => setForm(p => ({ ...p, deduct_fees: !p.deduct_fees }))} /></div>
+                  {/* David's item 97: follow the company's tax-in-split setting or override it for this person. */}
+                  <div>
+            <p className="text-xs font-semibold text-ink mb-1">Tax in the split</p>
+            <div className="grid grid-cols-3 gap-2">
+              {[['company', 'Company setting'], ['off', 'Take tax off'], ['in', 'Keep tax in']].map(([v, l]) => (
+                <Button key={v} variant={(form.split_tax || 'company') === v ? 'primary' : 'outlined'} onClick={() => setForm(f => ({ ...f, split_tax: v }))}>{l}</Button>
+              ))}
+            </div>
+          </div>
                 </div>
               )}
             </>

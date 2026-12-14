@@ -86,6 +86,16 @@ export default function TaxSettings() {
           <Card className="mb-4">
             <p className="text-sm text-muted">Parts and materials are always taxed. Each area decides whether labor is taxed. A city in no area gets no tax rate until you set one on the job.</p>
           </Card>
+          {/* David's item 97: tax in the split is the company's choice; each tech's profile can override it. */}
+          <Card className="mb-4">
+            <div className="flex items-center gap-3">
+              <div className="flex-1 min-w-0">
+                <p className="font-semibold text-ink">Take tax off before the split</p>
+                <p className="text-xs text-muted">{tax.split_tax_off ? 'On: the tax collected comes off before techs, sources and the company split the job.' : 'Off: the tax collected stays in the money that is split.'} A tech's profile can override this.</p>
+              </div>
+              <Toggle checked={!!tax.split_tax_off} onChange={() => save({ ...tax, split_tax_off: !tax.split_tax_off })} />
+            </div>
+          </Card>
           {tax.rates.length === 0 ? (
             <Card><p className="text-center text-muted py-6">No tax areas yet. Tap Add Area to create one.</p></Card>
           ) : tax.rates.map(r => (

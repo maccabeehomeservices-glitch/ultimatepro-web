@@ -41,7 +41,7 @@ export default function JobLink() {
   // Item 101 (David 2026-12-14): one Close job flow. What he sold (price book or his own items),
   // Add tax (company area rule), then what he charged and who got the money. Same routes as the office.
   const [close, setClose] = useState(null)          // { step: 'items'|'pay', inv, items, taxOn, area, rate }
-  const [closePay, setClosePay] = useState({ paid: true, who: 'tech', method: 'cash', amount: '' })
+  const [closePay, setClosePay] = useState({ paid: true, who: 'tech', techMethod: 'cash', method: 'cash', amount: '' })
   // Send receipt: the office's flow (on-file contacts, add another, review request toggle).
   const [receipt, setReceipt] = useState(null)      // { inv, emails:[{value,checked}], phones:[...], newEmail, newPhone, review }
   // David's 91: the company's enabled methods (falls back to the basics)
@@ -131,7 +131,7 @@ export default function JobLink() {
     let area = null
     try { area = (await http.get('/company/tax-area', { params: { city: job.city || '', state: job.state || '' } })).data?.area || null } catch { }
     if (!pricebook.length) { try { const r = await http.get('/pricebook/items'); setPricebook(r.data?.items || r.data || []) } catch { } }
-    setClosePay({ paid: true, who: 'tech', method: PAY_METHODS[0]?.[0] || 'cash', amount: inv ? String(inv.balance_due || '') : '' })
+    setClosePay({ paid: true, who: 'tech', techMethod: 'cash', method: PAY_METHODS[0]?.[0] || 'cash', amount: inv ? String(inv.balance_due || '') : '' })
     // Nothing left to report (every invoice already paid): straight to closing.
     if (!inv && paidInvs.length) { setClose({ step: 'pay', inv: null, items: [], taxOn: false, area, rate: '' }); return }
     setClose({ step: 'items', inv: inv || null, items: (inv?.line_items || []).map(toRow), taxOn: !!inv?.tax_enabled, area,
@@ -165,7 +165,8 @@ export default function JobLink() {
       if (paidNow) {
         // David item 101: "paid to me" = his own system; cash or card is his business, no company fee.
         await http.post(`/invoices/${close.inv.id}/payment`, closePay.who === 'tech'
-          ? { method: 'other', amount: amt, collected_by: 'tech', notes: 'Collected by the technician on his own system' }
+          // David 2026-12-14: cash or card is for information; both are tech-collected (no company fee).
+          ? { method: closePay.techMethod === 'credit_card' ? 'credit_card' : 'cash', amount: amt, collected_by: 'tech', notes: 'Collected by the technician on his own system' }
           : { method: closePay.method, amount: amt, collected_by: 'company' })
       }
       if (job.status !== 'completed') await http.post(`/jobs/${job.id}/complete`, { notes: notes || undefined })
@@ -420,7 +421,14 @@ export default function JobLink() {
                       <div className="grid grid-cols-3 gap-2">
                         {PAY_METHODS.map(([v, l]) => <Button key={v} variant={closePay.method === v ? 'primary' : 'outlined'} onClick={() => setClosePay(p => ({ ...p, method: v }))}>{closePay.method === v ? '✓ ' : ''}{l}</Button>)}
                       </div>
-                    ) : <p className="text-xs text-muted">Cash or card on your own system is up to you. Your own fees (card fees and so on): add them in Parts as a part you paid, for example "Fees".</p>}
+                    ) : (
+                      <>
+                        <div className="grid grid-cols-2 gap-2">
+                          {[['cash', 'Cash'], ['credit_card', 'Card']].map(([v, l]) => <Button key={v} variant={closePay.techMethod === v ? 'primary' : 'outlined'} onClick={() => setClosePay(p => ({ ...p, techMethod: v }))}>{closePay.techMethod === v ? '✓ ' : ''}{l}</Button>)}
+                        </div>
+                        <p className="text-xs text-muted">Money you collected stays with you either way (no company card fee). Charged a card on your own system? Add your card fee in Parts as a part you paid, named "Fees".</p>
+                      </>
+                    )}
                     <Input label="Amount charged $" type="number" value={closePay.amount} onChange={e => setClosePay(p => ({ ...p, amount: e.target.value }))} />
                   </>
                 )}

@@ -142,7 +142,7 @@ Each action carries: label · section · actors · purpose · visibility · prec
 - **failure_modes:** none, web completion no longer bypasses the >100% guard or the parts/CC inputs; it routes through Path B exactly like Android.
 - **parity:** MATCH (Phase 1), both surfaces route completion through `/complete` (guard + parts/CC); non-completed transitions share `/status`.
 - **status:** OK
-- **status_note:** **UPDATE 2026-12-14:** Every completion writes a 'pending' row, but review/confirm exists only between partners, so on our own jobs the card opened an empty sheet. Card now shows only when `agreement_id` is set, on Android and web. VERIFIED on staging: JOB-00063 (own job) shows no card on Android emulator and web at 390px. **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#43 fixed in code 2026-12-04 (not yet deployed): web hides Send Receipt, Cancel and Completed on completed, cancelled and deleted jobs; web build OK, not click-tested yet. Phase 1 (2026-05-31): web's Status modal "Completed" opens the Complete modal (Path B) instead of posting to `/status`, so web vs Android now produce the same profit numbers. Caveat: Path A's `inventory-deduct`/`membership-advance`/source-`sms` are not replicated in Path B on either surface (backend follow-up).
+- **status_note:** **UPDATE 2026-12-14 (later):** card removed on web and Android, every job (David: "A closed job is closed"). Earlier the same day it was limited to partner jobs (web 208c515, Android 00d3965). Reopen checked: JOB-00063 reopened (status in_progress, reopen_jobs permission) and closed again four times; one earnings line each time. NOTE: Android has no partner closing approve section (web has it), so Android partners now have no approve path on the job; parity gap for David. **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#43 fixed in code 2026-12-04 (not yet deployed): web hides Send Receipt, Cancel and Completed on completed, cancelled and deleted jobs; web build OK, not click-tested yet. Phase 1 (2026-05-31): web's Status modal "Completed" opens the Complete modal (Path B) instead of posting to `/status`, so web vs Android now produce the same profit numbers. Caveat: Path A's `inventory-deduct`/`membership-advance`/source-`sms` are not replicated in Path B on either surface (backend follow-up).
 
 ### `job-detail.banner-received`
 - **label:** "Received from {company}" banner
@@ -214,7 +214,7 @@ Each action carries: label · section · actors · purpose · visibility · prec
 - **section:** banners
 - **actors:** owner, office
 - **purpose:** Show completion/confirmation state and let owner open the profit-split detail sheet.
-- **visibility:** partner jobs only: status completed, completion record exists, and `agreement_id` set (both apps, 2026-12-14)
+- **visibility:** REMOVED on both apps (David 2026-12-14): a closed job is closed; anyone with the reopen permission reopens it (Update Status) to edit the closing. Partners approve closings in the partner closing section (David's 87, web).
 - **precondition:** Job has a `job_completion_details` row and is a partner (agreement) job.
 - **confirm:** n/a
 - **route_chain:** `GET /jobs/:id/completion` (jobs.js); confirm via `POST /jobs/:id/completion/confirm`
