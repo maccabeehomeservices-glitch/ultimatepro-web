@@ -363,3 +363,9 @@
 
 ## 2026-12-13 estimate email button
 - The estimate email button reads "View & Sign" (one button to /sign/estimate/:token: full estimate, signature box, then photos).
+
+## 2026-12-13 Discounts exactly like Android (David)
+- Web builder Discounts: ONE "Add Discount" button (the Pricebook and + Add buttons and the per-row %/$ dropdown are gone) opening the same dialog as Android DiscountDialog: Fixed $ / Percentage % switch, Description, Amount ($ or %), preview "= -$X discount", Cancel / Add. A percentage is turned into dollars against the current labor + materials subtotal when added. Saved like Android: one item_type "discount" line, quantity 1, unit_price = dollars, name "Description (10%)" (or "Discount"). Rows show "name, -$X" with a remove X.
+- Totals like Android Summary: Subtotal (labor + materials), Potential Savings -$X ("Discounts" on an option), Tax, Grand Total ("<Option> Total"). The separate Total card is gone.
+- Phone: the Cancel / Save / Send bar now sits above the bottom menu bar (it was partly covered).
+- Server math unchanged (discount lines lower the subtotal; discount_total only for an estimate-wide %), same for both apps. VERIFIED staging: TEST EST-00058 $200 labor + $100 part + 10% = web Subtotal $300, Potential Savings -$30, Grand Total $270; Android editor shows the same three rows; saved total $270; converted INV-00048 keeps the discount line (total $270). Playwright discount-parity.spec.js.

@@ -77,6 +77,54 @@ function splitLineItemsByType(items) {
   };
 }
 
+// David 2026-12-13: exactly like Android's DiscountDialog. Fixed $ or Percentage %; a percentage
+// is turned into dollars against the current subtotal (labor + materials) when it is added, and
+// saved as one "discount" line (quantity 1, unit_price = dollars), labeled "Name (10%)".
+function DiscountModal({ base, onClose, onAdd }) {
+  const [name, setName] = useState('');
+  const [amount, setAmount] = useState('');
+  const [isPercent, setIsPercent] = useState(false);
+  const n = parseFloat(amount);
+  const dollars = Number.isFinite(n) ? (isPercent ? base * n / 100 : n) : null;
+  const ok = dollars != null && dollars > 0;
+  const chip = (active) => `flex-1 min-h-[44px] rounded-lg border text-sm font-medium ${active ? 'border-blue bg-blue/10 text-blue' : 'border-hairline text-ink'}`;
+  function add() {
+    if (!ok) return;
+    const pctText = String(parseFloat(amount.trim()));   // 10 -> "10", 12.50 -> "12.5" (QA#4)
+    const label = isPercent ? `${name.trim() || 'Discount'} (${pctText}%)` : (name.trim() || 'Discount');
+    onAdd({ ...emptyItem('discount'), name: label, quantity: 1, unit_price: +dollars.toFixed(2), total: +dollars.toFixed(2), item_type: 'discount' });
+  }
+  return (
+    <Modal isOpen onClose={onClose} title="Add Discount"
+      footer={<>
+        <Button variant="outlined" onClick={onClose}>Cancel</Button>
+        <Button onClick={add} disabled={!ok}>Add</Button>
+      </>}>
+      <div className="space-y-3">
+        <div className="flex gap-2">
+          <button type="button" className={chip(!isPercent)} onClick={() => { setIsPercent(false); setAmount(''); }}>Fixed $</button>
+          <button type="button" className={chip(isPercent)} onClick={() => { setIsPercent(true); setAmount(''); }}>Percentage %</button>
+        </div>
+        <label className="block">
+          <span className="block text-[12px] font-medium text-muted mb-1">Description</span>
+          <input value={name} onChange={e => setName(e.target.value)} aria-label="Description"
+            className="w-full rounded-[11px] border border-hairline px-3 py-2.5 min-h-[44px] text-[16px] text-ink bg-card focus:outline-none focus:ring-2 focus:ring-blue" />
+        </label>
+        <div>
+          <label className="block text-sm font-medium text-ink mb-1">{isPercent ? 'Percentage' : 'Amount'}</label>
+          <div className="flex items-center rounded-xl border border-hairline px-3 min-h-[44px] focus-within:ring-2 focus-within:ring-blue">
+            {!isPercent && <span className="text-muted mr-1">$</span>}
+            <input type="number" inputMode="decimal" step="any" min="0" value={amount} onChange={e => setAmount(e.target.value)}
+              className="flex-1 py-2 text-[16px] bg-transparent focus:outline-none" aria-label={isPercent ? 'Percentage' : 'Amount'} />
+            {isPercent && <span className="text-muted ml-1">%</span>}
+          </div>
+        </div>
+        {isPercent && ok && <p className="text-xs text-red-500">= -${dollars.toFixed(2)} discount</p>}
+      </div>
+    </Modal>
+  );
+}
+
 export default function EstimateBuilder() {
   // David's 81f: Save uses the small top toast; leaving with unsaved changes asks first.
   const saveToast = useSaveToast();
@@ -128,6 +176,8 @@ export default function EstimateBuilder() {
   const [saving, setSaving] = useState(false);
   // pricebookModal: { tierIdx?, type } — tierIdx omitted for standard mode
   const [pricebookModal, setPricebookModal] = useState(null);
+  // David 2026-12-13: Add Discount dialog, same as Android DiscountDialog. { setter, base }
+  const [discountFor, setDiscountFor] = useState(null);
   const [pricebookSearch, setPricebookSearch] = useState('');
   const [pickerShowAll, setPickerShowAll] = useState(false);  // P2.22: "show all" escape hatch
   const searchTimeout = useRef(null);
@@ -399,7 +449,6 @@ export default function EstimateBuilder() {
   const activeSetter = gbbMode ? tierSectionSetter(activeTierIdx) : setStdSection;
 
   // Compute totals
-  const stdTotal = calcTotal(taxed(stdSection));
   const tierTotals = tiers.map(t => calcTotal(taxed(t)));
   const taxOfSection = (sec) => calcTotal(taxed(sec)) - sectionTotal(sec);
   const appliedRateName = taxArea?.name || (taxSettings?.rates || []).find(r => Number(r.rate) === Number(appliedTax))?.name;
@@ -580,6 +629,34 @@ export default function EstimateBuilder() {
     // (mirrors Android DiscountDialog, which converts % → $ against the current subtotal).
     const discountBase = ['services', 'materials'].reduce(
       (s, k) => s + (section[k] || []).reduce((a, i) => a + Number(i.unit_price || 0) * Number(i.quantity || 1), 0), 0);
+    // David 2026-12-13: discounts look and work exactly like Android: one "Add Discount" button
+    // (dialog: Fixed $ / Percentage %) and simple rows "name, -$X" with a remove button.
+    if (itemType === 'discount') {
+      return (
+        <div className="mb-4">
+          <div className="flex items-center justify-between mb-2">
+            <p className="text-xs font-semibold text-muted uppercase">{label}</p>
+            <Button type="button" variant="outlined" onClick={() => setDiscountFor({ setter, base: discountBase })}>Add Discount</Button>
+          </div>
+          {items.length === 0 && <p className="text-xs text-muted py-2 text-center">No {label.toLowerCase()} added.</p>}
+          <div className="space-y-1">
+            {items.map((item, idx) => (
+              <div key={idx} className="flex items-center gap-2 py-1">
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-ink truncate">{item.name || 'Discount'}</p>
+                  <p className="text-sm text-orange-600">-${(Number(item.unit_price || 0) * Number(item.quantity || 1)).toFixed(2)}</p>
+                </div>
+                <button type="button" aria-label="Remove discount"
+                  onClick={() => setter(prev => ({ ...prev, [sectionKey]: prev[sectionKey].filter((_, i) => i !== idx) }))}
+                  className="p-2 text-muted hover:text-ink rounded-lg min-h-[44px] min-w-[44px] flex items-center justify-center">
+                  <X size={16} />
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    }
     return (
       <div className="mb-4">
         <div className="flex items-center justify-between mb-2">
@@ -764,7 +841,7 @@ export default function EstimateBuilder() {
   }
 
   return (
-    <div className="p-4 max-w-3xl mx-auto pb-32">
+    <div className="p-4 max-w-3xl mx-auto pb-44 md:pb-32">
       <div className="flex items-center gap-3 mb-6">
         <button onClick={() => navigate(-1)} className="p-2 rounded-xl hover:bg-background min-h-[44px] min-w-[44px] flex items-center justify-center text-ink">
           <UpBack size={20} />
@@ -941,21 +1018,35 @@ export default function EstimateBuilder() {
             itemType="discount"
           />
 
-          {/* Section subtotal */}
-          <div className="border-t border-hairline pt-3 flex items-center justify-between">
-            <span className="text-sm font-semibold text-ink">
-              {gbbMode ? `${activeTier?.label || 'Option'} Subtotal` : 'Subtotal'}
-            </span>
-            <span className="text-sm font-bold text-ink">
-              ${sectionTotal(activeSection).toFixed(2)}
-            </span>
-          </div>
-          {appliedTax != null && (
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-muted">{appliedRateName ? `Tax, ${appliedRateName} ${appliedTax}%` : `Tax (${appliedTax}%)`}</span>
-              <span className="text-sm text-ink">${taxOfSection(activeSection).toFixed(2)}</span>
-            </div>
-          )}
+          {/* Totals, same rows as Android: Subtotal (labor + materials), Potential Savings
+              (Discounts on an option), Tax, then Grand Total (or "<Option> Total"). */}
+          {(() => {
+            const gross = sectionTotal({ ...activeSection, discounts: [] });
+            const disc = (activeSection.discounts || []).reduce((s, i) => s + Number(i.unit_price || 0) * Number(i.quantity || 1), 0);
+            const tax = appliedTax != null ? taxOfSection(activeSection) : 0;
+            return (<>
+              <div className="border-t border-hairline pt-3 flex items-center justify-between">
+                <span className="text-sm text-ink">Subtotal</span>
+                <span className="text-sm text-ink">${gross.toFixed(2)}</span>
+              </div>
+              {disc > 0 && (
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-orange-600">{gbbMode ? 'Discounts' : 'Potential Savings'}</span>
+                  <span className="text-sm text-orange-600">-${disc.toFixed(2)}</span>
+                </div>
+              )}
+              {tax > 0 && (
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-muted">{appliedRateName ? `Tax, ${appliedRateName} ${appliedTax}%` : `Tax (${appliedTax}%)`}</span>
+                  <span className="text-sm text-ink">${tax.toFixed(2)}</span>
+                </div>
+              )}
+              <div className="border-t border-hairline pt-2 flex items-center justify-between">
+                <span className="text-sm font-bold text-ink">{gbbMode ? `${activeTier?.label || 'Option'} Total` : 'Grand Total'}</span>
+                <span className="text-base font-bold text-blue">${(gross - disc + tax).toFixed(2)}</span>
+              </div>
+            </>);
+          })()}
         </Card>
 
         {/* Notes */}
@@ -1075,18 +1166,13 @@ export default function EstimateBuilder() {
         </Card>
 
         {/* Total */}
-        {!gbbMode && (
-          <Card>
-            <div className="flex items-center justify-between">
-              <span className="font-bold text-ink text-lg">Total</span>
-              <span className="font-bold text-2xl text-blue">${stdTotal.toFixed(2)}</span>
-            </div>
-          </Card>
-        )}
+        {/* David 2026-12-13: the separate Total card is gone; Grand Total sits in the totals rows
+            under the line items, same as Android's Summary. */}
       </div>
 
-      {/* Sticky bottom action buttons */}
-      <div className="fixed bottom-0 left-0 right-0 bg-card border-t border-hairline p-4 flex gap-2 max-w-3xl mx-auto z-10">
+      {/* Sticky bottom action buttons. On phones they sit above the bottom menu bar (56px),
+          which used to cover them. */}
+      <div className="fixed bottom-[56px] md:bottom-0 left-0 right-0 bg-card border-t border-hairline p-4 flex gap-2 max-w-3xl mx-auto z-40">
         <Button type="button" variant="outlined" onClick={() => navigate(-1)} className="flex-1">
           Cancel
         </Button>
@@ -1097,6 +1183,11 @@ export default function EstimateBuilder() {
           Send
         </Button>
       </div>
+
+      {discountFor && (
+        <DiscountModal base={discountFor.base} onClose={() => setDiscountFor(null)}
+          onAdd={item => { discountFor.setter(prev => ({ ...prev, discounts: [...(prev.discounts || []), item] })); setDiscountFor(null); }} />
+      )}
 
       {/* Pricebook Modal */}
       <Modal
