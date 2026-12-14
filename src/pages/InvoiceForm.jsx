@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Trash2, Search } from 'lucide-react';
+import { Trash2, Search, Mic } from 'lucide-react';
 import { UpBack, UpPlus } from '../components/ui/icons';
 import { invoicesApi, customersApi } from '../lib/api';
 import api from '../lib/api';
@@ -9,6 +9,8 @@ import { useSnackbar } from '../components/ui/Snackbar';
 import DateField from '../components/ui/DateField';
 import MicButton, { addOnTop } from '../components/MicButton';
 import useUnsavedWarning from '../hooks/useUnsavedWarning';
+import VoiceLinesDialog from '../components/VoiceLinesDialog';
+import { toRows, planVoice, unpricedCheckLine, fillPercentRows } from '../lib/voiceLines';
 
 function formatCurrency(v) {
   return '$' + Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -96,14 +98,36 @@ export default function InvoiceForm() {
     setShowCustomerDropdown(false);
   }
 
+  // Voice to invoice on New Invoice (same as invoice detail): the spoken lines land in the list,
+  // notes go on top, "add tax" / "no tax" run on the saved invoice. A line not in the price book is
+  // "Check this" and needs a price; a spoken percent discount turns into dollars once all are priced.
+  const [showVoice, setShowVoice] = useState(false);
+  const [voiceTax, setVoiceTax] = useState(null);
+  function applyVoice(res) {
+    setShowVoice(false);
+    const base = lineItems.filter(i => (i.name || '').trim());
+    const rows = toRows(res.lines);
+    const { goods, discounts, ask } = planVoice(base.filter(i => i.item_type !== 'discount'), rows);
+    const askRows = ask.map(a => ({ name: a.percent != null ? `${a.name} (${a.percent}%)` : a.name, quantity: 1, unit_price: '', total: 0,
+      item_type: 'discount', taxable: false, _check: true, ...(a.percent != null ? { _pct: a.percent } : {}) }));
+    setLineItems(fillPercentRows([...base, ...goods, ...discounts, ...askRows]));
+    if (res.notes) setNotes(n => addOnTop(n, res.notes));
+    if (res.tax === 'on' || res.tax === 'off') setVoiceTax(res.tax);
+    const toCheck = goods.filter(r => r._check).length + askRows.length;
+    const added = goods.length + discounts.length + askRows.length;
+    showSnack(toCheck ? `${added} lines added. ${toCheck} need a price (marked Check this).` : `${added} lines added`, toCheck ? 'info' : 'success');
+  }
+
   function handleItemChange(idx, field, value) {
     setLineItems(prev => {
       const next = [...prev];
       next[idx] = { ...next[idx], [field]: value };
+      // A typed price clears "Check this" (and makes a spoken % discount a fixed amount), as on detail.
+      if (field === 'unit_price' && value !== '') { const { _pct, ...rest } = next[idx]; next[idx] = { ...rest, _check: false }; }
       const qty = Number(field === 'quantity' ? value : next[idx].quantity) || 1;
       const price = Number(field === 'unit_price' ? value : next[idx].unit_price) || 0;
       next[idx].total = qty * price;
-      return next;
+      return fillPercentRows(next);
     });
   }
 
@@ -112,7 +136,7 @@ export default function InvoiceForm() {
   }
 
   function removeItem(idx) {
-    setLineItems(prev => prev.filter((_, i) => i !== idx));
+    setLineItems(prev => fillPercentRows(prev.filter((_, i) => i !== idx)));
   }
 
   function handlePbSearch(val) {
@@ -147,6 +171,8 @@ export default function InvoiceForm() {
     e.preventDefault();
     if (!customerId) { showSnack('Please select a customer', 'error'); return; }
     if (!lineItems.some(i => i.name.trim())) { showSnack('Add at least one line item', 'error'); return; }
+    const needsPrice = unpricedCheckLine(lineItems);
+    if (needsPrice) { showSnack(`Add a price for "${needsPrice.name}" before saving`, 'error'); return; }
 
     setSaving(true);
     try {
@@ -160,12 +186,18 @@ export default function InvoiceForm() {
           quantity: Number(i.quantity) || 1,
           unit_price: Number(i.unit_price) || 0,
           total: Number(i.total) || 0,
+          // Spoken / price-book lines keep their type, tax flag and price-book link.
+          ...(i.item_type ? { item_type: i.item_type } : {}),
+          ...(i.taxable != null ? { taxable: !!i.taxable } : {}),
+          ...(i.description ? { description: i.description } : {}),
+          ...(i.sku ? { sku: i.sku } : {}),
+          ...(i.pricebook_id ? { pricebook_id: i.pricebook_id, price_overridden: !!i.price_overridden } : {}),
         })),
       };
       const res = await invoicesApi.create(payload);
       const inv = res.data?.invoice || res.data;
       showSnack('Invoice created', 'success');
-      navigate(`/invoices/${inv.id}`);
+      navigate(`/invoices/${inv.id}`, voiceTax ? { state: { voiceTax } } : undefined);
     } catch (err) {
       showSnack(err?.response?.data?.error || 'Failed to create invoice', 'error');
     } finally {
@@ -224,6 +256,9 @@ export default function InvoiceForm() {
           <div className="flex items-center justify-between mb-3">
             <p className="text-sm font-semibold text-ink">Line Items</p>
             <div className="flex gap-2">
+              <Button type="button" variant="ghost" onClick={() => setShowVoice(true)} className="whitespace-nowrap">
+                <Mic size={14} /> Speak
+              </Button>
               <Button type="button" variant="ghost" onClick={() => { setPbModal(true); setPbSearch(''); setPbResults([]); }}>Pricebook</Button>
               <Button type="button" variant="ghost" onClick={addItem}>
                 <UpPlus size={12} /> Add
@@ -240,6 +275,7 @@ export default function InvoiceForm() {
                     placeholder="Item name"
                     className="flex-1 rounded-xl border border-hairline px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue min-h-[44px]"
                   />
+                  {item._check && <span className="shrink-0 text-xs font-semibold text-orange-700 bg-orange-100 rounded-full px-2 py-1">Check this</span>}
                   <button type="button" onClick={() => removeItem(idx)}
                     className="p-2 text-red-400 hover:bg-red-50 rounded-lg min-h-[44px] min-w-[44px] flex items-center justify-center">
                     <Trash2 size={16} />
@@ -327,6 +363,7 @@ export default function InvoiceForm() {
           </div>
         </div>
       </Modal>
+      <VoiceLinesDialog isOpen={showVoice} onClose={() => setShowVoice(false)} docType="invoice" onLines={applyVoice} />
     </div>
   );
 }

@@ -45,3 +45,21 @@ export function planVoice(existingGoods, rows) {
 export function unpricedCheckLine(rows) {
   return (rows || []).find(r => r._check && (r.unit_price === '' || r.unit_price == null)) || null;
 }
+
+// Invoice editor: a spoken percent discount that could not be worked out yet (a line had no price)
+// sits as a discount row with _pct. Once every line has a price it turns into dollars on the
+// labor + materials, the same as the estimate's Add Discount; until then it stays "Check this".
+export function fillPercentRows(rows) {
+  if (!(rows || []).some(r => r._pct != null)) return rows;
+  const goods = rows.filter(r => r.item_type !== 'discount');
+  const priced = !unpricedCheckLine(goods);
+  const base = goods.reduce((s, i) => s + Number(i.unit_price || 0) * Number(i.quantity || 1), 0);
+  return rows.map(r => {
+    if (r._pct == null) return r;
+    if (priced && base > 0) {
+      const dollars = +(base * r._pct / 100).toFixed(2);
+      return { ...r, unit_price: dollars, total: dollars, _check: false };
+    }
+    return { ...r, unit_price: '', total: 0, _check: true };
+  });
+}

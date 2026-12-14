@@ -16,7 +16,7 @@ import InvoiceTaxCard from '../components/InvoiceTaxCard';
 import DiscountModal from '../components/DiscountModal';
 import VoiceLinesDialog from '../components/VoiceLinesDialog';
 import { speechSupported } from '../components/MicButton';
-import { toRows, planVoice, unpricedCheckLine } from '../lib/voiceLines';
+import { toRows, planVoice, unpricedCheckLine, fillPercentRows } from '../lib/voiceLines';
 import { addOnTop } from '../components/MicButton';
 import { Mic } from 'lucide-react';   // David 2026-12-13: same dialog as estimates
 
@@ -189,16 +189,18 @@ export default function InvoiceDetail() {
     const rows = toRows(res.lines).map(r => ({ ...r, _new: true }));
     const { goods, discounts, ask } = planVoice(base.filter(it => it.item_type !== 'discount'), rows);
     const askRows = ask.map(a => ({ name: a.percent != null ? `${a.name} (${a.percent}%)` : a.name, description: '', quantity: 1, unit_price: '',
-      item_type: 'discount', taxable: false, tax_rate: 0, _check: true }));
-    setEditItems([...base, ...goods, ...discounts, ...askRows]);
+      item_type: 'discount', taxable: false, tax_rate: 0, _check: true, _new: true, ...(a.percent != null ? { _pct: a.percent } : {}) }));
+    setItems([...base, ...goods, ...discounts, ...askRows]);
     if (res.notes || res.tax === 'on' || res.tax === 'off') setVoicePending({ notes: res.notes || null, tax: res.tax });
     const toCheck = goods.filter(r => r._check).length + askRows.length;
     const added = goods.length + discounts.length + askRows.length;
     showSnack(toCheck ? `${added} lines added. ${toCheck} need a price (marked Check this). Save changes when ready.` : `${added} lines added. Save changes when ready.`, 'info');
   }
+  // Every edit re-works a spoken percent discount (fillPercentRows), so it converts once priced.
+  const setItems = (next) => setEditItems((prev) => fillPercentRows(typeof next === 'function' ? next(prev) : next));
   const updateEditItem = (idx, field, val) =>
-    setEditItems((prev) => prev.map((it, i) => (i === idx ? { ...it, [field]: val } : it)));
-  const removeEditItem = (idx) => setEditItems((prev) => prev.filter((_, i) => i !== idx));
+    setItems((prev) => prev.map((it, i) => (i === idx ? { ...it, [field]: val } : it)));
+  const removeEditItem = (idx) => setItems((prev) => prev.filter((_, i) => i !== idx));
   const addEditItem = () =>
     setEditItems((prev) => [...prev, { name: '', description: '', quantity: 1, unit_price: '', item_type: 'labor', _new: true }]);
 
@@ -458,6 +460,16 @@ export default function InvoiceDetail() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [invoice?.customer_id]);
+
+  // Voice on New Invoice: a spoken "add tax" / "no tax" runs here once the saved invoice is loaded.
+  useEffect(() => {
+    const vt = location.state?.voiceTax;
+    if ((vt === 'on' || vt === 'off') && invoice?.id) {
+      setTaxRequest({ action: vt, n: Date.now() });
+      navigate(location.pathname, { replace: true, state: null });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [invoice?.id]);
 
   async function openSendModal() {
     if (!invoice?.customer_id) { showSnack('No customer on invoice', 'error'); return; }
@@ -780,7 +792,7 @@ export default function InvoiceDetail() {
                     <label className="text-[10px] text-muted uppercase ml-1">Price</label>
                     <input
                       type="number" min="0" step="0.01" placeholder="0.00" value={it.unit_price}
-                      onChange={(e) => { const v = e.target.value; setEditItems((prev) => prev.map((x, i) => (i === idx ? { ...x, unit_price: v, _check: v === '' ? x._check : false } : x))); }}
+                      onChange={(e) => { const v = e.target.value; setItems((prev) => prev.map((x, i) => { if (i !== idx) return x; const { _pct, ...rest } = x; return { ...(v === '' ? x : rest), unit_price: v, _check: v === '' ? x._check : false }; })); }}
                       className="w-24 px-2 py-1.5 border border-hairline rounded-lg text-sm"
                     />
                     <span className="ml-auto text-sm font-semibold text-ink">

@@ -136,7 +136,7 @@ export default function EstimateBuilder() {
   // David 2026-12-13: Add Discount dialog, same as Android DiscountDialog. { setter, base }
   const [discountFor, setDiscountFor] = useState(null);
   const [showVoice, setShowVoice] = useState(false);
-  const [pendingAsk, setPendingAsk] = useState(null);   // spoken discount waiting for every line to have a price
+  const [pendingAsks, setPendingAsks] = useState([]);   // spoken discounts waiting for every line to have a price (all kept)
   const [pricebookSearch, setPricebookSearch] = useState('');
   const [pickerShowAll, setPickerShowAll] = useState(false);  // P2.22: "show all" escape hatch
   const searchTimeout = useRef(null);
@@ -457,8 +457,12 @@ export default function EstimateBuilder() {
     // percent is worked out on the real subtotal.
     if (ask.length) {
       const goodsAll = [...(sec.services || []), ...(sec.materials || []), ...goods];
-      if (unpricedCheckLine(goodsAll)) setPendingAsk(ask[0]);
-      else setDiscountFor({ setter: activeSetter, base: goodsAll.reduce((t, i) => t + Number(i.unit_price || 0) * Number(i.quantity || 1), 0), initial: ask[0] });
+      if (unpricedCheckLine(goodsAll)) setPendingAsks(p => [...p, ...ask]);
+      else {
+        // The first opens the Add Discount dialog now; any others wait in Discounts with "Add it".
+        setDiscountFor({ setter: activeSetter, base: goodsAll.reduce((t, i) => t + Number(i.unit_price || 0) * Number(i.quantity || 1), 0), initial: ask[0] });
+        if (ask.length > 1) setPendingAsks(p => [...p, ...ask.slice(1)]);
+      }
     }
     const added = goods.length + discounts.length;
     showSnack(toCheck ? `${added} lines added. ${toCheck} need a price (marked Check this).${ask.length ? ' Add the spoken discount after pricing them.' : ''}` : `${added} lines added`, toCheck ? 'info' : 'success');
@@ -632,12 +636,12 @@ export default function EstimateBuilder() {
             <p className="text-xs font-semibold text-muted uppercase">{label}</p>
             <Button type="button" variant="outlined" onClick={() => setDiscountFor({ setter, base: discountBase })}>Add Discount</Button>
           </div>
-          {pendingAsk && (
-            <div className="flex items-center justify-between gap-2 rounded-xl bg-orange-50 px-3 py-2 mb-2">
-              <span className="text-sm text-orange-700">Spoken: {pendingAsk.name}{pendingAsk.percent != null ? ` ${pendingAsk.percent}%` : ''}. Price every line, then add it.</span>
-              <Button type="button" variant="outlined" onClick={() => { setDiscountFor({ setter, base: discountBase, initial: pendingAsk }); setPendingAsk(null); }}>Add it</Button>
+          {pendingAsks.map((pa, k) => (
+            <div key={k} className="flex items-center justify-between gap-2 rounded-xl bg-orange-50 px-3 py-2 mb-2">
+              <span className="text-sm text-orange-700">Spoken: {pa.name}{pa.percent != null ? ` ${pa.percent}%` : ''}. Price every line, then add it.</span>
+              <Button type="button" variant="outlined" onClick={() => { setDiscountFor({ setter, base: discountBase, initial: pa }); setPendingAsks(p => p.filter((_, j) => j !== k)); }}>Add it</Button>
             </div>
-          )}
+          ))}
           {items.length === 0 && <p className="text-xs text-muted py-2 text-center">No {label.toLowerCase()} added.</p>}
           <div className="space-y-1">
             {items.map((item, idx) => (

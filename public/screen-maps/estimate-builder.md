@@ -377,3 +377,9 @@
 - Discounts: a dollar amount is added as a discount row. A percent is turned into dollars against all labor + materials (like Add Discount); if no amount was said, the **Add Discount dialog opens prefilled** (name, %); if a line still needs a price, the Discounts section shows "Spoken: <name> <n>%. Price every line, then add it." with **Add it** (opens the same prefilled dialog), so the percent uses the real subtotal. Only the first such discount is kept.
 - "add tax" runs the existing **Add tax** (job city area; no area opens Set tax rate); "no tax" runs Remove. Notes go on top of the notes box.
 - Over the free monthly allowance without the add-on: the dialog shows the server's message (402) and nothing is added.
+
+## 2026-12-14 voice gaps fixed (staging)
+- **Every spoken discount is kept** (both apps). Two spoken percent discounts with a line still unpriced show as two "Spoken: … Add it" rows in Discounts; when all lines are priced the first opens Add Discount and the rest wait with "Add it".
+- **Android: a typed price counts at once** (no need to tap the row's check mark first) and clears "Check this", same rule as web, so Save is not blocked by a priced line.
+- **Android bottom bar is two rows:** "Get Signature" and "Send for Sig" on top (were cut to "Get" / "Send"), Save full width below.
+- VERIFIED: web Playwright (two pending rows); Android emulator staging build (two pending rows, priced kick plate without the check mark, saved EST-00068).

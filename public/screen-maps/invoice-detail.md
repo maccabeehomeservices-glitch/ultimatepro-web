@@ -284,3 +284,8 @@
 - Same "Speak the Items" box and `POST /ai/voice-lines` (doc_type invoice) as estimates. The draft goes **into the item editor** (opens it if needed); nothing is saved until **Save changes** (so the usual re-sign and money-collected rules apply).
 - "Check this" lines (not in the price book) and a discount that still needs an amount are rows with an empty price; Save changes is blocked until they have one.
 - After a successful Save changes: spoken notes are added on top of the invoice notes, and "add tax" / "no tax" run the Tax card's Add tax / Remove tax. Cancel drops them.
+
+## 2026-12-14 voice gaps fixed (staging)
+- **Spoken percent discount converts once priced (both apps):** if a line still needs a price, the "Discount (N%)" row waits as "Check this"; as soon as every line has a price it fills in dollars on all labor + materials (same base as Add Discount). Typing a price into that row yourself makes it a fixed amount. Any typed price clears "Check this" (web rule, now on Android too).
+- **Web New Invoice (`/invoices/new`, InvoiceForm.jsx) has a Speak button** next to Pricebook / Add, same dialog and rules as invoice detail: lines, "Check this" + Save block, % conversion, notes on top; spoken "add tax" / "no tax" runs on the saved invoice when it opens. Lines now keep item type, taxable flag, SKU and price-book link when created. Android has no New Invoice form (it makes a draft and opens detail, where Speak already is).
+- VERIFIED: web Playwright (New Invoice: 10% + 5% became $15 / $7.50 after pricing, tax QA Hampton Roads 6% applied; detail: 5% became $8.50); Android emulator staging INV-00052 (5% → $21.00 on $420, saved).
