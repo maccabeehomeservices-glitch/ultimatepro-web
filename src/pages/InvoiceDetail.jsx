@@ -174,7 +174,7 @@ export default function InvoiceDetail() {
     setEditItems((prev) => prev.map((it, i) => (i === idx ? { ...it, [field]: val } : it)));
   const removeEditItem = (idx) => setEditItems((prev) => prev.filter((_, i) => i !== idx));
   const addEditItem = () =>
-    setEditItems((prev) => [...prev, { name: '', description: '', quantity: 1, unit_price: '', item_type: 'service' }]);
+    setEditItems((prev) => [...prev, { name: '', description: '', quantity: 1, unit_price: '', item_type: 'labor', _new: true }]);
 
   async function saveEditItems() {
     return putItems(editItems || []);
@@ -746,6 +746,19 @@ export default function InvoiceDetail() {
                       {formatCurrency((Number(it.quantity) || 1) * (Number(it.unit_price) || 0))}
                     </span>
                   </div>
+                  {/* David 2026-12-14: an added line says if it is labor or a part, so tax follows the area rule
+                      (parts always taxed, labor only when the area taxes labor). Before, every added line was labor. */}
+                  {it._new && (
+                    <div className="flex gap-2" role="radiogroup" aria-label="Item type">
+                      {[['labor', 'Labor'], ['material', 'Part']].map(([v, l]) => (
+                        <button key={v} type="button" role="radio" aria-checked={it.item_type === v}
+                          onClick={() => updateEditItem(idx, 'item_type', v)}
+                          className={`px-3 py-1.5 rounded-full text-xs font-medium min-h-[32px] ${it.item_type === v ? 'bg-blue text-white' : 'bg-background text-ink border border-hairline'}`}>
+                          {l}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
                 <button
                   onClick={() => removeEditItem(idx)}

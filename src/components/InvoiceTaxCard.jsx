@@ -13,7 +13,9 @@ export default function InvoiceTaxCard({ invoice, onChanged }) {
   const [lookup, setLookup] = useState(null);   // { city, state } when the city is in no area
   const [rate, setRate] = useState('');
   const [areas, setAreas] = useState([]);
-  useEffect(() => { if (lookup && !lookup.city) companyApi.getTaxSettings().then(r => setAreas(r.data?.rates || [])).catch(() => {}); }, [lookup]);
+  // David 2026-12-14: a rate for this invoice only follows the company labor setting, same as estimates.
+  const [companyLabor, setCompanyLabor] = useState(false);
+  useEffect(() => { if (lookup && !lookup.city) companyApi.getTaxSettings().then(r => { setAreas(r.data?.rates || []); setCompanyLabor(!!r.data?.labor_taxable); }).catch(() => {}); }, [lookup]);
   if (!invoice) return null;
   const locked = ['paid', 'void', 'cancelled'].includes(invoice.status);
   const on = invoice.tax_enabled === true;
@@ -91,7 +93,7 @@ export default function InvoiceTaxCard({ invoice, onChanged }) {
                 ))}
                 <Input label="Or a rate for this invoice only (%)" type="number" value={rate} onChange={e => setRate(e.target.value)} />
                 <Button className="w-full" loading={busy} disabled={rate === '' || !(Number(rate) >= 0 && Number(rate) <= 100)}
-                  onClick={async () => { setBusy(true); try { await apply({ name: null, rate: Number(rate), labor_taxable: false }); setLookup(null); } finally { setBusy(false); } }}>Use this rate</Button>
+                  onClick={async () => { setBusy(true); try { await apply({ name: null, rate: Number(rate), labor_taxable: companyLabor }); setLookup(null); } finally { setBusy(false); } }}>Use this rate</Button>
               </div>
             )}
           </div>

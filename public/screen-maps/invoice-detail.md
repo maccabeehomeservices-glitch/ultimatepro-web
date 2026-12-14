@@ -271,3 +271,10 @@
 - Saved exactly like an estimate discount and a converted estimate discount: one item_type "discount" line, quantity 1, unit_price = dollars, name "Description (10%)", via PUT /invoices/:id line_items. Balance due, PDF, customer page and the ScanPay amount all read the saved total.
 - Summary on both apps: Subtotal (before discounts), Potential Savings, Tax, Grand Total, then deposit / paid / Balance Due.
 - VERIFIED staging: web INV-00049 and Android INV-00050 ($200 labor + $100 part, + 10% + $20) both: Subtotal $300, Potential Savings -$50, Grand Total $250, Balance Due $250, same saved lines, PDF 200, customer page total $250. INV-00049 paid (TEST cash): no Add Discount on web or Android, server refuses (400). Playwright invoice-discount.spec.js.
+
+## 2026-12-14 Tax test fixes (David, both apps, staging)
+- Live tax test on staging (web + Android emulator, $100 labor + $100 part, QA Hampton Roads 6%): tax off $200, tax on with area labor off $206, labor on $212, convert keeps $212, items added later taxed by the same rule. All matched on both apps.
+- FIX web Edit items: a line added with "Add item" now has a Labor / Part choice (Part = item_type material). Before, every added line was saved as labor, so with area labor off a part added this way got no tax. Re-test INV-00052 (labor off): + $50 Part taxed $3.00 (tax $9.00 -> $12.00, total $359.00 -> $412.00).
+- FIX both apps: Tax card, no city, "Or a rate for this invoice only" now follows the company labor setting, same as the estimate. Before, invoices never taxed labor there. Re-test with company labor on: web INV-00054 and Android INV-00055 = $12.00 tax, $212.00 (were $206.00).
+- FIX Android: the price book item screen button says "Add item" / "Update item" (it said "Add to Estimate" on invoices too). After Add Item the invoice reloads, so the customer name no longer shows "null".
+- Open for David: an estimate keeps the labor rule it was taxed with; changing an area's labor switch only applies after Remove + Add tax (same on both apps; invoices copy the estimate's rule).

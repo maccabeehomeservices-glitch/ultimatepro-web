@@ -83,3 +83,6 @@ Web: `GET /pricebook/categories` on mount; on category open, `GET /pricebook/ite
 
 ## 2026-12-11 batch (G7)
 - **QA#93 FIXED (web):** category view has Edit (name + Taxable) and Delete (confirm: the category and its items are removed), same as Android (PUT/DELETE /pricebook/categories/:id). Code + build check.
+
+## 2026-12-14 Android item screen button
+- The price book item screen (Quantity, Unit Price, Taxable, Line Total) is shared by the estimate builder, invoice Add Item and job pickers. Its button now reads "Add item" / "Update item" (was "Add to Estimate" / "Update in Estimate" everywhere, also on invoices).

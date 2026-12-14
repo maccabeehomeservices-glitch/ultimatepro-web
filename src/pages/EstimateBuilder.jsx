@@ -404,7 +404,9 @@ export default function EstimateBuilder() {
   // Compute totals
   const tierTotals = tiers.map(t => calcTotal(taxed(t)));
   const taxOfSection = (sec) => calcTotal(taxed(sec)) - sectionTotal(sec);
-  const appliedRateName = taxArea?.name || (taxSettings?.rates || []).find(r => Number(r.rate) === Number(appliedTax))?.name;
+  // Name by rate only for estimates taxed before areas (no labor decision stored); a one-off rate has no area name.
+  const appliedRateName = taxArea?.name || (taxArea && typeof taxArea.labor !== 'boolean'
+    ? (taxSettings?.rates || []).find(r => Number(r.rate) === Number(appliedTax))?.name : undefined);
 
   // David's 77: Add tax → the job's city (or the customer's when there is no job) picks the area.
   async function jobCity() {
