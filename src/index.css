@@ -1,5 +1,12 @@
 @import "tailwindcss";
 
+/* David 2026-12-14 (Galaxy Fold): touch-only phones and folds always get the phone layout
+   (bottom bar), even when Chrome reports a desktop-size width. The md/lg layouts (sidebar,
+   wide grids) also need a mouse or trackpad (hover). Desktops and touchscreen laptops are
+   unchanged. Layout.jsx isDesktop and the index.html sidebar script use the same rule. */
+@custom-variant md (@media (width >= 48rem) and (hover: hover));
+@custom-variant lg (@media (width >= 64rem) and (hover: hover));
+
 /* ───────────────────────────────────────────────────────────────────────────
    P3.1b — Pearl/Brass design tokens (Fable, David-approved 2026-07-13).
    Semantic CSS variables. The browser's prefers-color-scheme IS the switch

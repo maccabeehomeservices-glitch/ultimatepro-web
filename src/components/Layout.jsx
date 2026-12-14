@@ -61,7 +61,9 @@ export default function Layout() {
   }, []);
 
   const sidebarWidth = collapsed ? 64 : 240;
-  const isDesktop = vw >= 768;
+  // Same rule as the md variant in index.css: touch-only phones and folds keep the phone layout.
+  const canHover = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(hover: hover)').matches : true;
+  const isDesktop = vw >= 768 && canHover;
 
   return (
     <div className="min-h-dvh bg-background">
