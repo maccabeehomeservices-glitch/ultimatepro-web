@@ -6,6 +6,7 @@ import { SaveToastProvider } from './components/SaveToast';
 import Layout from './components/Layout';
 import ProtectedRoute from './components/ProtectedRoute';
 import JobLink from './pages/JobLink';
+import OfferAnswer from './pages/OfferAnswer';
 import RequirePermission from './components/RequirePermission';
 import ErrorBoundary from './components/ErrorBoundary';
 
@@ -95,6 +96,7 @@ export default function App() {
               <Route path="/register" element={<Register />} />
               {/* Permissions build: a roster tech's private one-job link (no login). */}
               <Route path="/j/:token" element={<JobLink />} />
+              <Route path="/o/:token" element={<OfferAnswer />} />
               <Route path="/privacy" element={<Privacy />} />
               <Route path="/terms" element={<Terms />} />
               <Route path="/book" element={<Book />} />
