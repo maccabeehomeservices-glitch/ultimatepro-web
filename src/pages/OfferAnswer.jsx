@@ -9,7 +9,7 @@ import axios from 'axios'
 import { Card, Button, LoadingSpinner } from '../components/ui'
 
 const DONE = {
-  accepted:  ['Job accepted', 'The full job details and your job link are on their way to you by text.'],
+  accepted:  ['Job accepted', 'The full job details and your job link are on their way to you.'],
   rejected:  ['Job rejected', 'Thanks for letting us know.'],
   expired:   ['Offer expired', 'This job offer timed out. Call the office if you still want it.'],
   cancelled: ['Offer closed', 'The office took this offer back or gave the job to someone else.'],
@@ -55,7 +55,7 @@ export default function OfferAnswer() {
         <Card>
           <h2 className={`text-lg font-semibold mb-1 ${o.state === 'accepted' ? 'text-green-700' : 'text-ink'}`}>{done[0]}</h2>
           <p className="text-sm text-muted">{done[1]}</p>
-          {o.link_url && <a href={o.link_url} className="block mt-4"><Button className="w-full">Open the job</Button></a>}
+          {o.link_url && <Button className="w-full mt-4" onClick={() => { window.location.href = o.link_url }}>Open the job</Button>}
         </Card>
       ) : confirmReject ? (
         <Card>
