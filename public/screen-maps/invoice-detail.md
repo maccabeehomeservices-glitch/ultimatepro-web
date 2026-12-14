@@ -257,3 +257,8 @@
 
 ## 2026-12-13 customer sign / pay pages show job photos (David)
 - The customer pages opened from the emails (/sign/estimate/:token, /sign/invoice/:token, /pay/:token) show the job's Before Photos and After Photos (same photos as the estimate/invoice PDF), as small Cloudinary thumbnails that open the larger photo; placed at the very bottom, below everything (below the signature box on the sign pages, below the Pay button on the pay page), like the PDF; the rest of each page is unchanged (1e35ac4, David 2026-12-13). Data: job_photos {before[], after[]} on GET /api/public/estimates/:token, /api/public/invoices/:token, /api/payments/link/:token. Signing unchanged (verified: TEST invoice signed on the page).
+
+## 2026-12-13 ONE customer page per invoice (David)
+- Send invoice: the email has ONE button "View, Sign & Pay" and the text ONE link, both to /sign/invoice/:public_token (the separate "Pay Now" button and "open the invoice" link are gone). The page, top to bottom: the full invoice (logo, company, Bill To, items with pictures/descriptions/prices, totals, notes, terms), the signature box, Payment (Pay button, only when money is due AND the company has its own card account, else hidden), then Before/After photos. Pay also shows on the thank-you screen after signing. Pay = POST /api/payments/link/:token/checkout (ScanPay), token from GET /api/public/invoices/:token pay {token, amount}.
+- Old links: GET /pay/:token (every pay link already sent: emails, texts, QR codes, customer portal, invoice payment_link) and /pay/invoice/:id redirect (302) to that page. The stand-alone pay page (public/pay.html) is no longer served.
+- App "Send Payment Link" / "Show QR (ScanPay)" on the invoice are direct card checkouts and are unchanged.

@@ -360,3 +360,6 @@
 
 ## 2026-12-13 customer sign / pay pages show job photos (David)
 - The customer pages opened from the emails (/sign/estimate/:token, /sign/invoice/:token, /pay/:token) show the job's Before Photos and After Photos (same photos as the estimate/invoice PDF), as small Cloudinary thumbnails that open the larger photo; placed at the very bottom, below everything (below the signature box on the sign pages, below the Pay button on the pay page), like the PDF; the rest of each page is unchanged (1e35ac4, David 2026-12-13). Data: job_photos {before[], after[]} on GET /api/public/estimates/:token, /api/public/invoices/:token, /api/payments/link/:token. Signing unchanged (verified: TEST invoice signed on the page).
+
+## 2026-12-13 estimate email button
+- The estimate email button reads "View & Sign" (one button to /sign/estimate/:token: full estimate, signature box, then photos).
