@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { Edit, Briefcase, FileText, Receipt, Phone, Mail, Copy, X } from 'lucide-react';
 import { UpBack, UpPin, UpMessage, UpSend, UpCheck, UpPlus } from '../components/ui/icons';
 import { useGet } from '../hooks/useApi';
-import api, { customersApi, formatMoney, formatPhone, formatDateOnly } from '../lib/api';
+import api, { customersApi, formatMoney, formatPhone, formatDateOnly, estimateTotalText } from '../lib/api';
 import { Card, Badge, Button, LoadingSpinner, Tabs, EmptyState, Modal, Input, Select } from '../components/ui';
 import { useSnackbar } from '../components/ui/Snackbar';
 import { format } from 'date-fns';
@@ -532,10 +532,12 @@ export default function CustomerDetail() {
                   <p className="text-sm text-muted">{est.title || 'Estimate'}</p>
                 </div>
                 <div className="text-right">
-                  <p className="font-semibold">{formatCurrency(est.total)}</p>
+                  {/* David's 63: an option estimate shows each option's own total, on its own line */}
+                  {!estimateTotalText(est).includes(' · ') && <p className="font-semibold">{estimateTotalText(est)}</p>}
                   <Badge status={est.status} label={est.status} />
                 </div>
               </div>
+              {estimateTotalText(est).includes(' · ') && <p className="font-semibold text-sm mt-1.5">{estimateTotalText(est)}</p>}
             </Card>
           ))
         )}

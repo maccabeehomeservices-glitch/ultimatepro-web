@@ -14,9 +14,6 @@ const filters = [
   { id: 'approved', label: 'Approved' },
 ];
 
-function formatCurrency(v) {
-  return '$' + Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
 
 export default function Estimates() {
   const navigate = useNavigate();
@@ -95,6 +92,10 @@ export default function Estimates() {
         <div className="space-y-2">
           {estimates.map((est) => {
             const depositDue = est.deposit_required && !est.deposit_collected;
+            // Good/Better/Best totals are long: own line under the row (same as Android), so the
+            // number and customer are never squeezed out.
+            const totalText = estimateTotalText(est);
+            const optionLine = totalText.includes(' · ');
             return (
               <Card key={est.id || est._id} onClick={() => navigate(`/estimates/${est.id || est._id}`)}>
                 <div className="flex items-center justify-between">
@@ -114,10 +115,11 @@ export default function Estimates() {
                     )}
                   </div>
                   <div className="text-right ml-3 flex-shrink-0">
-                    <p className="font-bold text-ink">{estimateTotalText(est)}</p>
+                    {!optionLine && <p className="font-bold text-ink">{totalText}</p>}
                     <Badge status={est.status} label={est.status} />
                   </div>
                 </div>
+                {optionLine && <p className="font-bold text-ink text-sm mt-1.5">{totalText}</p>}
               </Card>
             );
           })}

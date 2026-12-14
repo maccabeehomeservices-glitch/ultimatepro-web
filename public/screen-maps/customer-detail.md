@@ -255,3 +255,6 @@
 - **QA#116 FIXED (Android):** customer jobs load without include_all_statuses, so archived jobs are hidden like web. Code check only (QA34 has no archived job).
 - **QA#35 VERIFIED:** stats come from subqueries (no fan-out) and web reads total_jobs/total_spent/open_estimates/outstanding (QA34: 1 job).
 - **QA#37 VERIFIED in code:** Android enrolment creates no jobs.
+
+## 2026-12-13 Estimates tab
+- Option (Good/Better/Best) estimates show each option's own total on their own line (David's 63), same as Android, which uses the same row as the Estimates list.
