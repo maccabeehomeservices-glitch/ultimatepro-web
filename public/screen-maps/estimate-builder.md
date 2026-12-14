@@ -357,3 +357,6 @@
 
 ## 2026-12-13 list row for option estimates
 - Estimates list: an unpicked Good/Better/Best estimate shows its option totals on their own line under the number and customer (status badge stays on the right). Same on Android EstimateRow.
+
+## 2026-12-13 customer sign / pay pages show job photos (David)
+- The customer pages opened from the emails (/sign/estimate/:token, /sign/invoice/:token, /pay/:token) show the job's Before Photos and After Photos (same photos as the estimate/invoice PDF), as small Cloudinary thumbnails that open the larger photo; placed above the signature box (sign page) and under the Pay button (pay page). Data: job_photos {before[], after[]} on GET /api/public/estimates/:token, /api/public/invoices/:token, /api/payments/link/:token. Signing unchanged (verified: TEST invoice signed on the page).
