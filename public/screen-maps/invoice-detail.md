@@ -278,3 +278,9 @@
 - FIX both apps: Tax card, no city, "Or a rate for this invoice only" now follows the company labor setting, same as the estimate. Before, invoices never taxed labor there. Re-test with company labor on: web INV-00054 and Android INV-00055 = $12.00 tax, $212.00 (were $206.00).
 - FIX Android: the price book item screen button says "Add item" / "Update item" (it said "Add to Estimate" on invoices too). After Add Item the invoice reloads, so the customer name no longer shows "null".
 - David ruled 2026-12-14 "Keep the old rule": an estimate or invoice that already has tax keeps the labor rule it was taxed with when an area switch changes (as built, both apps; Remove + Add tax picks up the new rule).
+
+## 2026-12-14 voice to invoice
+- **New action `invoice-detail.speak-items` (Speak items / Speak):** web: next to Edit items in Line Items; Android: next to Edit items, and "Speak items" next to Add item while editing. Hidden on paid/void, without edit permission, or without speech recognition.
+- Same "Speak the Items" box and `POST /ai/voice-lines` (doc_type invoice) as estimates. The draft goes **into the item editor** (opens it if needed); nothing is saved until **Save changes** (so the usual re-sign and money-collected rules apply).
+- "Check this" lines (not in the price book) and a discount that still needs an amount are rows with an empty price; Save changes is blocked until they have one.
+- After a successful Save changes: spoken notes are added on top of the invoice notes, and "add tax" / "no tax" run the Tax card's Add tax / Remove tax. Cancel drops them.

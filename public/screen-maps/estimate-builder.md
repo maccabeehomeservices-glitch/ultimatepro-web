@@ -370,3 +370,10 @@
 - Phone: the Cancel / Save / Send bar now sits above the bottom menu bar (it was partly covered).
 - Server math unchanged (discount lines lower the subtotal; discount_total only for an estimate-wide %), same for both apps. VERIFIED staging: TEST EST-00058 $200 labor + $100 part + 10% = web Subtotal $300, Potential Savings -$30, Grand Total $270; Android editor shows the same three rows; saved total $270; converted INV-00048 keeps the discount line (total $270). Playwright discount-parity.spec.js.
 - **2026-12-14 (both apps):** a one-off rate ("Or a rate for this estimate only", no city) no longer borrows the name of an area with the same rate (it showed "Hampton Roads 6%"); it now reads "6% on materials..." and "Tax (6%)". The name-by-rate fallback stays only for estimates taxed before tax areas. Live tax test results: see invoice-detail.md 2026-12-14.
+
+## 2026-12-14 voice to estimate
+- **New action `estimate-builder.speak-items` (Speak items):** above Labor (web: top of the line items card; Android: above LABOR, also on the open option in Good/Better/Best). Hidden when the device/browser has no speech recognition. Opens "Speak the Items": the device's own speech to text, an editable box, this month's free count, Make lines.
+- **Make lines calls `POST /ai/voice-lines` (doc_type estimate).** It returns a draft only; nothing is saved until Save. Price book matches come in at the company price (spoken price overrides, marked overridden); anything not in the price book is a **"Check this"** line with no price. **Save is blocked** ("Add a price for X before saving") until each one has a price; typing a price clears the chip.
+- Discounts: a dollar amount is added as a discount row. A percent is turned into dollars against all labor + materials (like Add Discount); if a line still needs a price, or no amount was said, the **Add Discount dialog opens prefilled** (name, %).
+- "add tax" runs the existing **Add tax** (job city area; no area opens Set tax rate); "no tax" runs Remove. Notes go on top of the notes box.
+- Over the free monthly allowance without the add-on: the dialog shows the server's message (402) and nothing is added.
