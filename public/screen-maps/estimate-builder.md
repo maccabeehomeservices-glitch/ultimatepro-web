@@ -330,7 +330,7 @@
   4. [DAVID DNS] Add a root SPF TXT "v=spf1 include:sendgrid.net ~all" and a DMARC rua address to receive reports; later raise DMARC to quarantine once reports are clean.
   5. [DAVID, SendGrid] Link branding only if click tracking is ever turned on; dedicated IP later (paid plan) if volume grows.
   6. [code] Never send From a verified single sender whose domain is not authenticated (gmail, yahoo, unauthenticated company domains): use our alias From plus their Reply-To; build a real plain-text part.
-- **status:** OPEN, PARKED for the next batch (David 2026-12-11: needs him at a computer). Nothing changed.
+- **status:** FIXED, LIVE on production 2026-12-13 (v2.1). Done in code: steps 2, 3 (links now https://api.ultimatepro.pro, APP_BASE_URL), 6 (From always on ultimatepro.pro, real plain-text part). Staging test landed in the Gmail inbox. Still optional for David: steps 1, 4, 5.
 
 ## 2026-12-11 batch (G4)
 - **QA#110 FIXED (server):** GET /estimates?status=signed = customer signed (customer_signature_date or customer_signature), since signed estimates are stored approved. VERIFIED: 23 rows, all signed.
