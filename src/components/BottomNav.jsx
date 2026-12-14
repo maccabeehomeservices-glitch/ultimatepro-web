@@ -15,9 +15,11 @@ import {
   Settings,
   X,
   ClipboardList,
+  LogOut,
 } from 'lucide-react';
 import { notificationsApi } from '../lib/api';
 import { useAuth } from '../hooks/useAuth';
+import Button from './ui/Button';
 
 const mainItems = [
   { to: '/dashboard', icon: UpDashboard, label: 'Home' },
@@ -43,8 +45,11 @@ const moreItems = [
 ];
 
 export default function BottomNav() {
-  const { can, canPartners } = useAuth();
+  const { can, canPartners, logout } = useAuth();
   const [showMore, setShowMore] = useState(false);
+  // David 2026-12-14: phones had no way to sign out (only the desktop sidebar had it). Same as
+  // Android: More, Sign Out (red), then "Sign Out?" to confirm.
+  const [askSignOut, setAskSignOut] = useState(false);
   const visibleMoreItems = moreItems.filter(item => (item.partners ? canPartners() : (!item.section || can(item.section, 'view'))));
   const [unreadCount, setUnreadCount] = useState(0);
 
@@ -89,6 +94,23 @@ export default function BottomNav() {
                   <span className="text-xs font-medium leading-tight">{label}</span>
                 </NavLink>
               ))}
+            </div>
+            <Button variant="danger" className="mt-4 w-full" onClick={() => { setShowMore(false); setAskSignOut(true); }}>
+              <LogOut size={18} /> Sign Out
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {askSignOut && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
+          <div className="absolute inset-0 bg-black/40" onClick={() => setAskSignOut(false)} />
+          <div role="dialog" aria-label="Sign Out?" className="relative w-full sm:max-w-sm bg-card rounded-t-2xl sm:rounded-2xl shadow-xl p-5 pb-8 sm:pb-5">
+            <h3 className="font-semibold text-ink text-lg">Sign Out?</h3>
+            <p className="text-sm text-muted mt-1">You will be signed out of UltimatePro.</p>
+            <div className="mt-5 grid grid-cols-2 gap-2">
+              <Button variant="outlined" className="w-full" onClick={() => setAskSignOut(false)}>Cancel</Button>
+              <Button variant="danger" className="w-full" onClick={() => { setAskSignOut(false); logout(); }}>Sign Out</Button>
             </div>
           </div>
         </div>

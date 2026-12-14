@@ -254,3 +254,6 @@
 
 ## 2026-12-13 batch 1
 - New Settings entry Payment Methods (web /settings/payment-methods): see payments.md. Ailot holds Auto dispatch: see automation.md.
+
+## 2026-12-14 Sign Out on phone web (staging)
+- **Phones had no Sign Out** (it was only in the desktop sidebar, hidden below 768px). Now: bottom bar **More** → red **Sign Out** at the bottom of the sheet → "Sign Out?" / "You will be signed out of UltimatePro." → **Sign Out** / Cancel. Same place and words as Android (More, Account, Sign Out). Desktop sidebar unchanged. VERIFIED Playwright 390px: signs out to /login and clears the session.
