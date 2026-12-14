@@ -922,7 +922,8 @@ export default function JobDetail() {
         {activeTab === 'details' && (
           <>
             {/* QA#73: completion banner (Android parity) */}
-            {completion && jobData.status === 'completed' && (
+            {/* Partner jobs only: review/confirm exists only between partners (David 2026-12-14: empty sheet on our own jobs). */}
+            {completion && jobData.status === 'completed' && jobData.agreement_id != null && (
               completion.status === 'confirmed' ? (
                 <div className="rounded-xl bg-green-50 border border-green-200 p-3 flex items-center gap-3">
                   <CheckCircle size={18} className="text-green-600 shrink-0" />
