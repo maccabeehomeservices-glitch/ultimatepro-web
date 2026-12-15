@@ -124,12 +124,12 @@
 - **confirm:** `GET /estimates/:id/convert-options` first. If it returns an `open_invoice`, a pop-up: (a) job has another unpaid invoice (David's 75): Cancel / Replace / Keep & Add; (b) `own_invoice: true` (David's 103: this estimate was edited after it was converted): title "This estimate is already an invoice", Cancel / Replace only. Replace is disabled when money was collected or the invoice is closed.
 - **route_chain:** `POST /estimates/:id/convert-to-invoice` with `{}` (new invoice) or `{ mode: keep_add | replace, invoice_id }`.
 - **request_body:** see route_chain.
-- **side_effects:** new invoice (estimate's items, discount rows, tax), or the chosen invoice's items replaced / added to. Own-invoice Replace copies the estimate's Add tax choice and discount to the invoice, clears its signature, clears `needs_reconvert`.
+- **side_effects:** new invoice (estimate's items, discount rows, tax), or the chosen invoice's items replaced / added to. Re-convert Replace (103) swaps only this estimate's old lines (saved at the first edit in `reconvert_prev_items`) for its edited lines; other estimates' lines and lines added on the invoice stay; copies the estimate's Add tax choice to its own invoice; clears the invoice signature and `needs_reconvert`.
 - **end_state:** Navigate to the invoice (web); Android returns to the job after the sign-then-convert path.
-- **failure_modes:** 409 when an edited estimate's convert comes with no mode or keep_add ("Choose Replace..."); 409 when its items were merged into another estimate's invoice (change that invoice directly). A repeat convert returns the same invoice (no duplicates).
+- **failure_modes:** 409 when an edited estimate's convert comes with no mode or keep_add ("Choose Replace..."); A repeat convert returns the same invoice (no duplicates).
 - **parity:** MATCH (server decides; both clients show the same pop-up text).
 - **status:** WORKING (2026-12-14, item 103: tested on staging web 390px and Android emulator)
-- **status_note:** Item 103 test: EST-00070 (web) and EST-00071 (Android): sign, convert, edit out a $50 part, re-sign, Replace. The invoice went from $332.50 to $282.50, still one invoice. A percentage discount is saved as fixed dollars ("Discount (5%)" -$17.50) and does not resize when items change (open question for David).
+- **status_note:** Item 103 test: EST-00070 (web) and EST-00071 (Android): sign, convert, edit out a $50 part, re-sign, Replace. The invoice went from $332.50 to $282.50, still one invoice. Keep & Add case (API, JOB-00059): INV-00065 kept EST-00073's lines when EST-00072 was replaced ($810) and the reverse ($860). A percentage discount is saved as fixed dollars ("Discount (5%)" -$17.50) and does not resize when items change (open question for David).
 
 ### `estimate-builder.collect-deposit`
 - **label:** Collect Deposit
