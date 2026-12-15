@@ -24,6 +24,11 @@ export default function MicButton({ onText, label = 'Speak', continuous = false,
   const wanted = useRef(false)
   const btn = useRef(null)
   const [heard, setHeard] = useState('')   // words so far, shown in the small bar (David's 106)
+  // David's mic fix (2026-12-15): every mic keeps listening through pauses until tapped. Without
+  // `continuous` (notes, message box, voice items) everything said is handed over as ONE piece at
+  // the end, so a note added "on top" still reads in order. `continuous` (Speak Job) still hands
+  // over each finished sentence as it is heard.
+  const gathered = useRef('')
   useEffect(() => () => { wanted.current = false; try { rec.current?.stop() } catch { /* already stopped */ } }, [])
   useEffect(() => { onListening?.(on) }, [on]) // eslint-disable-line
   useEffect(() => { if (autoStart && SR) toggle() }, []) // eslint-disable-line
@@ -32,33 +37,42 @@ export default function MicButton({ onText, label = 'Speak', continuous = false,
     const r = new SR()
     r.lang = navigator.language || 'en-US'
     r.interimResults = true
-    r.continuous = continuous
+    r.continuous = true
     r.onresult = (e) => {
       let interim = ''
       for (let i = e.resultIndex; i < e.results.length; i++) if (!e.results[i].isFinal) interim += e.results[i][0]?.transcript || ''
-      setHeard(interim.trim())
       if (continuous) {
+        setHeard(interim.trim())
         for (let i = e.resultIndex; i < e.results.length; i++) {
           const t = e.results[i].isFinal ? String(e.results[i][0]?.transcript || '').trim() : ''
           if (t) onText(t)
         }
-      } else if (Array.from(e.results).every(x => x.isFinal)) {
-        const t = Array.from(e.results).map(x => x[0]?.transcript || '').join(' ')
-        if (t.trim()) onText(t.trim())
+      } else {
+        for (let i = e.resultIndex; i < e.results.length; i++) {
+          const t = e.results[i].isFinal ? String(e.results[i][0]?.transcript || '').trim() : ''
+          if (t) gathered.current = gathered.current ? `${gathered.current} ${t}` : t
+        }
+        setHeard(`${gathered.current} ${interim}`.trim().slice(-160))
       }
     }
     // A browser may end a continuous session on its own after a long pause: keep going until tapped.
     r.onend = () => {
-      if (continuous && wanted.current) { try { start() } catch { setOn(false) } return }
-      setOn(false); setHeard('')
+      if (wanted.current) { try { start() } catch { finish() } return }
+      finish()
     }
-    r.onerror = (e) => { if (e?.error === 'no-speech' && continuous && wanted.current) return; wanted.current = false }
+    r.onerror = (e) => { if (e?.error === 'no-speech' && wanted.current) return; wanted.current = false }
     rec.current = r
     r.start()
   }
+  function finish() {
+    setOn(false); setHeard('')
+    const all = gathered.current.trim(); gathered.current = ''
+    if (all && !continuous) onText(all)
+  }
   function toggle() {
-    if (on) { wanted.current = false; try { rec.current?.stop() } catch { setOn(false) } return }
+    if (on) { wanted.current = false; try { rec.current?.stop() } catch { finish() } return }
     wanted.current = true
+    gathered.current = ''
     setHeard('')
     setOn(true)
     try { start() } catch { wanted.current = false; setOn(false) }
