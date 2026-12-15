@@ -235,7 +235,7 @@ export default function Pricebook() {
               ← All Categories
             </Button>
             <h2 className="font-semibold text-ink flex-1">{selectedCategory.name}</h2>
-            {can('pricebook','edit_self') && (<>
+            {can('pricebook','full') && (<>
               <Button variant="outlined" onClick={() => setCatEdit({ name: selectedCategory.name || '', taxable: !!selectedCategory.taxable })}>Edit</Button>
               <Button variant="danger" onClick={() => setCatDelete(true)}>Delete</Button>
             </>)}
