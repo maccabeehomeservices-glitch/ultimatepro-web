@@ -273,5 +273,5 @@
 ## 2026-12-15 David's 112: business account details (staging)
 - Business accounts show a "Business account" tag, "Contact:" and "Tax ID:" lines; address card titled "HQ / Billing Address".
 - New **Service Locations** card (business accounts only): HQ first, then each site (name, address, note). "+ Add" (customers edit_self, and only for customers you can reach), Edit / Remove per site (customers full). Remove hides the site from new jobs; past jobs keep their address. Dialog fields: Location name, Address, City, State, Zip, Note.
-- Billing Agreement view shows "Customer tax ID" and "Our tax ID" (frozen when the agreement is sent); the customer's signing page shows both too.
+- Billing Agreement view (web and Android) shows "Customer tax ID" and "Our tax ID" (frozen when the agreement is sent); the customer's signing page shows both too. VERIFIED Android view and web card.
 - Roles VERIFIED: dispatcher and manager list/add/edit/remove; technician 403 on a customer that is not theirs.
