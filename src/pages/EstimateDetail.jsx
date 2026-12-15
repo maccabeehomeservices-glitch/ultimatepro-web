@@ -778,8 +778,8 @@ export default function EstimateDetail() {
       >
         {convertTarget?.own_invoice ? (<>
           {/* David's 103: edited after it was converted. Replace puts the edited items on that invoice. */}
-          <p className="text-sm text-ink">{convertTarget?.open_invoice?.invoice_number} still has this estimate's old items ({convertTarget?.open_invoice?.items}).</p>
-          <p className="text-sm text-ink mt-2"><strong>Replace</strong> swaps them for the edited items. Keep &amp; Add isn't offered here: it would bill the same items twice.</p>
+          <p className="text-sm text-ink">{convertTarget?.open_invoice?.invoice_number} still has this estimate's old items.</p>
+          <p className="text-sm text-ink mt-2"><strong>Replace</strong> swaps them for the edited items. Anything else on the invoice stays. Keep &amp; Add isn't offered here: it would bill the same items twice.</p>
         </>) : (<>
           <p className="text-sm text-ink">{convertTarget?.open_invoice?.invoice_number} has {convertTarget?.open_invoice?.items} item{convertTarget?.open_invoice?.items === 1 ? '' : 's'} and is not paid yet.</p>
           <p className="text-sm text-ink mt-2"><strong>Keep &amp; Add</strong> adds this estimate's items to it. <strong>Replace</strong> swaps its items for this estimate's items.</p>
