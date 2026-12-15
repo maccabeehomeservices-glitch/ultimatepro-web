@@ -55,6 +55,9 @@ export default function InvoiceDetail() {
   const [stopModal, setStopModal] = useState(false);
   const [resumeModal, setResumeModal] = useState(false);
   const [showSignature, setShowSignature] = useState(false);
+  // David's 103c: delete the whole invoice, only while unpaid (server enforces it too).
+  const [showDeleteInvoice, setShowDeleteInvoice] = useState(false);
+  const [deletingInvoice, setDeletingInvoice] = useState(false);
   const [savingSig, setSavingSig] = useState(false);
   const [editItems, setEditItems] = useState(null); // P2.40: null = view; array = inline-editing line items
   const [savingItems, setSavingItems] = useState(false);
@@ -979,6 +982,39 @@ export default function InvoiceDetail() {
         </Button>
       </div>
       )}
+
+      {invoice.status !== 'void' && !isPaid && !isPartiallyPaid && !(Number(invoice.amount_paid) > 0) && can('estimates_invoices', 'full') && (
+        <div className="mb-4">
+          <Button variant="outlined" onClick={() => setShowDeleteInvoice(true)} className="w-full text-red-600 border-red-300 hover:bg-red-50">
+            Delete Invoice
+          </Button>
+        </div>
+      )}
+      <Modal
+        isOpen={showDeleteInvoice}
+        onClose={() => !deletingInvoice && setShowDeleteInvoice(false)}
+        title="Delete Invoice"
+        footer={
+          <>
+            <Button variant="outlined" disabled={deletingInvoice} onClick={() => setShowDeleteInvoice(false)}>Cancel</Button>
+            <Button loading={deletingInvoice} className="bg-red-600 hover:bg-red-700 border-red-600" onClick={async () => {
+              setDeletingInvoice(true);
+              try {
+                await api.delete(`/invoices/${invoice.id}`);
+                showSnack('Invoice deleted', 'success');
+                setShowDeleteInvoice(false);
+                if (invoice.estimate_id) navigate(`/estimates/${invoice.estimate_id}`);
+                else if (invoice.job_id) navigate(`/jobs/${invoice.job_id}`);
+                else navigate(-1);
+              } catch (err) {
+                showSnack(err?.response?.data?.error || 'Failed to delete invoice', 'error');
+              } finally { setDeletingInvoice(false); }
+            }}>Delete</Button>
+          </>
+        }
+      >
+        <p className="text-sm text-ink">Delete {invoice.invoice_number}? This cannot be undone. Its estimate can be converted to a new invoice.</p>
+      </Modal>
 
       {/* P2.27 #3: overpayment confirm — shown when the payment exceeds the balance */}
       <Modal
