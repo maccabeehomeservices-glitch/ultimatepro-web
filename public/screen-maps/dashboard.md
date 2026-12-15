@@ -221,3 +221,6 @@
 
 ## 2026-12-14 customer match
 - Paste Ticket / Speak Job from the Dashboard hand the parse to New Job; any customer match there now opens "Returning Customer Found" on web too (same as Android). See new-job.md 2026-12-14.
+
+## 2026-12-15 refund rule (David: refunds count on the day they happen)
+- Revenue tiles (`GET /reports/dashboard` revenue block: total, today, this month, last month) count a refund on its refund day (`utils/money-ledger.js`), not by rewriting the day the money came in. Backend ba1862b. Example on staging: 12/15 shows $40 = a $200 payment minus $160 of refunds dated 12/15.

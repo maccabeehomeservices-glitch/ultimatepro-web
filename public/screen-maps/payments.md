@@ -190,3 +190,6 @@ Android PaymentScreen `vm.loadInv(id)`, prefills the amount with `balance_due`. 
 
 ## 2026-12-13 per-company card accounts (bug-list 1)
 - Settings, Payment Methods has "Card payments (ScanPay)": the company's own ScanPay team (API key, member id, team id), checked with ScanPay and stored encrypted (GET/PUT/DELETE /company/payment-account). Charge, payment link, QR, deposit and the webhook check use the job's own company account. Without one, card payments are refused (400 no_payment_account) and the card buttons are hidden (card_ready).
+
+## 2026-12-15 refund rule (David: refunds count on the day they happen)
+- `GET /payments/summary` (the totals on the Payments screen, both apps) now uses `utils/money-ledger.js`: each payment at full amount on its day, each refund as a minus on its refund day. Before, it summed completed payments and ignored refunds entirely. `total_count` counts payments only. Backend ba1862b. The payments LIST is unchanged.

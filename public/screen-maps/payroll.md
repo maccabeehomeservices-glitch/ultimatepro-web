@@ -276,3 +276,9 @@
 - **also fixed:** mark-paid per-tech / per-roster filters were written `user_id = 4` (no `$`), so a one-tech pay run errored; a roster-only run no longer settles every team member's bonuses/deductions.
 - **web:** PayrollOverviewTab.jsx TechPayCard `data-testid="pay-adjustments"` (837df0b). **Android:** PayrollScreens.kt TechPayCard, `TechPaySummary.adjustments` / `PayAdjustment` (68adc2e). Backend ba1862b.
 - **tested (staging, TEST job JOB-00068, Tess Tech 40%):** $200 cash, job paid ($80), refund $50 dated 12/16: summary paid_adjustments -20, line shown, /unpaid -20, job went to holding (existing clawback). Pay run for 12/15 Tess: adjustments_settled 1, balance 0. Second refund $20: line -$8 on both apps (screenshots).
+
+### 2026-12-15 follow-up
+- Full Report balances now include the refund minus line: `GET /reports/tech/:id` and `/reports/roster/:id` `all_time_balance.unpaid`, and `GET /payroll/tech-report/:userId` `all_time_balance` (a7d45a5). The tech-report all-time query also stopped multiplying sums (one join of earnings x bonuses x deductions). Staging: Tess 49.60 on all of them and /payroll/unpaid; roster TEST Roster Offer 588 = pay card.
+- Card fee after refund tested: TEST JOB-00070, Card fee set to 3% for the test (restored to 0%), $200 card then $50 refund: Tess's cut $57.60 (fee stays $6 on the full $200; fee on the net would be $58.20). Full refund (JOB-00069): her cut is $0.
+- Test data left on staging: JOB-00068 (holding, refunds $50 on 12/16 and $20, Tess -$8 line), JOB-00069 (fully refunded card, holding), JOB-00070 (partial card refund, holding); TEST customers RefundQA, CardFeeQA, CardFeeQA2.
+- Scope: only money-collected reports moved to the refund day. Earnings/profit views (job report, pay card Sales/Earnings for a date range) still show the job's own week with the lower amount.
