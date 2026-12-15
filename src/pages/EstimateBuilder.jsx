@@ -1038,7 +1038,7 @@ export default function EstimateBuilder() {
               (Discounts on an option), Tax, then Grand Total (or "<Option> Total"). */}
           {(() => {
             const gross = sectionTotal({ ...activeSection, discounts: [] });
-            const disc = (activeSection.discounts || []).reduce((s, i) => s + Number(i.unit_price || 0) * Number(i.quantity || 1), 0);
+            const disc = (activeSection.discounts || []).reduce((s, i) => s + discountDollars(i, gross), 0);   // David's 103: % follows the lines
             const tax = appliedTax != null ? taxOfSection(activeSection) : 0;
             return (<>
               <div className="border-t border-hairline pt-3 flex items-center justify-between">
