@@ -160,7 +160,7 @@ export default function InvoiceDetail() {
   }
 
   // ── P2.40: inline line-item editing (remove + price edit), mirrors the estimate builder ──
-  function startEditItems() { setEditItems(editRowsFromInvoice()); }
+  function startEditItems() { setEditItems(fillPercentRows(editRowsFromInvoice())); }   // David's 103: % discounts current from the start
   function editRowsFromInvoice() {
     return ((invoice.line_items || invoice.items || []).map((it) => ({
       name: it.name || '',
