@@ -88,7 +88,8 @@ export default function Reports() {
   // Send Partner Report modal
   const [showSendModal, setShowSendModal] = useState(false);
   const [sendRecipient, setSendRecipient] = useState('');
-  const { user } = useAuth();
+  const { user, canDo } = useAuth();
+  const tabs = tabList.filter(t => t.id !== 'sources' || canDo('see_source_rates'));
   const [sending, setSending] = useState(false);
 
   // Build the per-job CSV from in-memory partnerReport data + summary totals
@@ -242,7 +243,7 @@ export default function Reports() {
         </div>
       </Card>
 
-      <Tabs tabs={tabList} active={activeTab} onChange={setActiveTab} />
+      <Tabs tabs={tabs} active={activeTab} onChange={setActiveTab} />
 
       <div className="mt-4">
         {/* Revenue tab */}

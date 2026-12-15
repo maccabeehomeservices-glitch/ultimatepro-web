@@ -9,7 +9,10 @@ const TABS = ['Contacts', 'Ad Channels', 'Commission'];
 const EMPTY_CONTACT = {
   name: '', company_name: '', phone: '', email: '',
   profit_allocation_pct: '', send_updates: true, send_closings: true, notes: '',
+  contact_name: '', lead_phones: '', pay_method: '', pay_details: '', auto_dispatch: false,
 };
+const PAY_LABELS = { check: 'Check', ach: 'Bank transfer (ACH)', zelle: 'Zelle', cash: 'Cash', card: 'Card', paypal: 'PayPal', venmo: 'Venmo', other: 'Other' };
+function fmtPhone(d) { const x = String(d || '').replace(/\D/g, '').slice(-10); return x.length === 10 ? `(${x.slice(0,3)}) ${x.slice(3,6)}-${x.slice(6)}` : d; }
 const EMPTY_RULE = {
   rule_type: '', job_source_id: '', ad_channel_id: '', tech_commission_pct: '', notes: '',
 };
@@ -23,6 +26,8 @@ export default function JobSources() {
   const [channels, setChannels] = useState([]);
   const [rules, setRules] = useState([]);
   const { can } = useAuth();
+  const canEdit = can('job_sources_commissions', 'full');
+  const [meta, setMeta] = useState({ pay_methods: [], can_see_rates: false });
   const [loading, setLoading] = useState(true);
 
   // Contact state
@@ -65,6 +70,7 @@ export default function JobSources() {
       setContacts(c.data || []);
       setChannels(ch.data || []);
       setRules(r.data || []);
+      sourcesApi.getMeta().then(m => setMeta(m.data || {})).catch(() => {});
     } catch {
       showMsg('Failed to load', true);
     } finally {
@@ -90,6 +96,11 @@ export default function JobSources() {
       send_updates: c.send_updates !== false,
       send_closings: c.send_closings !== false,
       notes: c.notes || '',
+      contact_name: c.contact_name || '',
+      lead_phones: (c.lead_phones || []).map(fmtPhone).join('\n'),
+      pay_method: c.pay_method || '',
+      pay_details: c.pay_details || '',
+      auto_dispatch: !!c.auto_dispatch,
     });
     setEditingContact(c);
     setShowContactForm(true);
@@ -104,11 +115,18 @@ export default function JobSources() {
         company_name: contactForm.company_name.trim() || null,
         phone: contactForm.phone.trim() || null,
         email: contactForm.email.trim() || null,
-        profit_allocation_pct: parseFloat(contactForm.profit_allocation_pct) || 0,
+        contact_name: contactForm.contact_name.trim() || null,
+        lead_phones: contactForm.lead_phones.split(/[\n,;]+/).map(x => x.trim()).filter(Boolean),
+        auto_dispatch: contactForm.auto_dispatch,
         send_updates: contactForm.send_updates,
         send_closings: contactForm.send_closings,
         notes: contactForm.notes.trim() || null,
       };
+      if (meta.can_see_rates) {
+        payload.profit_allocation_pct = parseFloat(contactForm.profit_allocation_pct) || 0;
+        payload.pay_method = contactForm.pay_method || null;
+        payload.pay_details = contactForm.pay_details.trim() || null;
+      }
       if (editingContact) {
         await sourcesApi.updateContact(editingContact.id, payload);
         showMsg('Contact updated');
@@ -325,6 +343,10 @@ export default function JobSources() {
                     <div className="flex-1 min-w-0">
                       <p className="font-semibold text-ink">{c.name}</p>
                       {c.company_name && <p className="text-sm text-muted">{c.company_name}</p>}
+                      {c.contact_name && <p className="text-sm text-muted">Contact: {c.contact_name}</p>}
+                      {(c.lead_phones || []).length > 0 && (
+                        <p className="text-sm text-muted">Leads from: {c.lead_phones.map(fmtPhone).join(', ')}</p>
+                      )}
                       {(c.phone || c.email) && (
                         <p className="text-sm text-muted">{[c.phone, c.email].filter(Boolean).join(' · ')}</p>
                       )}
@@ -333,8 +355,18 @@ export default function JobSources() {
                           {c.profit_allocation_pct}% profit allocation
                         </span>
                       )}
+                      {c.pay_method && (
+                        <span className="inline-block mt-1 ml-1 text-xs bg-background text-muted border border-hairline px-2 py-0.5 rounded-full font-medium">
+                          Paid by {PAY_LABELS[c.pay_method] || c.pay_method}
+                        </span>
+                      )}
+                      {c.auto_dispatch && (
+                        <span className="inline-block mt-1 ml-1 text-xs bg-blue-50 text-blue px-2 py-0.5 rounded-full font-medium">
+                          Auto dispatch
+                        </span>
+                      )}
                     </div>
-                    <div className="flex gap-1 shrink-0">
+                    {canEdit && <div className="flex gap-1 shrink-0">
                       <button
                         onClick={() => openEditContact(c)}
                         className="p-2 text-muted hover:text-blue hover:bg-blue-50 rounded-lg min-h-[44px] min-w-[44px] flex items-center justify-center"
@@ -347,7 +379,7 @@ export default function JobSources() {
                       >
                         🗑️
                       </button>
-                    </div>
+                    </div>}
                   </div>
                 </div>
               ))}
@@ -529,6 +561,15 @@ export default function JobSources() {
                   onChange={e => setContactForm(f => ({ ...f, company_name: e.target.value }))}
                 />
               </div>
+              <div>
+                <label className="block text-xs font-semibold text-ink mb-1">Contact person</label>
+                <input
+                  className="w-full border border-hairline rounded-xl px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-blue"
+                  placeholder="Who you deal with there (optional)"
+                  value={contactForm.contact_name}
+                  onChange={e => setContactForm(f => ({ ...f, contact_name: e.target.value }))}
+                />
+              </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-ink mb-1">Phone</label>
@@ -552,7 +593,29 @@ export default function JobSources() {
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-ink mb-1">Profit Allocation %</label>
+                <label className="block text-xs font-semibold text-ink mb-1">Numbers they send leads from</label>
+                <textarea
+                  className="w-full border border-hairline rounded-xl px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-blue"
+                  rows={2}
+                  placeholder="One phone number per line"
+                  value={contactForm.lead_phones}
+                  onChange={e => setContactForm(f => ({ ...f, lead_phones: e.target.value }))}
+                />
+                <p className="text-xs text-muted mt-1">A text from one of these numbers to your business line becomes a new job with this source.</p>
+              </div>
+              <div className="flex items-center justify-between py-1">
+                <div>
+                  <label className="text-sm font-medium text-ink">Auto dispatch their leads</label>
+                  <p className="text-xs text-muted">Offers the job to your auto dispatch list right away.</p>
+                </div>
+                <Toggle
+                  on={contactForm.auto_dispatch}
+                  onChange={() => setContactForm(f => ({ ...f, auto_dispatch: !f.auto_dispatch }))}
+                />
+              </div>
+              {meta.can_see_rates && (<>
+              <div>
+                <label className="block text-xs font-semibold text-ink mb-1">Their rate (Profit Allocation %)</label>
                 <input
                   type="number"
                   step="0.1"
@@ -565,6 +628,29 @@ export default function JobSources() {
                 />
                 <p className="text-xs text-muted mt-1">% of job net given to this contact</p>
               </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-ink mb-1">How we pay them</label>
+                  <select
+                    className="w-full border border-hairline rounded-xl px-4 py-3 text-base bg-card focus:outline-none focus:ring-2 focus:ring-blue"
+                    value={contactForm.pay_method}
+                    onChange={e => setContactForm(f => ({ ...f, pay_method: e.target.value }))}
+                  >
+                    <option value="">Not set</option>
+                    {(meta.pay_methods || []).map(m => <option key={m} value={m}>{PAY_LABELS[m] || m}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-ink mb-1">Pay details</label>
+                  <input
+                    className="w-full border border-hairline rounded-xl px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-blue"
+                    placeholder="e.g. Zelle email, check address"
+                    value={contactForm.pay_details}
+                    onChange={e => setContactForm(f => ({ ...f, pay_details: e.target.value }))}
+                  />
+                </div>
+              </div>
+              </>)}
               <div className="flex items-center justify-between py-1">
                 <label className="text-sm font-medium text-ink">Send status updates</label>
                 <Toggle

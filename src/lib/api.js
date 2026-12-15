@@ -635,6 +635,9 @@ export const sourcesApi = {
   getContacts: () =>
     api.get('/sources/contacts'),
 
+  getMeta: () =>
+    api.get('/sources/meta'),
+
   createContact: (data) =>
     api.post('/sources/contacts', data),
 

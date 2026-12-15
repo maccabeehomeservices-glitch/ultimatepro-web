@@ -6,6 +6,7 @@ import { reportsApi, formatMoney } from '../lib/api';
 import { Card, LoadingSpinner, EmptyState, Avatar, Button } from '../components/ui';
 import { useSnackbar } from '../components/ui/Snackbar';
 import SendReportModal from '../components/SendReportModal';
+import { useAuth } from '../hooks/useAuth';
 import ExportReportMenu from '../components/ExportReportMenu';
 import { buildPeriods, PERIOD_CHIPS } from '../lib/reportPeriods';
 
@@ -49,6 +50,7 @@ export default function SourceReport() {
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(true);
   const [sendOpen, setSendOpen] = useState(false);
+  const { canDo } = useAuth();
 
   useEffect(() => {
     let cancelled = false;
@@ -102,10 +104,12 @@ export default function SourceReport() {
         </div>
         <div className="flex gap-2 flex-wrap">
           <ExportReportMenu actorType="source" actorId={sourceId} period={period} />
-          <Button onClick={() => setSendOpen(true)}>
-            <UpSend size={16} />
-            Send Report
-          </Button>
+          {canDo('settle_sources') && (
+            <Button onClick={() => setSendOpen(true)}>
+              <UpSend size={16} />
+              Send Report
+            </Button>
+          )}
         </div>
       </div>
 
