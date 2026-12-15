@@ -721,3 +721,6 @@ Each action carries: label · section · actors · purpose · visibility · prec
 
 ## 2026-12-13 David's 76
 - Photos: Before / After columns like Android, each photo square with a delete X, and two framed buttons under them: Camera (capture=environment) and Gallery.
+
+## 2026-12-15 David's 111: hide a photo from the customer portal
+- Each Before/After photo has a small tag at the bottom left: **Portal** (shows on the customer portal) or **Hidden** (red, photo dimmed on web). Tap to switch. `POST /jobs/:id/photos/portal {photo_url, hidden}` → `jobs.portal_hidden_photos`. The portal's Service History shows each completed/holding job's photos minus hidden ones. Web + Android. VERIFIED staging (JOB-00071: portal 1 photo → hide → 0 → show → 1; Android tag toggles).

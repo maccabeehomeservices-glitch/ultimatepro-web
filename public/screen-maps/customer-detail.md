@@ -258,3 +258,14 @@
 
 ## 2026-12-13 Estimates tab
 - Option (Good/Better/Best) estimates show each option's own total on their own line (David's 63), same as Android, which uses the same row as the Estimates list.
+
+## 2026-12-15 David's 110: Billing Agreement card (staging)
+### `customer-detail.billing-agreement`
+- **label:** Billing Agreement: Set Up / New Agreement, Edit, Send, Resend, Copy Link, View, Void; Balance + Past due
+- **actors:** owner, office (changes need customers:full)
+- **visibility:** always on the Details list (web: below Memberships; Android: above Customer Portal).
+- **route_chain:** `GET /billing-agreements/customer/:id` (agreements, active, balance) and `/billing-agreements/meta`; Set Up → `POST /billing-agreements` (draft from the company's text, Net 30, Card + Check) → edit dialog; Save → `PUT /billing-agreements/:id` (drafts only; 409 after send); Delete → `DELETE`; Send → dialog with Email (prefilled with the customer email) → `POST /:id/send {email}` or Copy Link → `{send_email:false}` (link to clipboard); View (sent/signed) shows the frozen text, Void → `POST /:id/void` (confirm), Open Page → the public sign page.
+- **editable:** payment terms (Due on receipt, Net 15/30/45/60/90 or custom days), payment method chips, late fee text, the whole agreement text. Placeholders {{company}} {{customer}} {{date}} {{terms}} {{payment_methods}} {{late_fee}} fill in when sent; after sending the text is frozen.
+- **side_effects:** signing (customer, /sign/agreement/:token) makes the customer commercial, sets invoice terms/due dates, and turns on reminders (3 days before, due day, every 7 days overdue).
+- **parity:** MATCH (web BillingAgreementCard.jsx; Android ui/customers/BillingAgreement.kt).
+- **VERIFIED staging:** web (Playwright 390px) and Android emulator: New Agreement → edit text → Save → Draft → Send → Copy Link → Waiting for signature → View → Void. TEST BizAccount QA.

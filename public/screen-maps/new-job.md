@@ -248,3 +248,8 @@ The form's **fields** are inventoried at the bottom (they don't each call a rout
 - Removed: the web phone-match auto-attach ("Matched by phone") and the 2-option "Possible Existing Customer" modal. Paste Ticket icon button has aria-label "Paste Ticket" (icon only below 640px).
 - VERIFIED on staging (Playwright, TEST customers): Dashboard paste phone match → Returning (JOB-00054); in-form spoken name match → Go-Back → linked JOB-00053 (JOB-00055); close then Save reopens → Follow-Up → Skip (JOB-00056); name match + new phone → Create New (JOB-00057, new customer 5550009494); Cancel clears; 375px layout fits. Android emulator (staging build) same prompt and Returning save (JOB-00058).
 - Not changed: Android's save-time phone check for a MANUALLY typed phone (`checkDuplicateByPhone`) has no web twin yet.
+
+## 2026-12-15 David's 110: past-due warning
+- When the chosen customer has a signed billing agreement and a past-due balance, an amber note shows under the customer: "Past due: $X on N invoice(s). You can still book this job." It never blocks saving. New jobs only. `GET /billing-agreements/customer/:id`.
+- Android: the customer screen's New Job now opens the form with that customer filled in (name, phone, email, address), same as web's customer "+". Route `jobs/new?customer={id}`. Saving attaches to the same customer (VERIFIED JOB-00072).
+- VERIFIED staging web + Android emulator (TEST BizAccount QA, INV-00076 due 2026-11-20).
