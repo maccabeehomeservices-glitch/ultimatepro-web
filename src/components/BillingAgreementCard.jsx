@@ -4,12 +4,16 @@ import { useEffect, useState, useCallback } from 'react';
 import api, { formatMoney, formatDate } from '../lib/api';
 import { Card, Button, Modal, Input, Select } from './ui';
 import { useSnackbar } from './ui/Snackbar';
+import { useAuth } from '../hooks/useAuth';
 
 const TERMS = [0, 15, 30, 45, 60, 90];
 const termsLabel = (d) => (Number(d) === 0 ? 'Due on receipt' : `Net ${d}`);
 
 export default function BillingAgreementCard({ customerId, customerEmail }) {
   const { showSnack } = useSnackbar();
+  const { can } = useAuth();
+  const canEdit = can('customers', 'full');
+  const [confirmVoid, setConfirmVoid] = useState(null);
   const [data, setData] = useState(null);
   const [meta, setMeta] = useState(null);
   const [edit, setEdit] = useState(null);     // draft being edited
@@ -79,9 +83,8 @@ export default function BillingAgreementCard({ customerId, customerEmail }) {
   }
 
   async function voidAg(ag) {
-    if (!window.confirm('Void this agreement? Its terms and reminders stop.')) return;
     setBusy(true);
-    try { await api.post(`/billing-agreements/${ag.id}/void`); setView(null); load(); showSnack('Agreement voided', 'success'); }
+    try { await api.post(`/billing-agreements/${ag.id}/void`); setConfirmVoid(null); setView(null); load(); showSnack('Agreement voided', 'success'); }
     catch (e) { err(e, 'Could not void the agreement'); } finally { setBusy(false); }
   }
 
@@ -101,7 +104,7 @@ export default function BillingAgreementCard({ customerId, customerEmail }) {
     <Card className="mb-4">
       <div className="flex items-center justify-between mb-2">
         <p className="text-xs text-muted font-medium uppercase">Billing Agreement</p>
-        {!draft && !sent && (
+        {canEdit && !draft && !sent && (
           <Button variant="ghost" onClick={createDraft} disabled={busy}>{active ? 'New Agreement' : 'Set Up'}</Button>
         )}
       </div>
@@ -124,13 +127,13 @@ export default function BillingAgreementCard({ customerId, customerEmail }) {
           <p className="text-muted">{sent.terms_label}</p>
           <div className="flex gap-2 flex-wrap pt-1">
             <Button variant="outlined" onClick={() => setView(sent)}>View</Button>
-            <Button variant="ghost" onClick={() => { setSendFor(sent); setSendEmail(sent.sent_to || customerEmail || ''); }}>Resend</Button>
+            {canEdit && <Button variant="ghost" onClick={() => { setSendFor(sent); setSendEmail(sent.sent_to || customerEmail || ''); }}>Resend</Button>}
             {sent.sign_url && <Button variant="ghost" onClick={() => copyLink(sent.sign_url)}>Copy Link</Button>}
           </div>
         </div>
       )}
 
-      {draft && (
+      {draft && canEdit && (
         <div className="text-sm text-ink mt-2 space-y-1">
           <p><span className="font-semibold text-muted">Draft</span> · {draft.terms_label}</p>
           <div className="flex gap-2 flex-wrap pt-1">
@@ -202,7 +205,7 @@ export default function BillingAgreementCard({ customerId, customerEmail }) {
       {/* View sent/signed */}
       <Modal isOpen={!!view} onClose={() => setView(null)} title="Billing Agreement" size="lg"
         footer={<div className="flex gap-2 flex-wrap justify-end">
-          <Button variant="ghost-danger" onClick={() => voidAg(view)} disabled={busy}>Void</Button>
+          {canEdit && <Button variant="ghost-danger" onClick={() => setConfirmVoid(view)} disabled={busy}>Void</Button>}
           {view?.sign_url && <a href={view.sign_url} target="_blank" rel="noopener noreferrer"
             className="inline-flex items-center justify-center min-h-[44px] px-3 rounded-[11px] border border-hairline text-[15px] font-medium text-pearl-ink">Open Page</a>}
         </div>}>
@@ -213,6 +216,14 @@ export default function BillingAgreementCard({ customerId, customerEmail }) {
             <pre className="whitespace-pre-wrap font-sans text-sm text-ink bg-background rounded-xl p-3 max-h-[50vh] overflow-auto">{view.preview || view.body}</pre>
           </div>
         )}
+      </Modal>
+
+      <Modal isOpen={!!confirmVoid} onClose={() => setConfirmVoid(null)} title="Void this agreement?" size="sm"
+        footer={<div className="flex gap-2 justify-end">
+          <Button variant="outlined" onClick={() => setConfirmVoid(null)}>Cancel</Button>
+          <Button variant="danger" onClick={() => voidAg(confirmVoid)} disabled={busy}>Void</Button>
+        </div>}>
+        <p className="text-sm text-ink">Its terms and reminders stop. To bill on terms again, make a new agreement.</p>
       </Modal>
     </Card>
   );
