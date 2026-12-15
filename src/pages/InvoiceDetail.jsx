@@ -25,6 +25,17 @@ function formatCurrency(v) {
   return '$' + Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
+// David's 103e: how the money was given back (a record only; nothing is sent to a processor).
+const REFUND_METHODS = [
+  { value: 'cash', label: 'Cash' },
+  { value: 'check', label: 'Check' },
+  { value: 'zelle', label: 'Zelle' },
+  { value: 'card', label: 'Card (outside processor)' },
+  { value: 'scanpay', label: 'ScanPay (refunded in ScanPay)' },
+  { value: 'other', label: 'Other' },
+];
+const refundMethodLabel = (m) => (REFUND_METHODS.find(o => o.value === m)?.label || m || '').replace(/ \(.*\)$/, '');
+
 function formatDate(d) {
   if (!d) return '';
   try { return format(new Date(d), 'MMM d, yyyy'); } catch { return d; }
@@ -46,12 +57,13 @@ export default function InvoiceDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { showSnack } = useSnackbar();
-  const { can } = useAuth();
+  const { can, canDo } = useAuth();
   const { methods: PAY_METHODS_ALL, options: PAY_OPTIONS, cardReady } = usePaymentMethods();   // David's 91 + own card account
   const { data, loading, refetch } = useGet(`/invoices/${id}`);
   const { mutate, loading: acting } = useMutation();
   const [paymentModal, setPaymentModal] = useState(false);
   const [paymentForm, setPaymentForm] = useState({ amount: '', method: 'cash', notes: '' });
+  const [refundForm, setRefundForm] = useState(null);   // David's 103e: { amount, method, date, note }
   const [overpayWarn, setOverpayWarn] = useState(null);   // P2.27 #3 overpayment confirm
   const [stopModal, setStopModal] = useState(false);
   const [resumeModal, setResumeModal] = useState(false);
@@ -142,6 +154,23 @@ export default function InvoiceDetail() {
         return;
       }
       showSnack('Failed to record payment', 'error');
+    }
+  }
+
+  // David's 103e: Record refund (cash, check, Zelle, outside card processor, ScanPay done in ScanPay).
+  async function handleRefund() {
+    try {
+      await mutate('post', `/invoices/${id}/refund`, {
+        amount: Number(refundForm.amount),
+        method: refundForm.method,
+        refunded_at: refundForm.date ? new Date(`${refundForm.date}T12:00:00`).toISOString() : undefined,
+        note: refundForm.note || undefined,
+      });
+      showSnack('Refund recorded', 'success');
+      setRefundForm(null);
+      refetch();
+    } catch (err) {
+      showSnack(err?.response?.data?.error || 'Failed to record refund', 'error');
     }
   }
 
@@ -584,6 +613,9 @@ export default function InvoiceDetail() {
 
   const lineItems = invoice.line_items || invoice.items || [];
   const payments = invoice.payments || [];
+  const refunds = invoice.refunds || [];
+  const paidNet = Number(invoice.amount_paid) || 0;
+  const creditDue = Math.max(0, Math.round((paidNet - (Number(invoice.total) || 0)) * 100) / 100);
   const isPaid = invoice.status === 'paid';
   const isPartiallyPaid = invoice.status === 'partial' || invoice.status === 'partially_paid';
   const hasFollowup = invoice.followup_count != null;
@@ -882,9 +914,19 @@ export default function InvoiceDetail() {
       )}
 
       {/* Payment History */}
-      {payments.length > 0 && (
+      {(payments.length > 0 || refunds.length > 0) && (
         <Card className="mb-4">
           <p className="text-xs text-muted uppercase font-medium mb-3">Payment History</p>
+          {/* David's 103e: recorded refunds, as minus lines */}
+          {refunds.map((r) => (
+            <div key={r.id} className="flex items-center justify-between py-2 border-b border-hairline last:border-0">
+              <div>
+                <p className="text-sm font-medium text-ink">Refund, {refundMethodLabel(r.method)}</p>
+                <p className="text-xs text-muted">{formatDate(r.refunded_at)}{r.note ? ` · ${r.note}` : ''}</p>
+              </div>
+              <p className="font-semibold text-red-600">-{formatCurrency(r.amount)}</p>
+            </div>
+          ))}
           {payments.map((p, i) => (
             <div key={i} className="flex items-center justify-between py-2 border-b border-hairline last:border-0">
               <div>
@@ -994,6 +1036,14 @@ export default function InvoiceDetail() {
       </div>
       )}
 
+      {paidNet > 0 && can('payments_refunds', 'edit_self') && canDo('refunds') && (
+        <div className="mb-4">
+          <Button variant="outlined" onClick={() => setRefundForm({ amount: creditDue > 0 ? creditDue.toFixed(2) : '', method: 'cash', date: format(new Date(), 'yyyy-MM-dd'), note: '' })} className="w-full">
+            Record Refund
+          </Button>
+        </div>
+      )}
+
       {invoice.status !== 'void' && !isPaid && !isPartiallyPaid && !(Number(invoice.amount_paid) > 0) && can('estimates_invoices', 'full') && (
         <div className="mb-4">
           <Button variant="outlined" onClick={() => setShowDeleteInvoice(true)} className="w-full text-red-600 border-red-300 hover:bg-red-50">
@@ -1078,6 +1128,51 @@ export default function InvoiceDetail() {
             placeholder="Check #1234..."
           />
         </div>
+      </Modal>
+
+      {/* Record Refund Modal (David's 103e) */}
+      <Modal
+        isOpen={!!refundForm}
+        onClose={() => setRefundForm(null)}
+        title="Record Refund"
+        footer={
+          <>
+            <Button variant="outlined" onClick={() => setRefundForm(null)}>Cancel</Button>
+            <Button loading={acting} disabled={!(Number(refundForm?.amount) > 0) || Number(refundForm?.amount) > paidNet + 0.004} onClick={() => handleRefund()}>Record Refund</Button>
+          </>
+        }
+      >
+        {refundForm && (
+        <div className="space-y-4">
+          <p className="text-sm text-ink">Records money you gave back to the customer. It does not send money; do the refund in cash, Zelle, your card processor or the ScanPay account first.</p>
+          {creditDue > 0 && <p className="text-sm text-orange-600">Customer credit: {formatCurrency(creditDue)}</p>}
+          <Input
+            label={`Amount (up to ${formatCurrency(paidNet)})`}
+            type="number"
+            value={refundForm.amount}
+            onChange={e => setRefundForm(p => ({ ...p, amount: e.target.value }))}
+            placeholder="0.00"
+          />
+          <Select
+            label="How it was refunded"
+            value={refundForm.method}
+            onChange={e => setRefundForm(p => ({ ...p, method: e.target.value }))}
+            options={REFUND_METHODS}
+          />
+          <Input
+            label="Date"
+            type="date"
+            value={refundForm.date}
+            onChange={e => setRefundForm(p => ({ ...p, date: e.target.value }))}
+          />
+          <Input
+            label="Note (optional)"
+            value={refundForm.note}
+            onChange={e => setRefundForm(p => ({ ...p, note: e.target.value }))}
+            placeholder="Reason or reference"
+          />
+        </div>
+        )}
       </Modal>
 
       {/* Signature Modal */}
