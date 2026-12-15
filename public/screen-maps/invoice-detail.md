@@ -166,6 +166,18 @@
 - **status:** OK (QA#30 fixed in code 2026-12-04, not yet deployed; was BROKEN). Earlier: BROKEN (2026-12-04, QA#30)
 - **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#30 fixed in code 2026-12-04 (not yet deployed): web Edit items keeps tax_rate, taxable, sku, image, pricebook link, discount and unit; not tested: needs a save on staging. **QA#30 (OPEN, HIGH):** web `saveEditItems` sends only name/description/quantity/unit_price/item_type/total (InvoiceDetail.jsx:158-168). B `calcTotals` reads `tax_rate` per line (invoices.js:49-62), so tax resets to $0, and sku, photo and pricebook link are lost. Std: Android (`EditItem.toApiMap`, InvoiceScreens.kt:598-610 keeps taxable/tax_rate/image_url/pricebook_id; still drops sku and discount_pct). Earlier note: P2.40 (2026-07-11): real-surface proven: web browser (recompute+persist + money-guard block + re-sign modal) + Android emulator (recompute+persist + money-guard snackbar).
 
+### `invoice-detail.delete-invoice` (David's 103c)
+- **label:** Delete Invoice (red, with a "Delete Invoice" confirm: "Delete INV-x? This cannot be undone. Its estimate can be converted to a new invoice.")
+- **section:** actions
+- **actors:** owner, admin (estimates_invoices full)
+- **purpose:** Remove a whole unpaid invoice, so an edited estimate can be converted again into a fresh invoice.
+- **visibility:** both: not paid, not partly paid, not void, amount paid 0.
+- **route_chain:** `DELETE /invoices/:id`
+- **side_effects:** server refuses (409) paid / partly paid / void, any money on it, or any payment record. In one transaction it frees the estimates on it (clears `needs_reconvert`, `reconvert_prev_items`, `merged_into_invoice_id`) and deletes the invoice. Before 103c the route was draft-only and no screen called it.
+- **end_state:** web goes to its estimate (or the job); Android goes back.
+- **parity:** MATCH.
+- **status:** WORKING (2026-12-14, staging): web deleted INV-00063 then EST-00070 converted to INV-00066; Android deleted INV-00064 then EST-00071 converted to INV-00067 (both $282.50, one invoice per job). Paid INV-00061 shows no Delete button. The server refusal on a paid invoice was not called live (checked in code).
+
 ### `invoice-detail.followup-stop-resume`
 - **label:** Stop Reminders / Resume Reminders
 - **section:** follow-up card
