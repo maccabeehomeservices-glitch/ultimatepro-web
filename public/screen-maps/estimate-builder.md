@@ -16,7 +16,7 @@
 | `route_web` | `/estimates/:id` → `EstimateDetail` (EstimateDetail.jsx, 758 lines); builder `/estimates/new` & `/estimates/:id/edit` → `EstimateBuilder` |
 | `primary_actors` | office, owner, tech |
 | `purpose` | Author and close an estimate: review line items (or Good/Better/Best tiers), send it for signature, capture a signature, collect a deposit, then convert it to an invoice. Web does the actions inline (modals + a 10s poll while waiting for a remote signature); Android routes sign / send / present-tiers / deposit to dedicated screens. |
-| `last_verified` | 2026-12-04 · QA#1-57 fixes in code (not deployed): fixed: QA#4 (not tested on Android yet (emulator sign-in pending)), QA#13 (not tested on Android yet (emulator sign-in pending)), QA#28 (tested on web), QA#31 (web build OK, not click-tested yet); still open: QA#6 (awaiting David's decision). Prior: 2026-12-04 · re-verified vs staging code (QA pass). Added QA#4, 6, 13, 28, 31, 58, 59, 60, 61, 63, 107, 110, 111 and QA#KEEPADD (all OPEN). Downgraded send-for-signature, get-signature, present-gbb, convert-to-invoice, collect-deposit, deposit-settings, edit to PARTIAL. Builder save payload now read. Prior: 2026-06-07 · Web estimate fixes (2645a04): **Attach Photo** now uses the 2-step (upload to `/uploads` → POST `{url}` to add-photo): was a raw multipart file → 400; **Present GBB** now presents selectable tiers → `select-tier {tier_id}` (sets the estimate total) → sign: was mis-wired to the signature modal (signed with an unset total). Both mirror the backend contract + Android. Prior: 2026-05-31 Phase 0 [SIG] fix, f942dcf. |
+| `last_verified` | 2026-12-14 · item 103: edit drops the signature, convert offers Replace on the estimate's own invoice (convert-to-invoice, edit rewritten). Prior: 2026-12-04 · QA#1-57 fixes in code (not deployed): fixed: QA#4 (not tested on Android yet (emulator sign-in pending)), QA#13 (not tested on Android yet (emulator sign-in pending)), QA#28 (tested on web), QA#31 (web build OK, not click-tested yet); still open: QA#6 (awaiting David's decision). Prior: 2026-12-04 · re-verified vs staging code (QA pass). Added QA#4, 6, 13, 28, 31, 58, 59, 60, 61, 63, 107, 110, 111 and QA#KEEPADD (all OPEN). Downgraded send-for-signature, get-signature, present-gbb, convert-to-invoice, collect-deposit, deposit-settings, edit to PARTIAL. Builder save payload now read. Prior: 2026-06-07 · Web estimate fixes (2645a04): **Attach Photo** now uses the 2-step (upload to `/uploads` → POST `{url}` to add-photo): was a raw multipart file → 400; **Present GBB** now presents selectable tiers → `select-tier {tier_id}` (sets the estimate total) → sign: was mis-wired to the signature modal (signed with an unset total). Both mirror the backend contract + Android. Prior: 2026-05-31 Phase 0 [SIG] fix, f942dcf. |
 
 ### load_sequence
 `GET /estimates/:id` returns the estimate + flattened `cust_*`. For GBB estimates the web detail also pulls `GET /estimates/:id/tiers`. While `status === 'sent'`, web polls `refetch()` every **10 s** to catch a remote signature.
@@ -119,17 +119,17 @@
 - **section:** actions
 - **actors:** office, owner
 - **purpose:** Turn a signed estimate into an invoice.
-- **visibility:** web: when `isSigned`. Android: non-GBB row button.
-- **precondition:** Signed estimate (web), else available on the row.
-- **confirm:** web: a post-signature "Add to Invoice?" prompt, plus a "Keep & Add / Replace" modal when the job already has an invoice with items.
-- **route_chain:** `POST /estimates/:id/convert-to-invoice`
-- **request_body:** none
-- **side_effects:** creates an invoice from the estimate; web optionally merges existing job-invoice items (`PUT /invoices/:id` with `[...new, ...old]`).
-- **end_state:** Navigate to the new/updated invoice.
-- **failure_modes:** none observed.
-- **parity:** PARTIAL, same endpoint; web adds a keep/replace merge step, Android just converts (`vm.convert`).
-- **status:** PARTIAL (2026-12-04, QA#63, QA#KEEPADD)
-- **status_note:** Web's convert is also auto-offered right after a (would-be) successful signature. **QA#63 (OPEN, needs a ruling):** web only when signed (`showConvert = isSigned`, EstimateDetail.jsx:424); Android also for unsigned; B allows both. **QA#KEEPADD (OPEN, same on both):** "Keep & Add" copies the job's existing invoice items into the NEW invoice (`PUT /invoices/:newId` with `[...new, ...old]`, EstimateDetail.jsx:348-364; Android EstimateScreens.kt about :1762) and leaves the old invoice open: likely double billing.
+- **visibility:** web: when signed (`customer_signature` or `signature_url`). Android: when `isSigned`, plus the "Add to Invoice?" prompt right after signing.
+- **precondition:** Signed estimate (backend refuses unsigned).
+- **confirm:** `GET /estimates/:id/convert-options` first. If it returns an `open_invoice`, a pop-up: (a) job has another unpaid invoice (David's 75): Cancel / Replace / Keep & Add; (b) `own_invoice: true` (David's 103: this estimate was edited after it was converted): title "This estimate is already an invoice", Cancel / Replace only. Replace is disabled when money was collected or the invoice is closed.
+- **route_chain:** `POST /estimates/:id/convert-to-invoice` with `{}` (new invoice) or `{ mode: keep_add | replace, invoice_id }`.
+- **request_body:** see route_chain.
+- **side_effects:** new invoice (estimate's items, discount rows, tax), or the chosen invoice's items replaced / added to. Own-invoice Replace copies the estimate's Add tax choice and discount to the invoice, clears its signature, clears `needs_reconvert`.
+- **end_state:** Navigate to the invoice (web); Android returns to the job after the sign-then-convert path.
+- **failure_modes:** 409 when an edited estimate's convert comes with no mode or keep_add ("Choose Replace..."); 409 when its items were merged into another estimate's invoice (change that invoice directly). A repeat convert returns the same invoice (no duplicates).
+- **parity:** MATCH (server decides; both clients show the same pop-up text).
+- **status:** WORKING (2026-12-14, item 103: tested on staging web 390px and Android emulator)
+- **status_note:** Item 103 test: EST-00070 (web) and EST-00071 (Android): sign, convert, edit out a $50 part, re-sign, Replace. The invoice went from $332.50 to $282.50, still one invoice. A percentage discount is saved as fixed dollars ("Discount (5%)" -$17.50) and does not resize when items change (open question for David).
 
 ### `estimate-builder.collect-deposit`
 - **label:** Collect Deposit
@@ -178,21 +178,21 @@
 - **status:** PARTIAL (2026-12-04, QA#107)
 - **status_note:** QA#107 (OPEN): Android edits the deposit on the detail screen; web only in the builder. Std: Android.
 ### `estimate-builder.edit`
-- **label:** Edit Estimate
+- **label:** Edit Estimate (web button; Android pencil)
 - **section:** actions
 - **actors:** office, owner
 - **purpose:** Open the builder to change the estimate.
 - **visibility:** always (both).
 - **precondition:** n/a
-- **confirm:** Android shows a "Editing will require a new signature. Continue?" dialog when the estimate is already signed; web navigates directly.
-- **route_chain:** none (navigate to builder) → builder saves via `POST /estimates` / `PUT /estimates/:id` (**UNVERIFIED** body).
-- **request_body:** UNVERIFIED (builder not deep-read)
-- **side_effects:** `navigate`
-- **end_state:** Builder open.
+- **confirm:** both: "Editing will require a new signature. Continue?" when the estimate is signed.
+- **route_chain:** builder Save → `PUT /estimates/:id` (then `PUT /estimates/:id/tax`, deposit settings).
+- **request_body:** `{ title, notes, terms, line_items, ... }`
+- **side_effects:** David's 103: if the estimate was signed and the items, total or terms changed, the backend clears the signature (`customer_signature`, `signature_url`, name, date, ip, `approved_at`), sets status back to `sent` (if it was sent) or `draft`, and returns `requires_resign: true`. If it was already converted, `needs_reconvert = true` so Convert offers Replace on that invoice. A save with no change keeps the signature.
+- **end_state:** Detail shows Get Signature / Send for Signature again; Convert is hidden until re-signed.
 - **failure_modes:** none observed.
-- **parity:** PARTIAL, Android guards a signed estimate with a re-sign warning; web does not.
-- **status:** PARTIAL (2026-12-04, QA#107)
-- **status_note:** Builder save payload is UNVERIFIED this pass (read 2026-12-04, see QA#31). **QA#107 (OPEN):** web edits a signed estimate with no confirm (EstimateDetail.jsx:653). Std: Android.
+- **parity:** MATCH.
+- **status:** WORKING (2026-12-14, item 103: tested web + Android)
+- **status_note:** Before 103 the save kept the old signature and Approved status, and Convert answered "already converted" with the old invoice.
 
 ### `estimate-builder.qa58-android-edit-no-job`
 - **label:** Edit with no job (Android)
@@ -335,6 +335,7 @@
 ## 2026-12-11 batch (G4)
 - **QA#110 FIXED (server):** GET /estimates?status=signed = customer signed (customer_signature_date or customer_signature), since signed estimates are stored approved. VERIFIED: 23 rows, all signed.
 - **QA#107 FIXED (web):** Edit Estimate on a signed estimate asks "Editing will require a new signature. Continue?" (Android words); Get Signature already hidden once signed (VERIFIED 0 on EST-00032). Deposit card on the detail with Edit (draft/sent, unsigned) opening Deposit Settings: Require Deposit, Fixed $ / Percentage %, amount, "= $X deposit" preview, PUT /estimates/:id/deposit-settings (Android DepositSettingsDialog). VERIFIED on EST-00027 (25% = $75.00 saved, then restored to none).
+- **Item 103 FIXED (2026-12-14, staging):** editing a signed estimate drops the signature and Approved status (back to sent/draft, Get Signature shows); Convert on an estimate that is already an invoice offers Replace only (Keep & Add would bill twice). Backend ce5c9a5, web e6cc54b + 369e9cf, Android 8cf630e. Tested web (EST-00070) and Android (EST-00071).
 - **QA#111 PARKED (David):** which total to show on a GBB estimate before a tier is picked (web shows each tier card total, Android the first tier). Needs his call.
 - **QA#60:** still not tested live (no GBB estimate on staging).
 
