@@ -25,7 +25,7 @@
 2. `GET /jobs/:id/parts`
 3. `GET /invoices?job_id=&limit=1`
 4. `GET /estimates?job_id=`
-5. (Messages tab) `GET /sms/job/:id/messages`
+5. (Messages tab) `GET /sms/job/:id/messages` (David's 105, 2026-12-15: web inline box has a mic and 16px text and scrolls into view on focus; Android Open Conversation goes to the SMS thread, see sms-thread.composer-layout-mic)
 6. (History expand) `GET /customers/:customer_id/history?exclude_job_id=`
 
 **Android** (`loadJob` on RESUME, exact calls in JobViewModel, not yet read):

@@ -67,6 +67,12 @@ Both surfaces: `GET /sms/conversations/:id/messages` with the `conversation_id` 
 - **status_note:** Body key `message` matches the backend (`const { message } = req.body`) on both surfaces.
 - **qa_2026-12-04:** spot-check: still OK, body `{ message }` on both. Note: B gates send with `requirePermission('jobs','full')` (sms.js:180), so a CSR without jobs:full can't reply. Not a QA item; flagged for the lead.
 
+### `sms-thread.composer-layout-mic` (David's 105)
+- **label:** message box + mic (Speak your message) + send
+- **visibility:** both apps.
+- **what changed (2026-12-15, staging):** Android: the box sat under the phone's navigation buttons and the keyboard covered it; the bottom bar now pads for the navigation bar and the keyboard (rides up with it). Web on a phone: the thread was a full screen tall inside the layout, so the box was under the bottom menu; it now fits between the top bar and the bottom menu and follows the visible area when the keyboard opens; input text 16px (no iOS zoom). Mic = device speech to text (same MicButton as item 80), words added to the box, nothing sent until Send.
+- **tested:** Android emulator +15550001111 thread: box above the nav bar, above the keyboard when typing, mic shown. Web 390x844: box ends at 776px, bottom menu starts at 788px, mic shown; smaller visible area (390x480) keeps the box on screen. Real phone keyboard on web not tested (headless browser has none). Nothing was sent.
+
 ### `sms-thread.mark-read`
 - **label:** Mark conversation read
 - **section:** thread
