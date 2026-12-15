@@ -23,6 +23,39 @@ const PERIODS = [{ v: 'weekly', l: 'Weekly' }, { v: 'biweekly', l: 'Every 2 week
 const num = (v) => (v === '' || v == null ? null : Number(v));
 const str = (v) => (v == null ? '' : String(Number(v)));
 
+// Shared with the team member profile (David's one profile per person): the same form and the
+// same route, so pay is set in one place whichever screen opens it.
+export function payFormFrom(t = {}) {
+  return {
+    worker_type: t.worker_type || 'employee',
+    pay_type: t.pay_type || ({ combination: 'hourly_commission', hourly: 'hourly' }[t.pay_model]) || (Number(t.hourly_rate) > 0 && !Number(t.commission_pct) ? 'hourly' : 'commission'),
+    base_salary: str(t.base_salary),
+    pay_period: t.pay_period || 'monthly',
+    deduct_parts: t.deduct_parts !== false,
+    deduct_fees: t.deduct_fees !== false,
+    split_tax: t.split_tax || 'company',
+    hourly_rate: str(t.hourly_rate),
+    commission_pct: str(t.commission_pct),
+    sub_pct: str(t.sub_pct),
+    reimbursement_note: t.reimbursement_note || '',
+  };
+}
+export function payPayload(form) {
+  return {
+    worker_type: form.worker_type,
+    pay_type: form.pay_type,
+    base_salary: num(form.base_salary),
+    pay_period: form.pay_period,
+    deduct_parts: form.deduct_parts,
+    deduct_fees: form.deduct_fees,
+    split_tax: form.split_tax || 'company',
+    hourly_rate: num(form.hourly_rate),
+    commission_pct: num(form.commission_pct),
+    sub_pct: num(form.sub_pct),
+    reimbursement_note: form.reimbursement_note.trim() || null,
+  };
+}
+
 export default function TechPaySettingsModal({ userId, name, onClose }) {
   const { showSnack } = useSnackbar();
   const [form, setForm] = useState(null);
@@ -34,19 +67,7 @@ export default function TechPaySettingsModal({ userId, name, onClose }) {
     payrollApi.getTechSettings(userId)
       .then((r) => {
         const t = r.data || {};
-        setForm({
-          worker_type: t.worker_type || 'employee',
-          pay_type: t.pay_type || ({ combination: 'hourly_commission', hourly: 'hourly' }[t.pay_model]) || (Number(t.hourly_rate) > 0 && !Number(t.commission_pct) ? 'hourly' : 'commission'),
-          base_salary: str(t.base_salary),
-          pay_period: t.pay_period || 'monthly',
-          deduct_parts: t.deduct_parts !== false,
-          deduct_fees: t.deduct_fees !== false,
-          split_tax: t.split_tax || 'company',
-          hourly_rate: str(t.hourly_rate),
-          commission_pct: str(t.commission_pct),
-          sub_pct: str(t.sub_pct),
-          reimbursement_note: t.reimbursement_note || '',
-        });
+        setForm(payFormFrom(r.data || {}));
       })
       .catch(() => { showSnack('Failed to load pay settings', 'error'); onClose(); });
   }, [userId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -54,19 +75,7 @@ export default function TechPaySettingsModal({ userId, name, onClose }) {
   async function save() {
     setSaving(true);
     try {
-      await payrollApi.updateTechSettings(userId, {
-        worker_type: form.worker_type,
-        pay_type: form.pay_type,
-        base_salary: num(form.base_salary),
-        pay_period: form.pay_period,
-        deduct_parts: form.deduct_parts,
-        deduct_fees: form.deduct_fees,
-        split_tax: form.split_tax || 'company',
-        hourly_rate: num(form.hourly_rate),
-        commission_pct: num(form.commission_pct),
-        sub_pct: num(form.sub_pct),
-        reimbursement_note: form.reimbursement_note.trim() || null,
-      });
+      await payrollApi.updateTechSettings(userId, payPayload(form));
       showSnack('Pay settings saved', 'success');
       onClose(true);
     } catch (err) {
@@ -76,15 +85,29 @@ export default function TechPaySettingsModal({ userId, name, onClose }) {
     }
   }
 
-  const set = (k) => (e) => setForm((p) => ({ ...p, [k]: e.target.value }));
-  const input = 'w-full border border-hairline rounded-xl px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-blue';
-
   return (
     <Modal isOpen={!!userId} onClose={() => onClose()} title={`Pay settings${name ? `: ${name}` : ''}`}>
       {!form ? (
         <p className="text-muted">Loading…</p>
       ) : (
         <div className="space-y-4">
+          <PayFields form={form} setForm={setForm} />
+          <div className="flex gap-3 pt-2">
+            <button type="button" onClick={() => onClose()}
+              className="flex-1 py-3 border border-hairline rounded-xl font-semibold text-ink min-h-[44px]">Cancel</button>
+            <Button onClick={save} disabled={saving} className="flex-1">{saving ? 'Saving…' : 'Save'}</Button>
+          </div>
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+export function PayFields({ form, setForm }) {
+  const set = (k) => (e) => setForm((p) => ({ ...p, [k]: e.target.value }));
+  const input = 'w-full border border-hairline rounded-xl px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-blue';
+  return (
+    <>
           <div>
             <p className="text-xs font-semibold text-ink mb-1">Worker type</p>
             <div className="flex gap-2">
@@ -161,13 +184,6 @@ export default function TechPaySettingsModal({ userId, name, onClose }) {
             <textarea rows={2} className={input} value={form.reimbursement_note} onChange={set('reimbursement_note')}
               placeholder="e.g. Reimbursed via Zelle same day as job" />
           </label>
-          <div className="flex gap-3 pt-2">
-            <button type="button" onClick={() => onClose()}
-              className="flex-1 py-3 border border-hairline rounded-xl font-semibold text-ink min-h-[44px]">Cancel</button>
-            <Button onClick={save} disabled={saving} className="flex-1">{saving ? 'Saving…' : 'Save'}</Button>
-          </div>
-        </div>
-      )}
-    </Modal>
+    </>
   );
 }

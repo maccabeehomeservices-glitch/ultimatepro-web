@@ -5,6 +5,8 @@ import Modal from '../../components/ui/Modal'
 import { Button, Badge, Toggle } from '../../components/ui'
 import { useAuth } from '../../hooks/useAuth'
 import PermissionPackage, { resolvePackage, diffPackage } from '../../components/PermissionPackage'
+import { PayFields, payFormFrom, payPayload } from '../../components/TechPaySettingsModal'
+import { payrollApi } from '../../lib/api'
 
 // Permissions build (David, 2026-12-13): Add opens a role list; picking a role opens that role's
 // setup screen with its package pre-filled (summary per section, tap to adjust), pay, map color,
@@ -18,7 +20,12 @@ const EMPTY = { first_name: '', last_name: '', email: '', phone: '', role: 'tech
 
 export default function UserManagement() {
   const navigate = useNavigate()
-  const { canDo, user: me } = useAuth()
+  const { can, canDo, user: me } = useAuth()
+  // One profile per person: pay setup lives on the same screen, saved through the pay route.
+  const canPay = can('accounting_earnings', 'full') && canDo('adjust_pay')
+  const [payForm, setPayForm] = useState(null)
+  const [payLoaded, setPayLoaded] = useState(null)
+  const [methods, setMethods] = useState([])
   const [users, setUsers] = useState([])
   const [loading, setLoading] = useState(true)
   const [picker, setPicker] = useState(false)
@@ -82,6 +89,11 @@ export default function UserManagement() {
     })
     // Sections and switches come back in separate fields (see backend wireUserRow).
     setPkg(resolvePackage(schema, user.role || 'technician', { ...(user.permissions || {}), ...(user.permission_toggles ? { toggles: user.permission_toggles } : {}) }))
+    setPayForm(null); setPayLoaded(null)
+    if (canPay && user.role !== 'owner') {
+      payrollApi.getTechSettings(user.id).then(r => { const f = payFormFrom(r.data || {}); setPayForm(f); setPayLoaded(JSON.stringify(f)) }).catch(() => {})
+      api.get('/company/payment-methods').then(r => setMethods((r.data?.methods || []).filter(m => m.enabled !== false))).catch(() => {})
+    }
     setShowForm(true)
   }
 
@@ -114,7 +126,8 @@ export default function UserManagement() {
       const diff = diffPackage(schema, form.role, pkg)
       // QA#95: an edit with no overrides sends {} (back to the package); a new person sends null.
       const permissions = diff || (editingUser ? {} : null)
-      const pay = {
+      // New person: the quick commission/hourly fields. Edit: the full pay setup below (pay route).
+      const pay = editingUser ? {} : {
         ...(form.commission_pct !== '' ? { commission_pct: Number(form.commission_pct) } : {}),
         ...(form.hourly_rate !== '' ? { hourly_rate: Number(form.hourly_rate) } : {}),
       }
@@ -126,6 +139,10 @@ export default function UserManagement() {
           color: form.color, ...pay,
           ...(form.password ? { password: form.password } : {}),
         })
+        if (canPay && payForm && JSON.stringify(payForm) !== payLoaded) {
+          try { await payrollApi.updateTechSettings(editingUser.id, payPayload(payForm)) }
+          catch (e) { setSnack({ msg: 'Details saved, but pay setup failed: ' + (e.response?.data?.error || 'error'), type: 'error' }); fetchUsers(); return }
+        }
         setSnack({ msg: 'Saved', type: 'success' })
       } else {
         if (!form.send_invite && !form.password) {
@@ -409,9 +426,25 @@ export default function UserManagement() {
             </div>
           )}
 
+          {mode === 'person' && editingUser && canPay && payForm && (
+            <div className="rounded-xl border border-hairline p-3 space-y-4">
+              <p className="text-sm font-semibold text-ink">Pay setup</p>
+              <PayFields form={payForm} setForm={setPayForm} />
+              {methods.length > 0 && (
+                <div>
+                  <p className="text-xs font-semibold text-ink mb-1">Card fees by payment method (company setting)</p>
+                  <p className="text-xs text-muted">
+                    {methods.map(m => `${m.label || m.key} ${Number(m.fee_pct || 0)}%`).join(' · ')}
+                  </p>
+                  <p className="text-xs text-muted mt-1">These come off before the commission when Card fees is on. Change them in Settings, Payment methods.</p>
+                </div>
+              )}
+            </div>
+          )}
+
           {mode === 'person' && (
             <>
-              <div className="flex gap-3">
+              {!editingUser && <div className="flex gap-3">
                 <div className="flex-1">
                   <label className="block text-xs font-semibold text-ink mb-1">Commission %</label>
                   <input type="number" inputMode="decimal" className="w-full border border-hairline rounded-xl px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-blue"
@@ -422,7 +455,7 @@ export default function UserManagement() {
                   <input type="number" inputMode="decimal" className="w-full border border-hairline rounded-xl px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-blue"
                     value={form.hourly_rate} onChange={e => setForm(p => ({ ...p, hourly_rate: e.target.value }))} placeholder="0" />
                 </div>
-              </div>
+              </div>}
               <div>
                 <label className="block text-xs font-semibold text-ink mb-1">Map color</label>
                 <div className="flex flex-wrap gap-2">
