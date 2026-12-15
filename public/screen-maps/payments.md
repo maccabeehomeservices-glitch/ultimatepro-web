@@ -163,6 +163,7 @@ Android PaymentScreen `vm.loadInv(id)`, prefills the amount with `balance_due`. 
 
 ## SCREEN-LEVEL DRIFT FLAGS
 
+- **103e (2026-12-15, staging):** refunds now have a screen: Record Refund on invoice detail (web + Android), `POST /invoices/:id/refund`, history in `payment_refunds`. `POST /payments/:id/refund` uses the same helper: a second refund adds up (it used to overwrite), and the invoice stays Paid when a refund only clears a credit (it used to drop to partial). See invoice-detail.record-refund.
 - **Permissions (Phase 2a, 2026-06-07):** the **Refund** API (`POST /payments/:id/refund`) is HARD-gated `payments_refunds:full` (owner/admin only); collect/charge a payment = `payments_refunds:edit_self`. Neither platform exposes a refund control today (the web Payments page is read-only), so there's no see-then-403, but the route is fully enforced server-side. 3a hides the Payments nav for `payments_refunds:none` (dispatcher).
 - **Web ScanPay now works** (Phase 0 [SCANPAY-404] fix, 2026-05-31), web has ScanPay QR + Link buttons using `POST /payments/scanpay-qr` / `/scanpay-link` + `GET /scanpay-status/:invoiceId` polling (3 s / 5 s), mirroring Android. The non-existent `POST /payments/scanpay/charge` was removed; it was never a real route (a stale backend test for it was also removed).
 - **ScanPay QR/link generate flow is now on both surfaces**, web mirrors Android's QR-image + texted-link dialogs. (`GET /invoices/:id/scanpay-qr` returns only a portal URL, not a ScanPay order, so neither surface uses it for the charge flow.)
