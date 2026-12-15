@@ -63,6 +63,23 @@ function TechPayCard({ tech, canWrite, onBonus, onDeduct, onSettings, unpaid }) 
         <MiniStat label="Deducts" value={`-${money(tech.pending_deductions)}`} color={COLORS.red} />
       </div>
 
+      {/* Refund on a job that was already paid: comes off this pay as a minus line. */}
+      {(tech.adjustments || []).length > 0 && (
+        <div className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2" data-testid="pay-adjustments">
+          {tech.adjustments.map(a => (
+            <div key={a.job_id} className="flex justify-between text-[12px]">
+              <span className="text-ink truncate">
+                {num(a.amount) < 0 ? 'Refund' : 'Change'} on paid job {a.job_number || ''}
+                {a.refunded_at ? ` (${new Date(a.refunded_at).toLocaleDateString()})` : ''}
+              </span>
+              <span className="font-semibold flex-shrink-0 ml-2" style={{ color: num(a.amount) < 0 ? COLORS.red : COLORS.green }}>
+                {num(a.amount) < 0 ? `-${money(Math.abs(num(a.amount)))}` : `+${money(num(a.amount))}`}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+
       <div className="flex gap-2 mt-3">
         <Button
           className="flex-1 !px-2"
