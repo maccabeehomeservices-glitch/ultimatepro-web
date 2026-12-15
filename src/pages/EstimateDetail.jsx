@@ -767,18 +767,24 @@ export default function EstimateDetail() {
       <Modal
         isOpen={showKeepReplaceModal}
         onClose={() => setShowKeepReplaceModal(false)}
-        title="This job already has an unpaid invoice"
+        title={convertTarget?.own_invoice ? 'This estimate is already an invoice' : 'This job already has an unpaid invoice'}
         footer={
           <>
             <Button variant="outlined" onClick={() => setShowKeepReplaceModal(false)}>Cancel</Button>
             <Button variant="outlined" loading={acting} disabled={!convertTarget?.can_replace} onClick={() => convertAs('replace')}>Replace</Button>
-            <Button loading={acting} onClick={handleKeepAndAdd}>Keep &amp; Add</Button>
+            {convertTarget?.can_keep_add !== false && <Button loading={acting} onClick={handleKeepAndAdd}>Keep &amp; Add</Button>}
           </>
         }
       >
-        <p className="text-sm text-ink">{convertTarget?.open_invoice?.invoice_number} has {convertTarget?.open_invoice?.items} item{convertTarget?.open_invoice?.items === 1 ? '' : 's'} and is not paid yet.</p>
-        <p className="text-sm text-ink mt-2"><strong>Keep &amp; Add</strong> adds this estimate's items to it. <strong>Replace</strong> swaps its items for this estimate's items.</p>
-        {!convertTarget?.can_replace && <p className="text-xs text-muted mt-2">Money was already collected on it, so its items can't be replaced.</p>}
+        {convertTarget?.own_invoice ? (<>
+          {/* David's 103: edited after it was converted. Replace puts the edited items on that invoice. */}
+          <p className="text-sm text-ink">{convertTarget?.open_invoice?.invoice_number} still has this estimate's old items ({convertTarget?.open_invoice?.items}).</p>
+          <p className="text-sm text-ink mt-2"><strong>Replace</strong> swaps them for the edited items. Keep &amp; Add isn't offered here: it would bill the same items twice.</p>
+        </>) : (<>
+          <p className="text-sm text-ink">{convertTarget?.open_invoice?.invoice_number} has {convertTarget?.open_invoice?.items} item{convertTarget?.open_invoice?.items === 1 ? '' : 's'} and is not paid yet.</p>
+          <p className="text-sm text-ink mt-2"><strong>Keep &amp; Add</strong> adds this estimate's items to it. <strong>Replace</strong> swaps its items for this estimate's items.</p>
+        </>)}
+        {!convertTarget?.can_replace && <p className="text-xs text-muted mt-2">{['paid', 'void', 'cancelled'].includes(convertTarget?.open_invoice?.status) ? 'That invoice is closed, so its items can't be replaced.' : 'Money was already collected on it, so its items can't be replaced.'}</p>}
       </Modal>
 
       {/* Collect Deposit Modal */}
