@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { format } from 'date-fns';
+import MicButton from '../components/MicButton';   // David's 105
 import {
   Edit, Camera, X, ChevronLeft, ChevronRight, Image as ImageIcon,
   Trash2, Navigation, CheckCircle,
@@ -1561,8 +1562,11 @@ export default function JobDetail() {
             {convId ? (
               <form onSubmit={handleSendMessage} className="flex items-center gap-2 pt-3 border-t border-hairline">
                 <input type="text" value={messageBody} onChange={e => setMessageBody(e.target.value)}
+                  onFocus={e => { const el = e.target; setTimeout(() => el.scrollIntoView({ block: 'center' }), 300); }}
                   placeholder="Type a message..."
-                  className="flex-1 rounded-full border border-hairline px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue min-h-[44px]" />
+                  className="flex-1 min-w-0 rounded-full border border-hairline px-4 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-blue min-h-[44px]" />
+                {/* David's 105: speak the message instead of typing */}
+                <MicButton label="Speak your message" onText={(t) => setMessageBody(b => (b.trim() ? `${b.trimEnd()} ${t}` : t))} />
                 <button type="submit" disabled={sendingMsg || !messageBody.trim()}
                   className="w-11 h-11 bg-[#A9812E] text-pearl hover:bg-[#8A6A3B] rounded-full flex items-center justify-center disabled:opacity-50">
                   <UpSend size={18} />
