@@ -215,3 +215,4 @@ Single source of truth: `backend/utils/permissions.js`. **9 sections** (`jobs, c
 - **visibility:** Pay setup shows when the viewer has Accounting Full and the `adjust_pay` switch, never on the owner row. Editing people needs `invite_team` (owner, admin); office manager, billing, dispatcher, technician cannot open another person's Edit.
 - **roster techs:** already one screen (Roster Technicians edit: commission, CC fee, tax in the split, how jobs reach him, auto-accept, link extras, color). No change.
 - **tested 2026-12-15 staging:** untouched Save changes nothing (user + pay compared before/after, web and Android); pay type change saves on both apps; admin sees Pay setup, technician does not.
+- Owner's own profile also shows Pay setup (2026-12-15 follow-up).

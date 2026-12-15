@@ -215,4 +215,3 @@
 ## UPDATE 2026-12-15
 - Web Job Sources tab shows only with the `see_source_rates` switch; the server refuses `/sources/report` without it. Source settlement Send needs `settle_sources`.
 - Partner report: `GET /reports/partner/:connectionId` now returns `waiting[]` (jobs still waiting for one side, not in the balance). Web Partners tab and Android partner report list them. 2026-12-15.
-- Team profile: pay setup also shows on the owner's own profile (2026-12-15).
