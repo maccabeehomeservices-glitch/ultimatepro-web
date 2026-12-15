@@ -772,6 +772,13 @@ export default function InvoiceDetail() {
                     <span>Balance Due</span>
                     <span className={bal > 0 ? 'text-red-600' : 'text-green-700'}>{formatCurrency(bal)}</span>
                   </div>
+                  {/* David's Q3: payments over the total (items replaced after a deposit) = credit owed back. */}
+                  {Number(invoice?.amount_paid || 0) - Number(invoice?.total || 0) > 0.009 && (
+                    <div className="flex justify-between font-bold text-orange-600">
+                      <span>Customer credit, refund due</span>
+                      <span>{formatCurrency(Number(invoice.amount_paid) - Number(invoice.total))}</span>
+                    </div>
+                  )}
                 </div>
               );
             })()}

@@ -318,7 +318,7 @@ export default function EstimateDetail() {
       const body = mode === 'new' ? {} : { mode, invoice_id: convertTarget?.open_invoice?.id }
       const res = await mutate('post', `/estimates/${id}/convert-to-invoice`, body)
       setShowKeepReplaceModal(false)
-      showSnack(mode === 'keep_add' ? 'Items added to the invoice' : mode === 'replace' ? 'Invoice items replaced' : 'Invoice created', 'success')
+      showSnack(Number(res?.customer_credit) > 0 ? `Invoice items replaced. Customer credit ${formatCurrency(res.customer_credit)}, refund due` : mode === 'keep_add' ? 'Items added to the invoice' : mode === 'replace' ? 'Invoice items replaced' : 'Invoice created', 'success')
       navigate(`/invoices/${res?.invoice?.id || res?.id}`)
     } catch (err) {
       showSnack(err?.response?.data?.error || 'Failed to convert estimate', 'error')
@@ -780,11 +780,15 @@ export default function EstimateDetail() {
           {/* David's 103: edited after it was converted. Replace puts the edited items on that invoice. */}
           <p className="text-sm text-ink">{convertTarget?.open_invoice?.invoice_number} still has this estimate's old items.</p>
           <p className="text-sm text-ink mt-2"><strong>Replace</strong> swaps them for the edited items. Anything else on the invoice stays. Keep &amp; Add isn't offered here: it would bill the same items twice.</p>
+          {/* David's Q3: a deposit or partial payment stays on the invoice; the balance is worked out again. */}
+          {convertTarget?.can_replace && Number(convertTarget?.open_invoice?.amount_paid) > 0 && (
+            <p className="text-sm text-ink mt-2">{formatCurrency(convertTarget.open_invoice.amount_paid)} already paid stays on the invoice. The balance is worked out again. If the payments come to more than the new total, the invoice shows a customer credit to refund.</p>
+          )}
         </>) : (<>
           <p className="text-sm text-ink">{convertTarget?.open_invoice?.invoice_number} has {convertTarget?.open_invoice?.items} item{convertTarget?.open_invoice?.items === 1 ? '' : 's'} and is not paid yet.</p>
           <p className="text-sm text-ink mt-2"><strong>Keep &amp; Add</strong> adds this estimate's items to it. <strong>Replace</strong> swaps its items for this estimate's items.</p>
         </>)}
-        {!convertTarget?.can_replace && <p className="text-xs text-muted mt-2">{['paid', 'void', 'cancelled'].includes(convertTarget?.open_invoice?.status) ? "That invoice is closed, so its items can't be replaced." : "Money was already collected on it, so its items can't be replaced."}</p>}
+        {!convertTarget?.can_replace && <p className="text-xs text-muted mt-2">{['void', 'cancelled'].includes(convertTarget?.open_invoice?.status) ? "That invoice is closed, so its items can't be replaced." : (convertTarget?.paid_in_full ? "That invoice is paid in full, so its items can't be replaced. Put the extra work on a new invoice." : "Money was already collected on it, so its items can't be replaced.")}</p>}
       </Modal>
 
       {/* Collect Deposit Modal */}
