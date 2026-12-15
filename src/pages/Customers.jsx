@@ -97,7 +97,8 @@ export default function Customers() {
 
       {/* Type filter */}
       <div className="flex gap-2 mb-3">
-        {['', 'residential', 'commercial'].map(t => (
+        {/* David's 112: companies get their own Business accounts section */}
+        {[['', 'All'], ['residential', 'Private'], ['commercial', 'Business accounts']].map(([t, label]) => (
           <button
             key={t}
             onClick={() => setTypeFilter(t)}
@@ -105,7 +106,7 @@ export default function Customers() {
               typeFilter === t ? 'bg-blue text-white border-blue' : 'bg-card text-ink border-hairline'
             }`}
           >
-            {t ? t.charAt(0).toUpperCase() + t.slice(1) : 'All'}
+            {label}
           </button>
         ))}
       </div>
@@ -132,11 +133,11 @@ export default function Customers() {
       ) : customers.length === 0 ? (
         <EmptyState
           icon={Users}
-          title="No customers found"
-          description="Add your first customer to get started."
+          title={typeFilter === 'commercial' ? 'No business accounts yet' : 'No customers found'}
+          description={typeFilter === 'commercial' ? 'Add a company to keep its locations and billing in one place.' : 'Add your first customer to get started.'}
           action={can('customers','edit_self') ? (
-            <Button onClick={() => navigate('/customers/new')}>
-              Add Customer
+            <Button onClick={() => navigate(typeFilter === 'commercial' ? '/customers/new?type=commercial' : '/customers/new')}>
+              {typeFilter === 'commercial' ? 'Add Company' : 'Add Customer'}
             </Button>
           ) : null}
         />
@@ -163,6 +164,9 @@ export default function Customers() {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-1.5 flex-wrap mb-0.5">
                       <p className="font-semibold text-ink">{name}</p>
+                      {c.type === 'commercial' && (
+                        <span className="text-xs bg-blue-50 text-blue px-1.5 py-0.5 rounded-full font-medium">Business</span>
+                      )}
                       {isMember && (
                         <span className="text-xs bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded-full font-medium">⭐ Member</span>
                       )}
@@ -170,6 +174,7 @@ export default function Customers() {
                         <span className="text-xs bg-blue-50 text-blue px-1.5 py-0.5 rounded-full font-medium">↩ Returning</span>
                       )}
                     </div>
+                    {c.type === 'commercial' && c.contact_name && <p className="text-sm text-muted">Contact: {c.contact_name}</p>}
                     {c.phone && <p className="text-sm text-muted">📱 {formatPhone(c.phone)}</p>}
                     {(c.address || c.city) && (
                       <p className="text-xs text-muted truncate">

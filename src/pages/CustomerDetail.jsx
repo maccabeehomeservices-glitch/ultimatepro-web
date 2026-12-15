@@ -8,6 +8,7 @@ import { Card, Badge, Button, LoadingSpinner, Tabs, EmptyState, Modal, Input, Se
 import { useSnackbar } from '../components/ui/Snackbar';
 import { format } from 'date-fns';
 import BillingAgreementCard from '../components/BillingAgreementCard';
+import LocationsCard from '../components/LocationsCard';
 
 const tabList = [
   { id: 'jobs', label: 'Jobs' },
@@ -275,6 +276,13 @@ export default function CustomerDetail() {
           {customer.customer_type && (
             <Badge status={customer.customer_type} label={customer.customer_type} />
           )}
+          {customer.type === 'commercial' && <Badge status="sent" label="Business account" />}
+          {customer.type === 'commercial' && customer.contact_name && (
+            <p className="text-sm text-ink"><span className="text-muted">Contact:</span> {customer.contact_name}</p>
+          )}
+          {customer.type === 'commercial' && customer.tax_id && (
+            <p className="text-sm text-ink"><span className="text-muted">Tax ID:</span> {customer.tax_id}</p>
+          )}
           {customer.phone && (
             <div className="flex items-center gap-2 text-sm text-ink">
               <Phone size={14} className="text-muted" />
@@ -399,7 +407,7 @@ export default function CustomerDetail() {
           <div className="flex items-start gap-3">
             <UpPin size={18} className="text-blue mt-0.5 flex-shrink-0" />
             <div className="flex-1 min-w-0">
-              <p className="text-xs text-muted font-medium uppercase mb-0.5">Address</p>
+              <p className="text-xs text-muted font-medium uppercase mb-0.5">{customer.type === 'commercial' ? 'HQ / Billing Address' : 'Address'}</p>
               <p className="text-sm text-ink">
                 {[customer.address, customer.city, customer.state, customer.zip].filter(Boolean).join(', ')}
               </p>
@@ -441,6 +449,9 @@ export default function CustomerDetail() {
           </div>
         )}
       </Card>
+
+      {/* David's 112: a business account's sites */}
+      {customer.type === 'commercial' && <LocationsCard customerId={id} />}
 
       {/* David's 110: business billing agreement (terms, signing, balance) */}
       <BillingAgreementCard customerId={id} customerEmail={customer.email} />

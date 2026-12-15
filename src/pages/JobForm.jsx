@@ -9,6 +9,7 @@ import { useAuth } from '../hooks/useAuth';
 import { Button, Input, Card, Modal, LoadingSpinner, Badge } from '../components/ui';
 import { useSnackbar } from '../components/ui/Snackbar';
 import QuickCreateCustomerModal from '../components/QuickCreateCustomerModal';
+import AddLocationModal from '../components/AddLocationModal';
 import DateField from '../components/ui/DateField';
 import MicButton, { addOnTop, speechSupported } from '../components/MicButton';
 import useUnsavedWarning from '../hooks/useUnsavedWarning';
@@ -136,6 +137,11 @@ export default function JobForm() {
   const [pendingCustomer, setPendingCustomer]     = useState(null);
   const [showQuickCreate, setShowQuickCreate]     = useState(false);
   const [quickCreatePrefill, setQuickCreatePrefill] = useState({});
+  // David's 112: Private (person) or Company (business account with service locations)
+  const [custMode, setCustMode]                   = useState('private');
+  const [locations, setLocations]                 = useState([]);
+  const [origLocId, setOrigLocId]                 = useState('');
+  const [showAddLoc, setShowAddLoc]               = useState(false);
   const [extraPhones, setExtraPhones]             = useState([]);
   const [extraEmails, setExtraEmails]             = useState([]);
   const [jobTypes, setJobTypes]                   = useState(FALLBACK_JOB_TYPES); // P3.8: company's job-type set
@@ -326,6 +332,11 @@ export default function JobForm() {
       job_type: j.type || 'service',  // P3.8: the stored key highlights the matching chip
     });
     setCustomerSearch(j.customer_name || j.customer?.name || '');
+    if (j.cust_type === 'commercial' && j.customer_id) {
+      setCustMode('company');
+      setOrigLocId(j.service_location_id || '');
+      loadLocations(j.customer_id, j.service_location_id || '');
+    }
   }, [isEdit, jobData]);
 
   // ── outside-click closes customer dropdown ────────────────────────────────
@@ -359,7 +370,7 @@ export default function JobForm() {
     if (val.length > 1) {
       searchTO.current = setTimeout(async () => {
         try {
-          const res = await customersApi.list({ search: val, limit: 6 });
+          const res = await customersApi.list({ search: val, limit: 6, ...(custMode === 'company' ? { type: 'commercial' } : {}) });
           setCustomerResults(res.data?.customers || res.data || []);
           setShowCustomerDropdown(true);
         } catch { setCustomerResults([]); }
@@ -386,6 +397,45 @@ export default function JobForm() {
     setCustomerSearch(name);
     setShowCustomerDropdown(false);
     setFieldErrors(prev => ({ ...prev, customer_id: '' }));
+    if (customer.type === 'commercial') {
+      setCustMode('company');
+      // HQ is preselected when the job address is empty or already the HQ address.
+      const useHq = !form.address || form.address === (customer.address || '');
+      loadLocations(customer.id || customer._id, useHq ? 'hq' : '');
+    } else { setLocations([]); setForm(prev => ({ ...prev, service_location_id: '' })); }
+  }
+
+  async function loadLocations(custId, pick) {
+    try {
+      const r = await customersApi.locations(custId);
+      const list = r.data?.locations || [];
+      setLocations(list);
+      if (pick !== undefined) setForm(prev => ({ ...prev, service_location_id: pick }));
+      return list;
+    } catch { setLocations([]); return []; }
+  }
+
+  function pickLocation(locId, list = locations) {
+    if (locId === '__add') { setShowAddLoc(true); return; }
+    const loc = (list || []).find(l => l.id === locId);
+    setForm(prev => ({
+      ...prev, service_location_id: locId,
+      ...(loc ? { address: loc.address || '', city: loc.city || '', state: loc.state || '', zip: loc.zip || '', lat: null, lng: null } : {}),
+    }));
+  }
+
+  function clearCustomer() {
+    setSelectedCustomer(null); setPendingCustomer(null); setLocations([]);
+    setForm(prev => ({ ...prev, customer_id: '', customer_name: '', service_location_id: '' }));
+    setCustomerSearch('');
+  }
+
+  function switchMode(mode) {
+    if (mode === custMode) return;
+    setCustMode(mode);
+    const isCo = selectedCustomer?.type === 'commercial';
+    if (selectedCustomer && (mode === 'company') !== isCo) clearCustomer();
+    setCustomerResults([]); setShowCustomerDropdown(false);
   }
 
   // QA#68: show a parsed new customer as selected without creating it yet.
@@ -657,6 +707,9 @@ export default function JobForm() {
 
     return {
       customer_id: form.customer_id || null,
+      // 112: send the site only when picked (new job) or changed (edit), so a plain edit never rewrites the address
+      ...(form.service_location_id && (!isEdit || form.service_location_id !== origLocId)
+        ? { service_location_id: form.service_location_id } : {}),
       type,
       notes: form.notes?.trim() || null,
       address: form.address?.trim() || null,
@@ -927,6 +980,15 @@ export default function JobForm() {
         {/* ── CUSTOMER ───────────────────────────────────────────────────── */}
         <Card>
           <SectionLabel>Customer</SectionLabel>
+          {!isEdit && (
+            <div className="flex gap-2 mb-3" role="tablist">
+              {[['private', 'Private'], ['company', 'Company']].map(([k, label]) => (
+                <button key={k} type="button" role="tab" aria-selected={custMode === k} onClick={() => switchMode(k)}
+                  className={`flex-1 px-3 py-2 rounded-full text-sm font-medium border transition-colors min-h-[44px] ${
+                    custMode === k ? 'bg-blue text-white border-blue' : 'bg-card text-ink border-hairline hover:bg-background'}`}>{label}</button>
+              ))}
+            </div>
+          )}
 
           {selectedCustomer ? (
             <div className="flex items-center gap-3 p-3 bg-blue-50 border border-blue rounded-xl mb-2">
@@ -938,7 +1000,7 @@ export default function JobForm() {
                 {selectedCustomer.phone && <p className="text-xs text-muted">{selectedCustomer.phone}</p>}
               </div>
               <button type="button"
-                onClick={() => { setSelectedCustomer(null); setPendingCustomer(null); setForm(prev => ({ ...prev, customer_id: '', customer_name: '' })); setCustomerSearch(''); }}
+                onClick={clearCustomer}
                 className="p-1.5 text-muted hover:text-red-500 rounded-lg">
                 <X size={16} />
               </button>
@@ -948,7 +1010,7 @@ export default function JobForm() {
               <input
                 value={customerSearch}
                 onChange={handleCustomerInput}
-                placeholder="Search customer by name, phone, or email..."
+                placeholder={custMode === 'company' ? 'Search company by name, contact, phone, or location...' : 'Search customer by name, phone, or email...'}
                 className={`w-full rounded-xl border px-3 py-2.5 min-h-[44px] text-[16px] focus:outline-none focus:ring-2 focus:ring-blue ${fieldErrors.customer_id ? 'border-red-400' : 'border-hairline'}`}
               />
               {showCustomerDropdown && (
@@ -963,7 +1025,7 @@ export default function JobForm() {
                   <Button type="button" variant="ghost"
                     onClick={() => { setShowCustomerDropdown(false); setQuickCreatePrefill({ first_name: customerSearch, phone: '' }); setShowQuickCreate(true); }}
                     className="w-full justify-start text-left px-4 py-3">
-                    <UpPlus size={14} /> Create new customer
+                    <UpPlus size={14} /> {custMode === 'company' ? 'Create new company' : 'Create new customer'}
                   </Button>
                 </div>
               )}
@@ -971,12 +1033,27 @@ export default function JobForm() {
                 <Button type="button" variant="ghost"
                   onClick={() => { setQuickCreatePrefill({ first_name: customerSearch, phone: '' }); setShowQuickCreate(true); }}
                   className="mt-1.5 justify-start">
-                  <UpPlus size={14} /> Create new customer
+                  <UpPlus size={14} /> {custMode === 'company' ? 'Create new company' : 'Create new customer'}
                 </Button>
               )}
             </div>
           )}
           {fieldErrors.customer_id && <p className="text-red-500 text-xs mt-1">{fieldErrors.customer_id}</p>}
+          {custMode === 'company' && form.customer_id && (
+            <div className="mt-3">
+              <label className="block text-sm font-medium text-ink mb-1">Service location</label>
+              <select value={form.service_location_id || ''} onChange={e => pickLocation(e.target.value)}
+                className="w-full rounded-xl border border-hairline bg-card px-3 py-2.5 min-h-[44px] text-[16px] text-ink focus:outline-none focus:ring-2 focus:ring-blue">
+                <option value="">Choose a location</option>
+                {(locations || []).map(l => (
+                  <option key={l.id} value={l.id}>{l.is_hq ? 'HQ' : l.nickname}{l.address ? ` · ${l.address}${l.city ? `, ${l.city}` : ''}` : ''}</option>
+                ))}
+                <option value="__add">+ Add location</option>
+              </select>
+              {(() => { const n = (locations || []).find(l => l.id === form.service_location_id)?.note; return n ? <p className="text-xs text-muted mt-1">Note: {n}</p> : null; })()}
+              {selectedCustomer?.contact_name && <p className="text-xs text-muted mt-1">Contact: {selectedCustomer.contact_name}</p>}
+            </div>
+          )}
           {lateWarn && (
             <div className="mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800">
               Past due: {formatMoney(lateWarn.late_balance)} on {lateWarn.late_invoices || 1} invoice{Number(lateWarn.late_invoices) === 1 ? '' : 's'}. You can still book this job.
@@ -1243,6 +1320,14 @@ export default function JobForm() {
         onClose={() => setShowQuickCreate(false)}
         onCreated={onCustomerCreated}
         prefill={quickCreatePrefill}
+        company={custMode === 'company'}
+        key={`qc-${showQuickCreate}-${custMode}`}
+      />
+      <AddLocationModal
+        isOpen={showAddLoc}
+        onClose={() => setShowAddLoc(false)}
+        customerId={form.customer_id}
+        onSaved={async (loc) => { setShowAddLoc(false); const list = await loadLocations(form.customer_id); if (loc?.id) pickLocation(loc.id, list); }}
       />
     </div>
   );

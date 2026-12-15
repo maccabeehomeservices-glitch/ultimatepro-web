@@ -1060,10 +1060,14 @@ export default function JobDetail() {
                       <a href={`mailto:${jobData.cust_email}`} className="text-blue text-lg min-h-[36px] flex items-center">📧</a>
                     </div>
                   )}
+                  {jobData.cust_type === 'commercial' && jobData.cust_contact_name && (
+                    <p className="text-sm text-ink"><span className="text-muted">Contact:</span> {jobData.cust_contact_name}</p>
+                  )}
                   {jobData.cust_address && (
                     <div className="flex items-center gap-2">
                       <span className="text-muted text-sm">📍</span>
                       <span className="text-sm text-ink">
+                        {jobData.cust_type === 'commercial' && <span className="text-muted">Billing: </span>}
                         {jobData.cust_address}
                         {jobData.cust_city ? `, ${jobData.cust_city}` : ''}
                         {jobData.cust_state ? `, ${jobData.cust_state}` : ''}
@@ -1139,13 +1143,14 @@ export default function JobDetail() {
                 <div className="flex items-start gap-3">
                   <UpPin size={18} className="text-blue mt-0.5 shrink-0" />
                   <div className="flex-1 min-w-0">
-                    <p className="text-xs text-muted font-medium uppercase mb-0.5">Job Site</p>
+                    <p className="text-xs text-muted font-medium uppercase mb-0.5">Job Site{jobData.service_location_name ? ` · ${jobData.service_location_name}` : ''}</p>
                     <p className="text-sm text-ink">
                       {address}
                       {jobData.city ? `, ${jobData.city}` : ''}
                       {jobData.state ? `, ${jobData.state}` : ''}
                       {jobData.zip ? ` ${jobData.zip}` : ''}
                     </p>
+                    {jobData.service_location_note && <p className="text-xs text-muted mt-0.5">Note: {jobData.service_location_note}</p>}
                   </div>
                   <Button variant="ghost" onClick={handleNavigate}>
                     Navigate

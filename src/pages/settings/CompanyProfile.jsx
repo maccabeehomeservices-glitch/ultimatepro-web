@@ -24,7 +24,7 @@ export default function CompanyProfile() {
   const [form, setForm] = useState({
     name: '', phone: '', email: '', address: '',
     city: '', state: '', zip: '',
-    website: '', tagline: '', default_terms: '',
+    website: '', tagline: '', default_terms: '', tax_id: '',
   })
   const [logoUrl, setLogoUrl] = useState('')
   const [logoPreview, setLogoPreview] = useState(null)
@@ -320,6 +320,7 @@ export default function CompanyProfile() {
           state: c.state || '',
           zip: c.zip || '',
           website: c.website || '',
+          tax_id: c.tax_id || '',
           tagline: c.tagline || '',
           default_terms: c.default_terms || '',
         })
@@ -746,6 +747,17 @@ export default function CompanyProfile() {
             value={form.website}
             onChange={e => setForm(p => ({ ...p, website: e.target.value }))}
             placeholder="https://yourcompany.com"
+          />
+        </div>
+
+        {/* David's 112: printed on business billing agreements */}
+        <div>
+          <label className="block text-xs font-semibold text-blue uppercase tracking-wider mb-1">TAX ID</label>
+          <input
+            className="w-full border border-hairline rounded-xl px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-blue"
+            value={form.tax_id}
+            onChange={e => setForm(p => ({ ...p, tax_id: e.target.value }))}
+            placeholder="EIN or state tax number"
           />
         </div>
 

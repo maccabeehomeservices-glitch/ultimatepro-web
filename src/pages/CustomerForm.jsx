@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { X } from 'lucide-react';
 import { UpBack, UpPlus } from '../components/ui/icons';
 import { customersApi } from '../lib/api';
@@ -7,13 +7,15 @@ import { useGet } from '../hooks/useApi';
 import { Button, Input, Card, LoadingSpinner } from '../components/ui';
 import { useSnackbar } from '../components/ui/Snackbar';
 
-const CUSTOMER_TYPES = ['Residential', 'Commercial'];
+// David's 112: shown as Private / Company; stored as type residential / commercial.
+const CUSTOMER_TYPES = [['Residential', 'Private'], ['Commercial', 'Company']];
 
 export default function CustomerForm() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { showSnack } = useSnackbar();
   const isEdit = Boolean(id);
+  const [params] = useSearchParams();
 
   const [form, setForm] = useState({
     first_name: '',
@@ -24,9 +26,12 @@ export default function CustomerForm() {
     city: '',
     state: '',
     zip: '',
-    customer_type: 'Residential',
+    customer_type: params.get('type') === 'commercial' ? 'Commercial' : 'Residential',
+    contact_name: '',
+    tax_id: '',
     notes: '',
   });
+  const isCo = form.customer_type === 'Commercial';
   const [extraPhones, setExtraPhones] = useState([]);
   const [extraEmails, setExtraEmails] = useState([]);
   const savedExtras = useRef({ phones: [], emails: [] }); // QA#34: extras already on file (edit)
@@ -50,6 +55,8 @@ export default function CustomerForm() {
         zip: c.zip || '',
         // QA#34: the server's column is `type` ('residential' | 'commercial').
         customer_type: c.type === 'commercial' ? 'Commercial' : 'Residential',
+        contact_name: c.contact_name || '',
+        tax_id: c.tax_id || '',
         notes: c.notes || '',
       });
       // QA#34: GET /customers/:id returns merged `phones` / `emails` (primary + phone2 +
@@ -99,7 +106,7 @@ export default function CustomerForm() {
   async function handleSubmit(e) {
     e.preventDefault();
     const newErrors = {};
-    if (!form.first_name.trim()) newErrors.first_name = 'First name is required';
+    if (!form.first_name.trim()) newErrors.first_name = isCo ? 'Company name is required' : 'First name is required';
     // QA#117: only a first name is required, same as Android and the server.
     if (Object.keys(newErrors).length) { setErrors(newErrors); return; }
 
@@ -107,7 +114,7 @@ export default function CustomerForm() {
     try {
       const payload = {
         first_name: form.first_name.trim(),
-        last_name: form.last_name.trim() || null,
+        last_name: isCo ? null : (form.last_name.trim() || null),
         phone: form.phone.trim() || null,
         email: form.email.trim() || null,
         address: form.address.trim() || null,
@@ -118,6 +125,7 @@ export default function CustomerForm() {
         // are customer_contacts rows, added after save (same flow as Android saveWithContacts).
         type: (form.customer_type || 'Residential').toLowerCase(),
         notes: form.notes.trim() || null,
+        ...(isCo || isEdit ? { contact_name: isCo ? (form.contact_name.trim() || null) : null, tax_id: isCo ? (form.tax_id.trim() || null) : null } : {}),
       };
       const addNewExtras = async (customerId) => {
         const known = savedExtras.current;
@@ -143,7 +151,7 @@ export default function CustomerForm() {
         navigate(`/customers/${res.data?.customer?.id || res.data?.id}`);
       }
     } catch (err) {
-      showSnack(err?.response?.data?.message || 'Failed to save customer', 'error');
+      showSnack(err?.response?.data?.error || err?.response?.data?.message || 'Failed to save customer', 'error');
     } finally {
       setSaving(false);
     }
@@ -157,7 +165,7 @@ export default function CustomerForm() {
         <button onClick={() => navigate(-1)} className="p-2 rounded-xl hover:bg-background min-h-[44px] min-w-[44px] flex items-center justify-center text-ink">
           <UpBack size={20} />
         </button>
-        <h1 className="text-xl font-bold text-ink">{isEdit ? 'Edit Customer' : 'New Customer'}</h1>
+        <h1 className="text-xl font-bold text-ink">{isEdit ? (isCo ? 'Edit Company' : 'Edit Customer') : (isCo ? 'New Company' : 'New Customer')}</h1>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -165,7 +173,7 @@ export default function CustomerForm() {
         <Card>
           <p className="text-xs text-muted font-medium uppercase mb-2">Customer Type</p>
           <div className="flex gap-2 flex-wrap">
-            {CUSTOMER_TYPES.map(type => (
+            {CUSTOMER_TYPES.map(([type, label]) => (
               <button
                 key={type}
                 type="button"
@@ -176,7 +184,7 @@ export default function CustomerForm() {
                     : 'bg-card text-ink border-hairline hover:border-blue'
                 }`}
               >
-                {type}
+                {label}
               </button>
             ))}
           </div>
@@ -185,10 +193,15 @@ export default function CustomerForm() {
         {/* Name + Contact */}
         <Card>
           <div className="space-y-4">
+            {isCo ? (<>
+              <Input label="Company Name" name="first_name" value={form.first_name} onChange={handleChange} placeholder="Acme Facilities LLC" error={errors.first_name} />
+              <Input label="Contact Person" name="contact_name" value={form.contact_name} onChange={handleChange} placeholder="Pat Manager" />
+            </>) : (
             <div className="grid grid-cols-2 gap-3">
               <Input label="First Name" name="first_name" value={form.first_name} onChange={handleChange} placeholder="John" error={errors.first_name} />
               <Input label="Last Name" name="last_name" value={form.last_name} onChange={handleChange} placeholder="Doe" />
             </div>
+            )}
 
             {/* Primary phone */}
             <Input label="Phone" type="tel" name="phone" value={form.phone} onChange={handleChange} placeholder="+1 (555) 000-0000" error={errors.phone} />
@@ -252,7 +265,7 @@ export default function CustomerForm() {
         <Card>
           <div className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-ink mb-1">Address</label>
+              <label className="block text-sm font-medium text-ink mb-1">{isCo ? 'HQ / Billing Address' : 'Address'}</label>
               <input
                 ref={streetInputRef}
                 className="w-full rounded-xl border border-hairline px-3 py-2.5 min-h-[44px] text-base focus:outline-none focus:ring-2 focus:ring-blue"
@@ -266,6 +279,7 @@ export default function CustomerForm() {
               <Input label="State" name="state" value={form.state} onChange={handleChange} placeholder="FL" />
               <Input label="Zip" name="zip" value={form.zip} onChange={handleChange} placeholder="33601" />
             </div>
+            {isCo && <Input label="Tax ID" name="tax_id" value={form.tax_id} onChange={handleChange} placeholder="EIN or state tax number" />}
           </div>
         </Card>
 

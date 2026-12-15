@@ -335,7 +335,15 @@ export const customersApi = {
       type: data.type,
       notes: data.notes,
       tags: data.tags,
+      contact_name: data.contact_name,
+      tax_id: data.tax_id,
     }),
+
+  // David's 112: a company's service locations (HQ first, from the customer's own address)
+  locations: (id) => api.get(`/customers/${id}/locations`),
+  addLocation: (id, data) => api.post(`/customers/${id}/locations`, data),
+  updateLocation: (id, locId, data) => api.put(`/customers/${id}/locations/${locId}`, data),
+  removeLocation: (id, locId) => api.delete(`/customers/${id}/locations/${locId}`),
 
   update: (id, data) =>
     api.put(`/customers/${id}`, data),

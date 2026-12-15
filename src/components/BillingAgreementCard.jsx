@@ -212,6 +212,9 @@ export default function BillingAgreementCard({ customerId, customerEmail }) {
         {view && (
           <div className="space-y-2">
             <p className="text-sm text-muted">{view.terms_label}{(view.payment_method_labels || []).length ? ` · ${view.payment_method_labels.join(', ')}` : ''}{view.late_fee ? ` · Late fee: ${view.late_fee}` : ''}</p>
+            {(view.customer_tax_id || view.company_tax_id) && (
+              <p className="text-sm text-muted">{[view.customer_tax_id && `Customer tax ID: ${view.customer_tax_id}`, view.company_tax_id && `Our tax ID: ${view.company_tax_id}`].filter(Boolean).join(' · ')}</p>
+            )}
             {view.status === 'signed' && <p className="text-sm text-ink">Signed by {view.signer_name} on {formatDate(view.signed_at)}</p>}
             <pre className="whitespace-pre-wrap font-sans text-sm text-ink bg-background rounded-xl p-3 max-h-[50vh] overflow-auto">{view.preview || view.body}</pre>
           </div>
