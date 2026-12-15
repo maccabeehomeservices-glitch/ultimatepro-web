@@ -13,6 +13,7 @@ import AutoSaveField from '../components/AutoSaveField';
 import { format } from 'date-fns';
 import SignaturePad from '../components/SignaturePad';
 import InvoiceTaxCard from '../components/InvoiceTaxCard';
+import { discountPercentOf, discountPercentField } from '../lib/discounts';
 import DiscountModal from '../components/DiscountModal';
 import VoiceLinesDialog from '../components/VoiceLinesDialog';
 import { speechSupported } from '../components/MicButton';
@@ -167,6 +168,8 @@ export default function InvoiceDetail() {
       quantity: it.qty ?? it.quantity ?? 1,
       unit_price: it.unit_price ?? it.price ?? 0,
       item_type: it.item_type || 'service',
+      // David's 103: a percentage discount keeps its percent and follows the lines while editing.
+      ...(discountPercentOf(it) != null ? { _pct: discountPercentOf(it) } : {}),
       // QA#30: keep the fields the edit form doesn't show, so a save doesn't wipe them
       // (tax_rate reset to 0 dropped the tax). Same set Android's EditItem sends.
       taxable: it.taxable ?? false,
@@ -242,6 +245,7 @@ export default function InvoiceDetail() {
         price_overridden: it.price_overridden ?? false,
         sku: it.sku ?? null,
         discount_pct: Number(it.discount_pct) || 0,
+        ...discountPercentField(it),
         unit: it.unit ?? 'ea',
         total: (Number(it.quantity ?? it.qty) || 1) * (Number(it.unit_price ?? it.price) || 0),
       }));
@@ -795,7 +799,7 @@ export default function InvoiceDetail() {
                     <label className="text-[10px] text-muted uppercase ml-1">Price</label>
                     <input
                       type="number" min="0" step="0.01" placeholder="0.00" value={it.unit_price}
-                      onChange={(e) => { const v = e.target.value; setItems((prev) => prev.map((x, i) => { if (i !== idx) return x; const { _pct, ...rest } = x; return { ...(v === '' ? x : rest), unit_price: v, _check: v === '' ? x._check : false }; })); }}
+                      onChange={(e) => { const v = e.target.value; setItems((prev) => prev.map((x, i) => { if (i !== idx) return x; const { _pct, ...rest } = x; return { ...(v === '' ? x : { ...rest, discount_percent: null }), unit_price: v, _check: v === '' ? x._check : false }; })); }}
                       className="w-24 px-2 py-1.5 border border-hairline rounded-lg text-sm"
                     />
                     <span className="ml-auto text-sm font-semibold text-ink">

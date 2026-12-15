@@ -18,7 +18,7 @@ export default function DiscountModal({ base, onClose, onAdd, initial }) {
     if (!ok) return;
     const pctText = String(parseFloat(amount.trim()));   // 10 -> "10", 12.50 -> "12.5" (QA#4)
     const label = isPercent ? `${name.trim() || 'Discount'} (${pctText}%)` : (name.trim() || 'Discount');
-    onAdd({ name: label, description: '', unit: 'ea', taxable: false, tax_rate: 0, quantity: 1, unit_price: +dollars.toFixed(2), total: +dollars.toFixed(2), item_type: 'discount' });
+    onAdd({ name: label, description: '', unit: 'ea', taxable: false, tax_rate: 0, quantity: 1, unit_price: +dollars.toFixed(2), total: +dollars.toFixed(2), item_type: 'discount', discount_percent: isPercent ? n : null });
   }
   return (
     <Modal isOpen onClose={onClose} title="Add Discount"

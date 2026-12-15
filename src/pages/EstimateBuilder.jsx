@@ -9,6 +9,7 @@ import { useSnackbar } from '../components/ui/Snackbar';
 import QuickCreateCustomerModal from '../components/QuickCreateCustomerModal';
 import MicButton, { addOnTop } from '../components/MicButton';
 import useUnsavedWarning from '../hooks/useUnsavedWarning';
+import { discountDollars, discountBase as pctBase, discountPercentField } from '../lib/discounts';
 import DiscountModal from '../components/DiscountModal';
 import VoiceLinesDialog from '../components/VoiceLinesDialog';
 import { speechSupported } from '../components/MicButton';
@@ -40,7 +41,10 @@ function defaultTiers() {
 
 function sectionTotal(section) {
   const sum = (arr) => arr.reduce((s, i) => s + (Number(i.unit_price || 0) * Number(i.quantity || 1)), 0);
-  return sum(section.services) + sum(section.materials) - sum(section.discounts);
+  // David's 103: a percentage discount is worked out from the current labor + materials.
+  const base = pctBase([...(section.services || []), ...(section.materials || [])]);
+  const disc = (section.discounts || []).reduce((s, d) => s + discountDollars(d, base), 0);
+  return sum(section.services) + sum(section.materials) - disc;
 }
 
 // QA#31: tax is PER LINE ITEM (each item's tax_rate), exactly how the server totals and saves
@@ -544,6 +548,7 @@ export default function EstimateBuilder() {
           taxable: item.taxable || false,
           tax_rate: Number(item.tax_rate || 0),
           discount_pct: Number(item.discount_pct || 0),
+          ...discountPercentField(item),
         })),
       };
       if (!isEdit && prefilledJobId) basePayload.job_id = prefilledJobId;
@@ -604,6 +609,7 @@ export default function EstimateBuilder() {
             taxable: it.taxable || false,
             tax_rate: Number(it.tax_rate || 0),
             discount_pct: Number(it.discount_pct || 0),
+            ...discountPercentField(it),
           })),
         }));
         await estimatesApi.saveTiers(estimateId, tiersPayload);
@@ -648,7 +654,7 @@ export default function EstimateBuilder() {
               <div key={idx} className="flex items-center gap-2 py-1">
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium text-ink truncate">{item.name || 'Discount'}</p>
-                  <p className="text-sm text-orange-600">-${(Number(item.unit_price || 0) * Number(item.quantity || 1)).toFixed(2)}</p>
+                  <p className="text-sm text-orange-600">-${discountDollars(item, discountBase).toFixed(2)}</p>
                 </div>
                 <button type="button" aria-label="Remove discount"
                   onClick={() => setter(prev => ({ ...prev, [sectionKey]: prev[sectionKey].filter((_, i) => i !== idx) }))}
