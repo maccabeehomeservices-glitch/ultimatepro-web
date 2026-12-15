@@ -73,6 +73,12 @@ Both surfaces: `GET /sms/conversations/:id/messages` with the `conversation_id` 
 - **what changed (2026-12-15, staging):** Android: the box sat under the phone's navigation buttons and the keyboard covered it; the bottom bar now pads for the navigation bar and the keyboard (rides up with it). Web on a phone: the thread was a full screen tall inside the layout, so the box was under the bottom menu; it now fits between the top bar and the bottom menu and follows the visible area when the keyboard opens; input text 16px (no iOS zoom). Mic = device speech to text (same MicButton as item 80), words added to the box, nothing sent until Send.
 - **tested:** Android emulator +15550001111 thread: box above the nav bar, above the keyboard when typing, mic shown. Web 390x844: box ends at 776px, bottom menu starts at 788px, mic shown; smaller visible area (390x480) keeps the box on screen. Real phone keyboard on web not tested (headless browser has none). Nothing was sent.
 
+### `common.mic-listening-bar` (David's 106)
+- **label:** "Listening, tap to stop" (small bar above the mic)
+- **visibility:** both apps, every mic button: notes (80), Speak Job (Dashboard, New Job), voice estimate/invoice items, this message box (105).
+- **what changed (2026-12-15, staging):** Android no longer opens Google's big speech screen with the Google logo. The mic listens in the background (Android SpeechRecognizer, still the phone's own free speech service) and shows our own small bar: red dot that grows with the voice, the words heard so far, brass border, max 280dp wide, just above the mic (below it if no room). The mic icon turns into a stop square. Tap the bar or the mic to stop; the words land in the field as before. First use asks for the microphone (Android's normal permission prompt). No speech heard: toast "Didn't catch that". Web: same small bar (it never had a Google screen) with the words so far.
+- **tested:** Android emulator: Speak Job (permission prompt, then bar, no Google screen), tap bar stops (speech service got stop), SMS thread +15550001111 bar above the mic. The emulator has no microphone, so words landing was not tested on Android. Web 390px with a stand-in speech engine: bar above the mic with the words so far, tap bar stops, words land in the message box. Nothing sent. Android 5bb191c, web 430b2cd.
+
 ### `sms-thread.mark-read`
 - **label:** Mark conversation read
 - **section:** thread
