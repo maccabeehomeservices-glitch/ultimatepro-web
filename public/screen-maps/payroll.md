@@ -265,3 +265,14 @@
 - 92: per-job Paid / Unpaid (POST /payroll/earnings/job/:jobId/paid, Approve and pay out), "Paid, more owed" when a paid job changed later; payroll cards show "All time unpaid" (GET /payroll/unpaid); range Mark paid can target a roster tech.
 - 94: Profit Simulator inputs: total, company parts, tech parts, paid by (method fee), hours, team or roster tech, job source (list), override source/tech %; same split.
 - Verified on staging (qa/money.js all PASS).
+
+## 2026-12-15 refund rule (David: "the tech's cut comes off as a minus line on the next pay")
+
+### `payroll.refund-adjustment-line`
+- **what:** a job that was already marked paid and then refunded re-posts the tech's pay lower (saveJobEarnings keeps `paid_amount` = what was paid). The difference shows on the pay card as a red box: "Refund on paid job JOB-xxxxx (date) -$x.xx" (a raise shows "Change on paid job ... +$x.xx"). Date = latest refund on that job.
+- **route_chain:** `GET /payroll/summary` now returns per team member and roster tech `paid_adjustments` (sum, any date, like pending bonuses/deductions) and `adjustments: [{job_id, job_number, job_title, amount, refunded_at}]`; `balance_owed` includes `paid_adjustments`. Sources get 0.
+- **settled by:** `POST /payroll/earnings/mark-paid` sets `paid_amount = net_payout` on those rows for the same person scope; response adds `adjustments_settled`. The per-job paid route already did this.
+- **no double count:** `/payroll/unpaid` already showed the same difference (net_payout - paid_amount); unchanged.
+- **also fixed:** mark-paid per-tech / per-roster filters were written `user_id = 4` (no `$`), so a one-tech pay run errored; a roster-only run no longer settles every team member's bonuses/deductions.
+- **web:** PayrollOverviewTab.jsx TechPayCard `data-testid="pay-adjustments"` (837df0b). **Android:** PayrollScreens.kt TechPayCard, `TechPaySummary.adjustments` / `PayAdjustment` (68adc2e). Backend ba1862b.
+- **tested (staging, TEST job JOB-00068, Tess Tech 40%):** $200 cash, job paid ($80), refund $50 dated 12/16: summary paid_adjustments -20, line shown, /unpaid -20, job went to holding (existing clawback). Pay run for 12/15 Tess: adjustments_settled 1, balance 0. Second refund $20: line -$8 on both apps (screenshots).

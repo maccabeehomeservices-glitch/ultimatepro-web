@@ -183,3 +183,9 @@ Both surfaces: `GET /sms/conversations/:id/messages` with the `conversation_id` 
 ## 2026-12-11 batch (G5)
 - **QA#80 FIXED (Android):** the thread header comes from the thread response (GET /sms/conversations/:id/messages returns { conversation, messages }), so it shows the contact instead of "Messages". VERIFIED (+19125550123).
 - **QA#83 FIXED (Android):** the Messages list reloads on resume, so the unread badge clears after Back (web re-fetches on mount). Mark-read stays a side effect of GET on the server (both apps rely on it).
+
+## 2026-12-15 mic keeps listening through pauses (David's notes mic)
+- `common.mic-listening-bar`: the mic no longer stops when he pauses. It keeps listening until the bar is tapped; everything said goes in as ONE entry (newest-on-top order in notes is unchanged, but his whole recording is one block, so a pause can't split a sentence).
+- **Android** AutoSave.kt MicButton: restarts the recognizer on end-of-speech / no-match while the bar is up (up to 8 quiet restarts), sends all text once on stop. Speak Job and voice lines stream each sentence (`continuous = true`). b383749, 98868c4.
+- **Web** MicButton.jsx: `continuous = true`, restarts on end while the bar is up, one entry on stop (4a7d2b1).
+- **tested:** Android emulator (no mic audio): silent Speak Job restarted 6 times in 25s with the bar up, stop ended it. Web stand-in engine with 3 pauses: one entry in order, above the old note. Real-phone check still needed: Android restart beeps, Chrome on phone duplicate words.

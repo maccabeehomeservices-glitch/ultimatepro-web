@@ -205,3 +205,9 @@
 
 ## 2026-12-11 batch (G7)
 - **QA#94 FIXED (Android):** Reports has the web period chips (This Week, This Month, Last Month, YTD, Custom with the Monday picker); the Sources report and every CSV export (revenue, jobs, earnings) send that from/to, and a line shows the period (cards were This Month while the CSV was the server's last 30 days). Timesheet Report has an Export CSV button (GET /timesheets/report?format=csv, same file as web). VERIFIED: Last Month = Nov 1 to Nov 30, 2026; revenue CSV saved to Downloads.
+
+## 2026-12-15 refund rule (David: "reports count a refund on the day it happens")
+- **what:** revenue now counts each payment at its full amount on the day it was taken and each refund as a minus on the day it was given back (`payment_refunds.refunded_at`). Refunds recorded before that table existed (refund_amount with no refund rows) count on the payment's own day. Fully refunded payments (status `refunded`) now count too (plus and minus), instead of vanishing.
+- **where:** `utils/money-ledger.js` `moneyLedgerSql()`, used by `GET /reports/dashboard` (revenue block), `GET /reports/revenue`, `GET /reports/revenue/export`, and `GET /payments/summary` (which before ignored refunds entirely). `payment_count` counts payments only.
+- **not changed:** per-job collected totals (tech/roster settlement in /reports/earnings), job gross and earnings still use money kept on the job (amount - refund_amount).
+- **tested (staging):** refund dated 12/16 shows as cash -50.00 on 12/16 with payment_count 0; December totals equal across /reports/revenue, /payments/summary and the payments list ($6,172). Backend ba1862b.

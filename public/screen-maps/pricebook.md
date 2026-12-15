@@ -86,3 +86,10 @@ Web: `GET /pricebook/categories` on mount; on category open, `GET /pricebook/ite
 
 ## 2026-12-14 Android item screen button
 - The price book item screen (Quantity, Unit Price, Taxable, Line Total) is shared by the estimate builder, invoice Add Item and job pickers. Its button now reads "Add item" / "Update item" (was "Add to Estimate" / "Update in Estimate" everywhere, also on invoices).
+
+## 2026-12-15 tech rights (David: techs see, use and ADD; no tech edits or deletes)
+- **rule:** every technician (team and roster) can see, use and add price book items; no technician can edit or delete any item or category, even one they added. Owner can turn on **"Can edit price book"** (`edit_pricebook` toggle, Team Members > permissions) per team member, which gives full price book rights.
+- **server:** `utils/permissions.js` technician template `pricebook: edit_self`; resolvePermissions: toggle on = `full`, toggle off caps `full` at `edit_self`. Roster job link (`utils/job-link-gate.js`) allows `POST /pricebook/items` only. Edit/delete routes need `pricebook:full`.
+- **web:** Pricebook.jsx category Edit/Delete only with `pricebook:full` (8f8e7b4). Item edit/delete were already `full`.
+- **Android:** PricebookScreens.kt manage + category screens: Edit/Delete hidden without full, Add / New Item with edit_self (22a4df3).
+- **tested:** resolver checked offline (tech edit_self; tech + toggle full; tech override full without toggle edit_self; manager full; dispatcher view; owner full). Not yet clicked through as a real tech login on staging.
