@@ -784,7 +784,7 @@ export default function EstimateDetail() {
           <p className="text-sm text-ink">{convertTarget?.open_invoice?.invoice_number} has {convertTarget?.open_invoice?.items} item{convertTarget?.open_invoice?.items === 1 ? '' : 's'} and is not paid yet.</p>
           <p className="text-sm text-ink mt-2"><strong>Keep &amp; Add</strong> adds this estimate's items to it. <strong>Replace</strong> swaps its items for this estimate's items.</p>
         </>)}
-        {!convertTarget?.can_replace && <p className="text-xs text-muted mt-2">{['paid', 'void', 'cancelled'].includes(convertTarget?.open_invoice?.status) ? 'That invoice is closed, so its items can't be replaced.' : 'Money was already collected on it, so its items can't be replaced.'}</p>}
+        {!convertTarget?.can_replace && <p className="text-xs text-muted mt-2">{['paid', 'void', 'cancelled'].includes(convertTarget?.open_invoice?.status) ? "That invoice is closed, so its items can't be replaced." : "Money was already collected on it, so its items can't be replaced."}</p>}
       </Modal>
 
       {/* Collect Deposit Modal */}
