@@ -3,17 +3,17 @@
 import { useEffect, useState } from 'react'
 import { format } from 'date-fns'
 import { Check, X, Clock } from 'lucide-react'
-import { Button, Card, LoadingSpinner } from './ui'
+import { Button, Card, LoadingSpinner, Toggle } from './ui'
 
 const when = (d) => { try { return format(new Date(d), 'MMM d, h:mm a') } catch { return '' } }
 
 // "Offer sent, waiting" / "✓ Accepted" / "Rejected" by the tech's name.
-export function OfferLine({ offer, link, canManage, onResend, onRevoke }) {
+export function OfferLine({ offer, link, canManage, onResend, onRevoke, onRestore }) {
   if (!offer) return null
-  return <OfferLineBody offer={offer} link={link} canManage={canManage} onResend={onResend} onRevoke={onRevoke} />
+  return <OfferLineBody offer={offer} link={link} canManage={canManage} onResend={onResend} onRevoke={onRevoke} onRestore={onRestore} />
 }
 
-function OfferLineBody({ offer, link, canManage, onResend, onRevoke }) {
+function OfferLineBody({ offer, link, canManage, onResend, onRevoke, onRestore }) {
   const name = offer.tech_name || 'Technician'
   const [copied, setCopied] = useState(false)
   const st = offer.status
@@ -37,12 +37,20 @@ function OfferLineBody({ offer, link, canManage, onResend, onRevoke }) {
       {st === 'accepted' && link?.active && (
         <p className="text-xs text-muted mt-1">Job link active{link.last_used_at ? `, last opened ${when(link.last_used_at)}` : ', not opened yet'}</p>
       )}
+      {st === 'accepted' && link && !link.active && (
+        <p className="text-xs text-muted mt-1">Job link off: the tech's link does not open.</p>
+      )}
+      {/* David's 104: an on/off switch that stays on the screen (it used to be a button that disappeared). */}
+      {canManage && st === 'accepted' && link && (
+        <div className="mt-2 min-h-[44px] flex items-center">
+          <Toggle checked={!!link.active} onChange={() => (link.active ? onRevoke() : onRestore?.())} label={link.active ? 'Job link on' : 'Job link off'} />
+        </div>
+      )}
       {canManage && (
         <div className="flex flex-wrap gap-2 mt-2">
           {['rejected', 'expired', 'cancelled'].includes(st) ? null : (
             <Button variant="outlined" onClick={onResend}>{st === 'sent' ? 'Send offer again' : 'Send job text again'}</Button>
           )}
-          {st === 'accepted' && link?.active && <Button variant="outlined" onClick={onRevoke}>Turn off job link</Button>}
           {st === 'accepted' && link?.active && link.url && <Button variant="outlined" onClick={copyLink}>{copied ? 'Copied' : 'Copy tech link'}</Button>}
         </div>
       )}
@@ -52,7 +60,7 @@ function OfferLineBody({ offer, link, canManage, onResend, onRevoke }) {
 
 const KIND = {
   offer_sent: 'Offer sent', offer_accepted: 'Accepted', offer_rejected: 'Rejected', offer_expired: 'Offer expired', offer_failed: 'Offer not delivered',
-  link_action: 'Through job link', link_revoked: 'Job link turned off', edit: 'Edited', status: 'Status',
+  link_action: 'Through job link', link_revoked: 'Job link turned off', link_restored: 'Job link turned on', edit: 'Edited', status: 'Status',
   payment: 'Payment', parts: 'Parts', dispatch_started: 'Auto dispatch started', dispatch_nobody: 'Nobody accepted',
 }
 function describe(e) {

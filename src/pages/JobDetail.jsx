@@ -990,7 +990,7 @@ export default function JobDetail() {
                 onStart={() => offerAction('dispatch/start', 'Auto dispatch started')} onStop={() => offerAction('dispatch/stop', 'Auto dispatch stopped')} />
               {jobData.latest_offer && (
                 <OfferLine offer={jobData.latest_offer} link={jobData.job_link} canManage={can('jobs', 'full')}
-                  onResend={() => offerAction('link/resend', 'Sent again')} onRevoke={() => offerAction('link/revoke', 'Job link turned off')} />
+                  onResend={() => offerAction('link/resend', 'Sent again')} onRevoke={() => offerAction('link/revoke', 'Job link turned off')} onRestore={() => offerAction('link/restore', 'Job link turned on')} />
               )}
             </Card>
 
