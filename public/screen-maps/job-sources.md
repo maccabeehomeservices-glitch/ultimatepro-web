@@ -17,7 +17,7 @@
 | `manages_table` | `job_sources` (source contacts) + `ad_channels` + `commission_rules`, three tabs, three tables |
 | `primary_actors` | owner, admin |
 | `purpose` | A 3-tab manager for where jobs come from and how they pay out: **Source Contacts** (referral partners / warranty cos, with a `profit_allocation_pct` that the profit engine reads), **Ad Channels** (own-company lead channels), and **Commission Rules** (per-source tech-commission overrides). Well-matched across web and Android. |
-| `last_verified` | 2026-12-04 · QA#1-57 fixes in code (not deployed): fixed: QA#11 (not tested on Android yet (emulator sign-in pending)), QA#46 (not tested on Android yet (emulator sign-in pending)). Prior: 2026-12-04 · re-verified vs staging code (QA pass): QA#46 added (Android % reads 0; contact edit + rule save broken, lists partial). Null-id dedupe and DDL flags fixed. Prior: 2026-06-06 · Tier 2.2 gating: write routes now `ownerOrAdmin`, reads stay `auth`. Prior: 2026-05-31 Stage-1 audit, commit 6147cd1. |
+| `last_verified` | 2026-12-15 · Job source profile (David's 102) on staging: contact person, lead numbers, how we pay them, per-source auto dispatch; source permissions (see `job-sources.profile-102`). Tested web + Android, owner/dispatcher/billing/manager. Prior: 2026-12-04 · QA#1-57 fixes in code (not deployed): fixed: QA#11 (not tested on Android yet (emulator sign-in pending)), QA#46 (not tested on Android yet (emulator sign-in pending)). Prior: 2026-12-04 · re-verified vs staging code (QA pass): QA#46 added (Android % reads 0; contact edit + rule save broken, lists partial). Null-id dedupe and DDL flags fixed. Prior: 2026-06-06 · Tier 2.2 gating: write routes now `ownerOrAdmin`, reads stay `auth`. Prior: 2026-05-31 Stage-1 audit, commit 6147cd1. |
 
 ### load_sequence
 Both load all three feeds: `GET /sources/contacts` (job_sources, active only, by name), `GET /sources/channels` (ad_channels, **seeds 7 defaults** if none exist), `GET /sources/commission-rules` (joined to source/channel names).
@@ -258,3 +258,19 @@ Both load all three feeds: `GET /sources/contacts` (job_sources, active only, by
 
 ## 2026-12-11 batch (G6)
 - **Delete rule FIXED (Android):** asks first ("Delete this rule?"), like web.
+
+## UPDATE 2026-12-15: job source profile (David's 102) + source permissions
+
+### `job-sources.profile-102`
+- **label:** Source contact form: Contact person, Numbers they send leads from, Auto dispatch their leads, Their rate, How we pay them, Pay details
+- **surfaces:** web `JobSources.jsx` contact modal; Android `AddEditContactDialog` (JobSourcesScreen.kt)
+- **route_chain:** `POST/PUT /sources/contacts` now also take `contact_name`, `lead_phones[]` (10-digit, one number can belong to one source only: 409), `pay_method` (check, ach, zelle, cash, card, paypal, venmo, other), `pay_details`, `auto_dispatch`. Migration `0066_job_source_profile` (job_sources columns + `jobs.lead_text`).
+- **card:** shows Contact, Leads from, % allocation, Paid by, Auto dispatch.
+- **gating:** add/edit/delete/on-off only with Job sources Full (both apps; Android had no gating before). Rate, How we pay them and Pay details only with the new switch `see_source_rates` (`GET /sources/meta` returns `can_see_rates`; GET /sources/contacts strips them otherwise; saves ignore them otherwise).
+- **lead texts:** an inbound text (POST /api/sms/incoming) from a saved lead number runs `utils/lead-intake.js`: reads it with the Paste Ticket reader, finds or creates the customer by the phone in the text, creates an unscheduled job with that source (`source_type external_contact`, `lead_text`), notifies the office, and starts auto dispatch when the source's switch is on (even with the company-wide switch off, as long as the dispatch list has people). A plain reply with no customer name, phone or address makes no job; the office gets a "Text from <source>" notice.
+- **test route:** `POST /sources/contacts/:id/test-lead {text}` runs the same intake from the source's first lead number. Staging only (404 elsewhere).
+
+### permissions (section Job sources and commissions)
+- New switches: `see_source_rates` ("See source rates and how we pay them") and `settle_sources` ("Source settlement reports (send and settle)"). Owner, admin, manager and billing have both; dispatcher and technician do not.
+- `GET /sources/report[/export]` and `GET /reports/source/:id` need `see_source_rates`; `POST /reports/source/:id/send` needs `settle_sources`.
+- Web: Reports Job Sources tab hidden without `see_source_rates`; source report Send button hidden without `settle_sources`. Android: no source Send button exists; the Reports Sources card stays hidden on a refusal.

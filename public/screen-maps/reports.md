@@ -211,3 +211,6 @@
 - **where:** `utils/money-ledger.js` `moneyLedgerSql()`, used by `GET /reports/dashboard` (revenue block), `GET /reports/revenue`, `GET /reports/revenue/export`, and `GET /payments/summary` (which before ignored refunds entirely). `payment_count` counts payments only.
 - **not changed:** per-job collected totals (tech/roster settlement in /reports/earnings), job gross and earnings still use money kept on the job (amount - refund_amount).
 - **tested (staging):** refund dated 12/16 shows as cash -50.00 on 12/16 with payment_count 0; December totals equal across /reports/revenue, /payments/summary and the payments list ($6,172). Backend ba1862b.
+
+## UPDATE 2026-12-15
+- Web Job Sources tab shows only with the `see_source_rates` switch; the server refuses `/sources/report` without it. Source settlement Send needs `settle_sources`.
