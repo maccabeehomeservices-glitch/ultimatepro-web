@@ -724,3 +724,6 @@ Each action carries: label · section · actors · purpose · visibility · prec
 
 ## 2026-12-15 David's 111: hide a photo from the customer portal
 - Each Before/After photo has a small tag at the bottom left: **Portal** (shows on the customer portal) or **Hidden** (red, photo dimmed on web). Tap to switch. `POST /jobs/:id/photos/portal {photo_url, hidden}` → `jobs.portal_hidden_photos`. The portal's Service History shows each completed/holding job's photos minus hidden ones. Web + Android. VERIFIED staging (JOB-00071: portal 1 photo → hide → 0 → show → 1; Android tag toggles).
+
+## 2026-12-15 David's 112: service location (staging)
+- Job Site card title adds the site name ("Job Site · TEST Warehouse VB") and shows the site note. Customer card on business-account jobs shows "Contact:" and labels the customer address "Billing". Android matches. VERIFIED web JOB-00086, Android JOB-00084.

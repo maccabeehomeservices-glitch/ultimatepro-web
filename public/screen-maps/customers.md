@@ -214,3 +214,8 @@
 - **Android (new):** More > Sales > Leads: status filter chips (All, New, Contacted, Qualified, Proposal, Won, Lost), add / edit dialog (name, phone, email, company, address, source, status, value, notes), delete with confirm, Convert (server convert, then the customer opens). VERIFIED: lead created with company/address shows (QA84 Co, (555) 010-8484, $250.00); Convert made customer QA84 Lead with 84 Lead St, lead won, customer screen opened.
 - **Web:** Convert to Job calls the server convert first (customer created, lead won), then opens New Job with that customer picked and the lead prefilled. VERIFIED: QA84 Web Lead won, New Job opened with 85 Lead St.
 - **Test data on staging:** customers QA84 Lead and QA84 Web Lead (customers are permanent).
+
+## 2026-12-15 David's 112: Business accounts section (staging)
+- Filter chips are now **All | Private | Business accounts** (type residential / commercial). Business cards carry a "Business" tag and "Contact: name". Empty state in Business accounts: "No business accounts yet", button "Add Company" (opens `/customers/new?type=commercial`).
+- Customer form: type chips read **Private | Company**. Company shows Company Name, Contact Person, Tax ID, address labelled "HQ / Billing Address". Android New/Edit Customer match.
+- VERIFIED staging web + Android emulator.

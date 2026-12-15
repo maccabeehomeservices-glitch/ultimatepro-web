@@ -269,3 +269,9 @@
 - **side_effects:** signing (customer, /sign/agreement/:token) makes the customer commercial, sets invoice terms/due dates, and turns on reminders (3 days before, due day, every 7 days overdue).
 - **parity:** MATCH (web BillingAgreementCard.jsx; Android ui/customers/BillingAgreement.kt).
 - **VERIFIED staging:** web (Playwright 390px) and Android emulator: New Agreement → edit text → Save → Draft → Send → Copy Link → Waiting for signature → View → Void. TEST BizAccount QA.
+
+## 2026-12-15 David's 112: business account details (staging)
+- Business accounts show a "Business account" tag, "Contact:" and "Tax ID:" lines; address card titled "HQ / Billing Address".
+- New **Service Locations** card (business accounts only): HQ first, then each site (name, address, note). "+ Add" (customers edit_self, and only for customers you can reach), Edit / Remove per site (customers full). Remove hides the site from new jobs; past jobs keep their address. Dialog fields: Location name, Address, City, State, Zip, Note.
+- Billing Agreement view shows "Customer tax ID" and "Our tax ID" (frozen when the agreement is sent); the customer's signing page shows both too.
+- Roles VERIFIED: dispatcher and manager list/add/edit/remove; technician 403 on a customer that is not theirs.
