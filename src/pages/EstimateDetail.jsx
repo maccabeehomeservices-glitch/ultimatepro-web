@@ -388,6 +388,9 @@ export default function EstimateDetail() {
   const depositDollars = isPctDeposit
     ? (Number(estimate.total) || 0) * (Number(estimate.deposit_amount) || 0) / 100
     : (Number(estimate.deposit_amount) || 0);
+  // David's 103d: a collected deposit keeps the dollars that were paid, even after the total changes.
+  const depositPaid = estimate.deposit_collected
+    ? (estimate.deposit_collected_amount != null ? Number(estimate.deposit_collected_amount) : depositDollars) : 0;
 
   const isGbb = ['gbb', 'good_better_best'].includes(estimate.presentation_mode) || estimate.gbb_mode;
   const tiers = tiersData?.tiers || (Array.isArray(tiersData) ? tiersData : []);
@@ -564,9 +567,9 @@ export default function EstimateDetail() {
           ) : (<>
           {/* QA#28: deposit_amount is a PERCENT when deposit_type === 'percentage' (it showed "$50"
               for 50%). Show the dollar figure, plus "50% of total", like Android. */}
-          <p className="font-semibold text-ink">{formatCurrency(depositDollars)}</p>
+          <p className="font-semibold text-ink">{formatCurrency(estimate.deposit_collected ? depositPaid : depositDollars)}{estimate.deposit_collected ? ' paid' : ''}</p>
           {isPctDeposit && (
-            <p className="text-xs text-muted">{Number(estimate.deposit_amount) || 0}% of total</p>
+            <p className="text-xs text-muted">{Number(estimate.deposit_amount) || 0}% of total{estimate.deposit_collected && Math.abs(depositDollars - depositPaid) > 0.009 ? ` (now ${formatCurrency(depositDollars)})` : ''}</p>
           )}
           {estimate.deposit_collected ? (
             <span className="text-xs bg-green-100 text-green-700 px-2 py-0.5 rounded-full font-medium mt-1 inline-block">
@@ -856,7 +859,7 @@ export default function EstimateDetail() {
                 type="number"
                 value={depositForm.amount}
                 onChange={e => setDepositForm(p => ({ ...p, amount: e.target.value }))}
-                placeholder={estimate.deposit_amount?.toString() || '0.00'}
+                placeholder={depositDollars ? depositDollars.toFixed(2) : '0.00'}
               />
             </>
           )}

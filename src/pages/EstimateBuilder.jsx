@@ -1170,6 +1170,13 @@ export default function EstimateBuilder() {
           {depositRequired && (
             <div className="space-y-3">
               <Input label="Deposit Amount" type="number" value={depositAmount} onChange={(e) => setDepositAmount(e.target.value)} placeholder="0.00" />
+              {/* David's 103d: a % deposit stays a percent; its dollars follow the total, live. */}
+              {depositType === 'percent' && (() => {
+                const g = sectionTotal({ ...activeSection, discounts: [] });
+                const d = (activeSection.discounts || []).reduce((s, i) => s + discountDollars(i, g), 0);
+                const t = g - d + (appliedTax != null ? taxOfSection(activeSection) : 0);
+                return <p className="text-xs text-muted">{Number(depositAmount) || 0}% of ${t.toFixed(2)} = ${(t * (Number(depositAmount) || 0) / 100).toFixed(2)}</p>;
+              })()}
               <div className="flex gap-2">
                 {['flat', 'percent'].map((t) => (
                   <button key={t} type="button" onClick={() => setDepositType(t)} className={`flex-1 py-2 rounded-xl text-sm font-medium border transition-colors min-h-[44px] ${depositType === t ? 'bg-blue text-white border-blue' : 'bg-card text-ink border-hairline'}`}>
