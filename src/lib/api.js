@@ -214,6 +214,10 @@ export const jobsApi = {
       notify_sms: data.notify_sms,
       notify_email: data.notify_email,
       notify_push: data.notify_push,
+      // These were missing from this list, so the server never got them from web:
+      auto_dispatch: data.auto_dispatch,             // David's 84 (Auto dispatch pick)
+      from_paste: data.from_paste,                   // David's 84 (Paste Ticket jobs)
+      service_location_id: data.service_location_id, // David's 112 (company site)
     }),
 
   update: (id, data) =>
@@ -245,6 +249,7 @@ export const jobsApi = {
       profit_override: data.profit_override,
       override_source_pct: data.override_source_pct,
       override_tech_pct: data.override_tech_pct,
+      service_location_id: data.service_location_id, // David's 112; left out (undefined) unless the site changed
     }),
 
   updateStatus: (id, status, notes) =>
