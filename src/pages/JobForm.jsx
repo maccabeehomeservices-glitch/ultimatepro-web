@@ -263,6 +263,8 @@ export default function JobForm() {
     if (preCustomer && !isEdit) {
       setForm(prev => ({ ...prev, customer_id: preCustomer.id||'', customer_name: preCustomer.name||'' }));
       setCustomerSearch(preCustomer.name||'');
+      // 112: load the full customer so a business account opens in Company mode with its sites
+      if (preCustomer.id) customersApi.get(preCustomer.id).then(r => { const c = r.data?.customer || r.data; if (c?.id) selectCustomer(c); }).catch(() => {});
     }
   }, []); // eslint-disable-line
 
@@ -707,9 +709,10 @@ export default function JobForm() {
 
     return {
       customer_id: form.customer_id || null,
-      // 112: send the site only when picked (new job) or changed (edit), so a plain edit never rewrites the address
-      ...(form.service_location_id && (!isEdit || form.service_location_id !== origLocId)
-        ? { service_location_id: form.service_location_id } : {}),
+      // 112: send the site only when picked (new job) or changed (edit; null = unlinked because the address was typed by hand)
+      ...(!isEdit
+        ? (form.service_location_id ? { service_location_id: form.service_location_id } : {})
+        : (form.service_location_id !== origLocId ? { service_location_id: form.service_location_id || null } : {})),
       type,
       notes: form.notes?.trim() || null,
       address: form.address?.trim() || null,
@@ -1111,17 +1114,17 @@ export default function JobForm() {
               className="w-full rounded-xl border border-hairline px-3 py-2.5 min-h-[44px] text-[16px] focus:outline-none focus:ring-2 focus:ring-blue"
               placeholder="Start typing address..."
               value={form.address}
-              onChange={e => setForm(prev => ({ ...prev, address: e.target.value }))} />
+              onChange={e => setForm(prev => ({ ...prev, address: e.target.value, service_location_id: '' }))} />
           </div>
           <div className="grid grid-cols-3 gap-2 mt-3">
             <div className="col-span-1">
               <Input label="City" name="city" value={form.city}
-                onChange={e => setForm(prev => ({ ...prev, city: e.target.value }))} placeholder="Tampa" />
+                onChange={e => setForm(prev => ({ ...prev, city: e.target.value, service_location_id: '' }))} placeholder="Tampa" />
             </div>
             <Input label="State" name="state" value={form.state}
-              onChange={e => setForm(prev => ({ ...prev, state: e.target.value }))} placeholder="FL" />
+              onChange={e => setForm(prev => ({ ...prev, state: e.target.value, service_location_id: '' }))} placeholder="FL" />
             <Input label="ZIP" name="zip" value={form.zip}
-              onChange={e => setForm(prev => ({ ...prev, zip: e.target.value }))} placeholder="33601" />
+              onChange={e => setForm(prev => ({ ...prev, zip: e.target.value, service_location_id: '' }))} placeholder="33601" />
           </div>
         </Card>
 
