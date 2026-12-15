@@ -90,7 +90,7 @@ export default function UserManagement() {
     // Sections and switches come back in separate fields (see backend wireUserRow).
     setPkg(resolvePackage(schema, user.role || 'technician', { ...(user.permissions || {}), ...(user.permission_toggles ? { toggles: user.permission_toggles } : {}) }))
     setPayForm(null); setPayLoaded(null)
-    if (canPay && user.role !== 'owner') {
+    if (canPay) {
       payrollApi.getTechSettings(user.id).then(r => { const f = payFormFrom(r.data || {}); setPayForm(f); setPayLoaded(JSON.stringify(f)) }).catch(() => {})
       api.get('/company/payment-methods').then(r => setMethods((r.data?.methods || []).filter(m => m.enabled !== false))).catch(() => {})
     }
