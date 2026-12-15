@@ -7,6 +7,7 @@ import api, { customersApi, formatMoney, formatPhone, formatDateOnly, estimateTo
 import { Card, Badge, Button, LoadingSpinner, Tabs, EmptyState, Modal, Input, Select } from '../components/ui';
 import { useSnackbar } from '../components/ui/Snackbar';
 import { format } from 'date-fns';
+import BillingAgreementCard from '../components/BillingAgreementCard';
 
 const tabList = [
   { id: 'jobs', label: 'Jobs' },
@@ -440,6 +441,9 @@ export default function CustomerDetail() {
           </div>
         )}
       </Card>
+
+      {/* David's 110: business billing agreement (terms, signing, balance) */}
+      <BillingAgreementCard customerId={id} customerEmail={customer.email} />
 
       {/* Notes card */}
       <Card className="mb-4">

@@ -4,7 +4,7 @@ import { format } from 'date-fns';
 import MicButton from '../components/MicButton';   // David's 105
 import {
   Edit, Camera, X, ChevronLeft, ChevronRight, Image as ImageIcon,
-  Trash2, Navigation, CheckCircle,
+  Trash2, Navigation, CheckCircle, EyeOff,
 } from 'lucide-react';
 import { UpBack, UpSend, UpPin, UpChevronDown } from '../components/ui/icons';
 import { useGet, useMutation } from '../hooks/useApi';
@@ -642,6 +642,18 @@ export default function JobDetail() {
   }
 
   // QA#72: delete a Before/After photo after a confirm (DELETE /uploads/:id, same route Android uses).
+  // David's 111: the customer portal shows every job photo; the office can hide any one.
+  async function togglePortalPhoto(photo) {
+    const url = photo?.url || photo;
+    if (!url) return;
+    const hidden = (jobData?.portal_hidden_photos || []).includes(url);
+    try {
+      await api.post(`/jobs/${id}/photos/portal`, { photo_url: url, hidden: !hidden });
+      showSnack(hidden ? 'Photo shows on the customer portal' : 'Photo hidden from the customer portal', 'success');
+      refetch();
+    } catch (err) { showSnack(err?.response?.data?.error || 'Could not change the photo', 'error'); }
+  }
+
   async function confirmDeletePhoto() {
     const p = photoToDelete;
     setPhotoToDelete(null);
@@ -1313,7 +1325,13 @@ export default function JobDetail() {
                       {photos.map((photo, i) => (
                         <div key={photo?.id || i} className="relative w-full aspect-square">
                           <button onClick={() => setLightbox({ photos, index: i })} className="w-full h-full">
-                            <img src={photo?.url || photo} alt="" className="w-full h-full object-cover rounded-lg" />
+                            <img src={photo?.url || photo} alt="" className={`w-full h-full object-cover rounded-lg ${(jobData?.portal_hidden_photos || []).includes(photo?.url || photo) ? 'opacity-50' : ''}`} />
+                          </button>
+                          <button onClick={() => togglePortalPhoto(photo)}
+                            aria-label={(jobData?.portal_hidden_photos || []).includes(photo?.url || photo) ? 'Show on customer portal' : 'Hide from customer portal'}
+                            title={(jobData?.portal_hidden_photos || []).includes(photo?.url || photo) ? 'Hidden from the customer portal. Tap to show.' : 'Shows on the customer portal. Tap to hide.'}
+                            className={`absolute bottom-1 left-1 h-6 px-1.5 rounded-full text-white text-[10px] flex items-center gap-1 ${(jobData?.portal_hidden_photos || []).includes(photo?.url || photo) ? 'bg-red-600/80' : 'bg-black/40'}`}>
+                            <EyeOff size={11} />{(jobData?.portal_hidden_photos || []).includes(photo?.url || photo) ? 'Hidden' : 'Portal'}
                           </button>
                           {(photo?.filename || photo?.id) && (
                             <button onClick={() => setPhotoToDelete(photo)} aria-label="Delete photo"

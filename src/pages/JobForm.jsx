@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { X, UserCheck, Mic, Check } from 'lucide-react';
 import { UpBack, UpPlus, UpPasteTicket } from '../components/ui/icons';
-import { jobsApi, customersApi, sourcesApi, companyApi, rosterTechsApi } from '../lib/api';
+import api, { jobsApi, customersApi, sourcesApi, companyApi, rosterTechsApi, formatMoney } from '../lib/api';
 import { formatInJobZone } from '../lib/timezone';
 import { useGet } from '../hooks/useApi';
 import { useAuth } from '../hooks/useAuth';
@@ -171,6 +171,18 @@ export default function JobForm() {
 
   // ── remote data ────────────────────────────────────────────────────────────
   const { data: jobData, loading: jobLoading } = useGet(isEdit ? `/jobs/${id}` : null, [id]);
+  // David's 110: a business account with a past-due balance gets a warning (it does not block the job).
+  const [lateWarn, setLateWarn] = useState(null);
+  useEffect(() => {
+    setLateWarn(null);
+    if (isEdit || !form.customer_id) return;
+    let off = false;
+    api.get(`/billing-agreements/customer/${form.customer_id}`).then(r => {
+      const b = r.data?.balance || {};
+      if (!off && r.data?.active && Number(b.late_balance) > 0) setLateWarn(b);
+    }).catch(() => {});
+    return () => { off = true; };
+  }, [form.customer_id, isEdit]);
   const { data: techsData }   = useGet('/users/technicians');
   const { data: rosterData }  = useGet('/roster-techs');
   const { data: partnersData } = useGet('/network/connections');
@@ -965,6 +977,11 @@ export default function JobForm() {
             </div>
           )}
           {fieldErrors.customer_id && <p className="text-red-500 text-xs mt-1">{fieldErrors.customer_id}</p>}
+          {lateWarn && (
+            <div className="mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+              Past due: {formatMoney(lateWarn.late_balance)} on {lateWarn.late_invoices || 1} invoice{Number(lateWarn.late_invoices) === 1 ? '' : 's'}. You can still book this job.
+            </div>
+          )}
 
           {/* Extra phones */}
           {extraPhones.map((ph, idx) => (

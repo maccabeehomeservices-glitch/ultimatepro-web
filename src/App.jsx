@@ -61,6 +61,7 @@ import AutomationRules from './pages/settings/AutomationRules';
 import Integrations from './pages/settings/Integrations';
 import TaxSettings from './pages/settings/TaxSettings';
 import PaymentMethods from './pages/settings/PaymentMethods';
+import BillingAgreementTemplate from './pages/settings/BillingAgreementTemplate';
 import Privacy from './pages/Privacy';
 import Terms from './pages/Terms';
 import Book from './pages/Book';
@@ -172,6 +173,7 @@ export default function App() {
                     <Route path="/settings/integrations" element={<Wrap><Integrations /></Wrap>} />
                     <Route path="/settings/tax" element={<Wrap><TaxSettings /></Wrap>} />
                     <Route path="/settings/payment-methods" element={<Wrap><PaymentMethods /></Wrap>} />
+                    <Route path="/settings/billing-agreement" element={<Wrap><BillingAgreementTemplate /></Wrap>} />
                   </Route>
                   <Route path="/leads" element={<Wrap><Leads /></Wrap>} />
                   <Route path="/import" element={<Wrap><ImportWizard /></Wrap>} />
