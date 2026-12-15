@@ -174,8 +174,13 @@
 - **section:** actions
 - **visibility:** both apps. Resend Receipt: paid or partly paid and a receipt was already sent (before that the button is Send Receipt / Send Partial Receipt, as before). Resend Invoice: any status except draft/sent (those keep Send Invoice) and void.
 - **behavior:** Resend Receipt opens the SAME receipt pop-up/screen as the first send (customer phones/emails checked, add email/phone, save to profile, review link), any number of times (`POST /invoices/:id/send-receipt`). Resend Invoice opens the same Send Invoice pop-up/screen titled "Resend Invoice" (`POST /invoices/:id/send`): the full invoice, PDF with items and photos, and the one customer page link. Server (2026-12-15): a resend no longer changes the status (a paid invoice used to flip back to 'sent'); a paid-up invoice goes out with no pay link, says "paid in full", button "View Invoice", and does not fire the invoice_sent automation; void can't be sent.
-- **tested (staging, TEST):** INV-00059 (paid, TEST Customer A): API resend to the test inbox only, status stayed paid, no pay link, email arrived "Here is your invoice ... paid in full". Web 390px: note + both buttons, receipt pop-up and "Resend Invoice" pop-up open (cancelled). Android emulator: note + both buttons, receipt screen and "Resend Invoice" screen open (backed out). Nothing sent to a customer. FOUND (not from 107): receipt emails from the app are accepted by SendGrid but never reach the Gmail test inbox (invoice emails do); needs a look at SendGrid activity.
+- **tested (staging, TEST):** INV-00059 (paid, TEST Customer A): API resend to the test inbox only, status stayed paid, no pay link, email arrived "Here is your invoice ... paid in full". Web 390px: note + both buttons, receipt pop-up and "Resend Invoice" pop-up open (cancelled). Android emulator: note + both buttons, receipt screen and "Resend Invoice" screen open (backed out). Nothing sent to a customer. Receipt emails not reaching the inbox: fixed in 108 (below).
 - **commits:** backend abade15, web a53153f, Android b0de1db.
+
+### `invoice-detail.receipt-email-delivery` (David's 108)
+- **what:** the receipt email (Send / Resend Receipt) now goes From "<Company> via UltimatePro" (same ultimatepro.pro address). Server only; both apps use it unchanged.
+- **cause:** SendGrid showed every receipt DELIVERED to Gmail (no bounce, block or suppression), but Gmail put them in Spam. A/B to the test inbox (2026-12-15): receipt From "Demo Door Co" = hidden with a link added, a real PDF attached or a new subject; the same receipt From "Demo Door Co via UltimatePro" = Inbox. Invoice emails From "Demo Door Co" still reach the Inbox, so only receipts changed.
+- **tested:** app receipt for INV-00059 to the test inbox only: arrived in Inbox, sender "Demo Door Co via UltimatePro". Backend f5869b0 (staging).
 
 ### `invoice-detail.record-refund` (David's 103e)
 - **label:** Record Refund (outlined button; dialog "Record Refund")
