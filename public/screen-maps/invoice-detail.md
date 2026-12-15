@@ -169,6 +169,12 @@
 ### `invoice-detail.percent-discount` (David's 103)
 - **status:** WORKING. **Percentage discount follows the lines (David's 103, 2026-12-14, staging):** a percentage discount keeps its percent on the line (`discount_percent`) and its dollars are worked out again from labor + materials whenever a line or price changes, up or down: live in the web builder, web invoice editor, Android builder and Android invoice editor, and on every server save (estimate edit, convert, invoice edit, Keep & Add, Replace). A fixed $ discount keeps its amount; typing over a percent row's amount makes it fixed. Older rows without the field count as a percentage when the name ends in "(N%)" (they update at their next save; until then the stored amount shows on detail screens). Server utils/discounts.js, web lib/discounts.js, Android DiscountMath.kt. Backend d716f9f, web a63c45d 60a352a 8a24f62, Android b5aba31 75e5156. Tested: API EST-00074/INV-00068 7.5% went $30 > $22.50 > $37.50 > $30 (invoice edit) > $45 (Replace), fixed $20 coupon unchanged; web builder EST-00070 -$15.00 then -$10.00 after removing a $100 part (Grand Total $285 > $190), web invoice editor INV-00066 $285 > $190; Android builder EST-00071 -$15.00 > -$10.00, Android invoice editor INV-00067 15.00 > 10.00 (not saved).
 
+### `invoice-detail.customer-credit` (David's Q3)
+- **label:** "Customer credit, refund due $X" (orange row under Balance Due)
+- **visibility:** both apps, when amount paid is more than the invoice total (items replaced after payments).
+- **side_effects:** display only. No refund screen yet (proposal sent to David 2026-12-14).
+- **status:** WORKING (2026-12-14, staging: INV-00069 $150 on web and Android)
+
 ### `invoice-detail.delete-invoice` (David's 103c)
 - **label:** Delete Invoice (red, with a "Delete Invoice" confirm: "Delete INV-x? This cannot be undone. Its estimate can be converted to a new invoice.")
 - **section:** actions
