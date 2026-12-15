@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
-import { Pencil, Trash2 } from 'lucide-react';
+import { Pencil, Trash2, CheckCircle } from 'lucide-react';
 import { UpBack, UpPlus } from '../components/ui/icons';
 import { useGet, useMutation } from '../hooks/useApi';
 import api, { invoicesApi, paymentsApi, customersApi, formatDateOnly } from '../lib/api';
@@ -1017,10 +1017,29 @@ export default function InvoiceDetail() {
       {/* David's 77: Add tax on the invoice (inherited from the estimate, or set here) */}
       <InvoiceTaxCard invoice={invoice} onChanged={refetch} request={taxRequest} />
       <VoiceLinesDialog isOpen={showVoice} onClose={() => setShowVoice(false)} docType="invoice" onLines={applyVoice} />
+      {/* David's 107: keep "receipt sent", and the receipt and the invoice can be sent again any
+          number of times (same pop-ups as the first send). */}
       {(isPaid || isPartiallyPaid) && !invoice.receipt_sent && (
         <div className="mb-4">
           <Button variant="outlined" onClick={openReceiptModal} className="w-full">
             Send Receipt
+          </Button>
+        </div>
+      )}
+      {(isPaid || isPartiallyPaid) && invoice.receipt_sent && (
+        <div className="mb-4 space-y-2">
+          <div className="flex items-center gap-2 rounded-xl border border-green-200 bg-green-50 px-3 py-2.5 text-sm font-medium text-green-700">
+            <CheckCircle size={16} /> Receipt sent{invoice.receipt_sent_at ? ` ${formatDate(invoice.receipt_sent_at)}` : ''}
+          </div>
+          <Button variant="outlined" onClick={openReceiptModal} className="w-full">
+            Resend Receipt
+          </Button>
+        </div>
+      )}
+      {!['draft', 'sent', 'void', 'cancelled'].includes(invoice.status) && (
+        <div className="mb-4">
+          <Button variant="outlined" onClick={openSendModal} className="w-full">
+            Resend Invoice
           </Button>
         </div>
       )}
@@ -1298,11 +1317,11 @@ export default function InvoiceDetail() {
       <Modal
         isOpen={showSendModal}
         onClose={() => !sending && setShowSendModal(false)}
-        title="Send Invoice"
+        title={['draft', 'sent'].includes(invoice.status) ? 'Send Invoice' : 'Resend Invoice'}
         footer={
           <>
             <Button variant="outlined" disabled={sending} onClick={() => setShowSendModal(false)}>Cancel</Button>
-            <Button loading={sending} onClick={handleSendConfirm}>Send Invoice</Button>
+            <Button loading={sending} onClick={handleSendConfirm}>{['draft', 'sent'].includes(invoice.status) ? 'Send Invoice' : 'Resend Invoice'}</Button>
           </>
         }
       >
