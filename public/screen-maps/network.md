@@ -224,3 +224,6 @@ The partner RECEIVER-side flow now functions end-to-end (was largely unbuilt/bro
 
 ## 2026-12-16 David's split rule (staging: backend 455bb3b, web ab313c5, Android c6aacd4)
 - Partner split: card fee off first, then parts, then %; the side that collected the payment gets the card fee back, each side gets its own parts back. Stored fee_sender / fee_receiver. JOB-00035 not recomputed (David).
+
+## 2026-12-16 David: deduct parts / card fees switches, who has them
+- Partners have no deduct switch: partnerSplit always takes card fee, then parts, off the top before the %. See payroll.md.

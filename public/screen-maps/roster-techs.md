@@ -142,3 +142,6 @@ Both: `GET /roster-techs` → `SELECT * FROM roster_techs WHERE company_id = $1 
 
 ## 2026-12-16 David's answer 3 (web + Android)
 - Edit Technician: "With a fixed $ on a job, add commission on top" (default on), `PUT /roster-techs/:id {fixed_add_commission}`. VERIFIED Android save on TEST Roster Offer (off then restored on).
+
+## 2026-12-16 David: deduct parts / card fees switches, who has them
+- Roster techs have no deduct switch: parts and card fees always come off before their % (split.js 'roster' ignores deduct_parts / deduct_fees). See payroll.md.
