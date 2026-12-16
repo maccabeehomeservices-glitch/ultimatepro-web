@@ -298,7 +298,7 @@
 - See estimate-builder.md "tax by job address": invoice Tax card (Add tax / Remove tax), convert inherits, added items taxed when tax is on.
 
 ## 2026-12-13 batch 1 + batch 3
-- Record payment: only the company's enabled methods; "Who collected the money" (Tech / Company).
+- Record payment: only the company's enabled methods; "Who collected the money" (Tech / Company, plus Source when the job came from a lead source and the user has `see_job_source`; David's 102). Server: GET /invoices/:id returns `job_has_source` only with see_job_source; a `source` choice from anyone without see_job_source (or a job link) falls back to the default. Same on Android PaymentScreen and web JobDetail deposit.
 - Notes editable at any time (signed or paid too), save on their own (PATCH /invoices/:id/notes), top toast, mic adds text on top.
 
 ## 2026-12-13 customer sign / pay pages show job photos (David)

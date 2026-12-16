@@ -215,3 +215,12 @@
 ## UPDATE 2026-12-15
 - Web Job Sources tab shows only with the `see_source_rates` switch; the server refuses `/sources/report` without it. Source settlement Send needs `settle_sources`.
 - Partner report: `GET /reports/partner/:connectionId` now returns `waiting[]` (jobs still waiting for one side, not in the balance). Web Partners tab and Android partner report list them. 2026-12-15.
+
+
+## 2026-12-15 David's 102 group B: source statement (web + Android)
+- `GET /reports/source/:id?from&to` per job: ticket, their ticket (jobs.source), customer, date, total, parts, payments with who collected each (Us / Source), card fees, rate, their share (tech_earnings.source_cost), what the source collected, balance (+ we owe the source, - the source owes us, after the paid mark), Settled. Plus `all_time_balance {unpaid, paid, unsettled_jobs}`. No tech name or pay anywhere (screen, PDF, CSV, email, SMS link page).
+- `POST /reports/source/:id/settle {job_ids | from,to, paid}` marks jobs paid / not paid (tech_earnings.source_paid, source_paid_at, source_paid_amount = the balance at that moment). Needs reports view + `settle_sources` + `see_source_rates`.
+- Web SourceReport: period chips + Custom range, This period and All time cards with direction (red we owe, green they owe), per-job checkboxes, Mark N paid / Mark not paid / Mark all paid, Export (PDF/CSV), Send Report (email or text, `settle_sources`).
+- Android ActorReportScreen (Payroll, Full Report on a source): same cards, rows, checkboxes and buttons; Day / Week / Month / Custom; Export PDF/CSV saved to Downloads; Send dialog (Email / Text / Both, PDF or CSV). Tech and roster statements get the same Export and Send (reports view).
+- PDF: landscape, rows grow for long cells, negatives as -$.
+- VERIFIED staging: TEST Source (Claude compare) Dec: JOB-00092 $300 (Card $100 us, Cash $200 source) share $30 → source owes $170; period -$70. Mark paid/unpaid on web and Android; export and email to the test inbox from both; tech and dispatcher 403 on report and settle.

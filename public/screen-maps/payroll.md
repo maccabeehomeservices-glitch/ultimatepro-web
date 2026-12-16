@@ -287,3 +287,7 @@
 - Job Report tab: the job source badge, Source Cost line and Source total show only with `see_source_rates`; `GET /payroll/job-report` strips `job_source`, `source_cost`, `total_source_cost` otherwise. `GET /payroll/tech-report/:id` and `/reports/tech|roster/:id` drop `job_source` without `see_job_source`. `/reports/earnings[/export]` source rows only with `see_source_rates`.
 - Note: Net Profit, Tech and Company still show, so a person who sees all three could work out the source cost by subtraction.
 - VERIFIED staging web: owner sees Source, TEST technician does not.
+
+
+## 2026-12-15 David's 102 group B
+- Android ActorReportScreen: period row moved into the list (Day / Week / Month / Custom with date pickers), Export (PDF/CSV to Downloads) and Send (email / text) for tech, roster and source statements. Source = the new settlement layout (see reports.md "David's 102 group B"): direction cards, per-job who collected, paid marks (`settle_sources` + `see_source_rates`).
