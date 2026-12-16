@@ -42,9 +42,10 @@ Both: `GET /roster-techs` → `SELECT * FROM roster_techs WHERE company_id = $1 
 ### `roster-techs.fee-overrides`
 - **label:** "Card fee for this tech (blank uses the company fee)": one field per payment method, "<Method> % (company X%)", in the Add/Edit dialog on both apps.
 - **route_chain:** `POST/PUT /roster-techs` take `fee_overrides` {method_key: pct}; PUT without the key keeps the old map; 0 to 20%, else 400.
+- **label:** a blank field shows what it really charges: "(company X%)", or "(CC Fee X%)" on card methods when the company fee is 0 and the tech has the old CC Fee % (web 9f2af69, Android f8e8cfa). Checked Android at 1080x2340 and Fold7 unfolded 1968x2184; web 390px and 884px.
 - **math:** person value (0 counts) wins; else the company method fee; else the old single CC Fee % on card methods when the company fee is 0 (unchanged, field kept).
 - **commits:** backend 35269de (migration 0072_person_fee_overrides: users.fee_overrides + roster_techs.fee_overrides, JSONB {method_key: pct}); web a391bd2 0b9e32d 0d5b2d7; Android 6752e0a 4091bd8.
-- **tested 2026-12-16 staging:** web TEST Roster Offer Card 4.5 saved ({"credit_card":4.5}); Android same, reopened showing 4.5; real job path (simulator with job_id) JOB-00032 $500 card, TEST Roster Tech (Claude compare): old 3% CC fee gives fee $15, tech $154; person 5% gives fee $25, tech $150; restored to {} after each.
+- **tested 2026-12-16 staging:** web TEST Roster Offer Card 4.5 saved ({"credit_card":4.5}); Android same, reopened showing 4.5 (clears done through the API); real job path (simulator with job_id) JOB-00032 $500 card, TEST Roster Tech (Claude compare): old 3% CC fee gives fee $15, tech $154; person 5% gives fee $25, tech $150; restored to {} after each.
 
 - **section:** list
 - **actors:** owner, admin
