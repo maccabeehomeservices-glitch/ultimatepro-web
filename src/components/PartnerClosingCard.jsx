@@ -64,7 +64,7 @@ export default function PartnerClosingCard({ jobId, canAct, onChanged }) {
       {waitingText && <p className="text-xs text-ink">{waitingText}</p>}
       <div className="grid grid-cols-2 gap-1 text-xs text-ink">
         <span>Split</span><span className="text-right">{st.split_pct?.sender}% / {st.split_pct?.receiver}%</span>
-        {d.parts_amount != null && <><span>Parts</span><span className="text-right">{formatMoney(d.parts_amount)}</span></>}
+        {d.parts_amount != null && <><span>Parts{d.parts_sender != null || d.parts_receiver != null ? ` (sending co. ${formatMoney(d.parts_sender || 0)}, partner ${formatMoney(d.parts_receiver || 0)}, paid back)` : ''}</span><span className="text-right">{formatMoney(d.parts_amount)}</span></>}
         {Number(d.cc_fee_amount) > 0 && <><span>Card fee</span><span className="text-right">{formatMoney(d.cc_fee_amount)}</span></>}
         {d.sender_earns != null && <><span>Sending company gets</span><span className="text-right">{formatMoney(d.sender_earns)}</span></>}
         {d.receiver_earns != null && <><span>Partner gets</span><span className="text-right">{formatMoney(d.receiver_earns)}</span></>}

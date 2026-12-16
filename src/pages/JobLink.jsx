@@ -36,6 +36,7 @@ export default function JobLink() {
   const [payFor, setPayFor] = useState(null)        // invoice
   const [payForm, setPayForm] = useState({ method: 'cash', amount: '' })
   const [partForm, setPartForm] = useState({ name: '', cost: '', provider: 'tech' })
+  const [partChoices, setPartChoices] = useState(['tech', 'company'])   // David's 102 items 21/22
   const [pricebook, setPricebook] = useState([])
   const [pbSearch, setPbSearch] = useState('')
   // Item 101 (David 2026-12-14): one Close job flow. What he sold (price book or his own items),
@@ -48,6 +49,15 @@ export default function JobLink() {
   const [PAY_METHODS, setPayMethods] = useState(FALLBACK_METHODS)
   useEffect(() => { http.get('/company/payment-methods').then(r => { const m = (r.data?.methods || []).filter(x => x.enabled && x.key !== 'payment_link').map(x => [x.key, x.label]); if (m.length) setPayMethods(m) }).catch(() => {}) }, [http])
 
+  useEffect(() => {
+    if (!job?.id) return
+    http.get(`/jobs/${job.id}/parts/options`).then(r => {
+      const list = r.data?.providers?.length ? r.data.providers : ['tech', 'company']
+      // Tech first on the link ("I paid"), when allowed.
+      const ordered = [...list].sort((a, b) => (a === 'tech' ? -1 : b === 'tech' ? 1 : 0))
+      setPartChoices(ordered); setPartForm(f => ({ ...f, provider: ordered.includes(f.provider) ? f.provider : ordered[0] }))
+    }).catch(() => {})
+  }, [http, job?.id])
   const say = (msg, ok = true) => { setToast({ msg, ok }); setTimeout(() => setToast(null), 3000) }
   const err = (e, fallback) => say(e?.response?.data?.error || fallback, false)
 
@@ -275,13 +285,13 @@ export default function JobLink() {
           <Input label="Cost $" type="number" value={partForm.cost} onChange={e => setPartForm(f => ({ ...f, cost: e.target.value }))} />
         </div>
         <div className="grid grid-cols-2 gap-2 mt-2">
-          {[['tech', 'I paid'], ['company', 'Company paid']].map(([v, l]) => (
+          {[['tech', 'I paid'], ['company', 'Company paid']].filter(([v]) => partChoices.includes(v)).map(([v, l]) => (
             <Button key={v} variant={partForm.provider === v ? 'primary' : 'outlined'} onClick={() => setPartForm(f => ({ ...f, provider: v }))}>{partForm.provider === v ? '✓ ' : ''}{l}</Button>
           ))}
         </div>
         <Button className="w-full mt-2" disabled={busy || !partForm.name.trim()} onClick={async () => {
           await act(() => http.post(`/jobs/${job.id}/parts`, { name: partForm.name, cost: Number(partForm.cost) || 0, provider: partForm.provider }), 'Part added', 'Could not add the part')
-          setPartForm({ name: '', cost: '', provider: 'tech' })
+          setPartForm({ name: '', cost: '', provider: partChoices[0] || 'tech' })
         }}>Add part</Button>
       </Card>
 

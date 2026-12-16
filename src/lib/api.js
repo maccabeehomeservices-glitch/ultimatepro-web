@@ -308,6 +308,8 @@ export const jobsApi = {
   getParts: (id) =>
     api.get(`/jobs/${id}/parts`),
 
+  partnerParts: (id) => api.get(`/jobs/${id}/partner-parts`),   // David's 102 item 23
+  partOptions: (id) => api.get(`/jobs/${id}/parts/options`),   // David's 102 items 21/22
   savePart: (id, data) =>
     api.post(`/jobs/${id}/parts`, data),
 

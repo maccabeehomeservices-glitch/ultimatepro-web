@@ -13,8 +13,18 @@ import { useAuth } from '../../hooks/useAuth'
 export default function PaymentMethods() {
   const navigate = useNavigate()
   const { showSnack } = useSnackbar()
-  const { canDo } = useAuth()
+  const { canDo, can } = useAuth()
   const canEdit = canDo('company_payments')
+  // David's 102 item 22: Who supplies parts? (limits the Add Part "supplied by" choices)
+  const canEditParts = can('team_settings', 'full')
+  const [partsSupplier, setPartsSupplier] = useState(null)
+  useEffect(() => { api.get('/company/parts-settings').then(r => setPartsSupplier(r.data?.parts_supplier || 'both')).catch(() => setPartsSupplier('both')) }, [])
+  async function savePartsSupplier(v) {
+    const prev = partsSupplier
+    setPartsSupplier(v)
+    try { await api.put('/company/parts-settings', { parts_supplier: v }); showSnack('Saved', 'success') }
+    catch (e) { setPartsSupplier(prev); showSnack(e?.response?.data?.error || 'Could not save', 'error') }
+  }
   const [methods, setMethods] = useState(null)
   const [saving, setSaving] = useState(false)
   const [newName, setNewName] = useState('')
@@ -68,6 +78,17 @@ export default function PaymentMethods() {
         <h1 className="text-xl font-bold text-ink flex-1">Payment Methods</h1>
         {canEdit && <Button loading={saving} onClick={save}>Save</Button>}
       </div>
+      <Card className="mb-4">
+        <p className="font-bold text-ink">Who supplies parts?</p>
+        <p className="text-sm text-muted mt-1">The choices on Add Part. Parts a tech buys are paid back to him before the split. The office can also mark a part as bought by the job source on jobs with a source.</p>
+        <div className="flex gap-2 mt-3">
+          {[['company', 'Company only'], ['tech', 'Tech only'], ['both', 'Both (pick per part)']].map(([v, l]) => (
+            <button key={v} type="button" disabled={!canEditParts || partsSupplier == null}
+              onClick={() => savePartsSupplier(v)}
+              className={`flex-1 py-2 px-2 rounded-xl text-sm font-medium border min-h-[44px] ${partsSupplier === v ? 'bg-blue text-white border-blue' : 'bg-card text-ink border-hairline'} disabled:opacity-60`}>{l}</button>
+          ))}
+        </div>
+      </Card>
       <Card className="mb-4">
         <p className="font-bold text-ink">Card payments (ScanPay)</p>
         <p className="text-sm text-muted mt-1">Card money goes to your company's own ScanPay team, with your tax ID and your payout bank. Set those up in ScanPay, then paste that team's API key here.</p>

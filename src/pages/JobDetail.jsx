@@ -174,6 +174,8 @@ export default function JobDetail() {
   const [parts, setParts]           = useState([]);
   const [partsModal, setPartsModal] = useState(false);
   const [partForm, setPartForm]     = useState({ name: '', cost: '', provider: 'company' });
+  // David's 102 items 21/22: the server says which "supplied by" choices this person may pick.
+  const [partChoices, setPartChoices] = useState(['company', 'tech']);
   const [savingPart, setSavingPart] = useState(false);
 
   // Invoice
@@ -202,6 +204,8 @@ export default function JobDetail() {
   // Partner-split form (mirrors Android CompleteJobScreen). Only used when job.agreement_id != null.
   const [partsPaidBy, setPartsPaidBy]             = useState('none');   // sender|receiver|none
   const [partsAmount, setPartsAmount]             = useState('');
+  // David's 102 item 23: partner jobs take parts from the job's parts list, per company that bought them.
+  const [partnerParts, setPartnerParts]           = useState(null);
   const [paymentCollectedBy, setPaymentCollectedBy] = useState('sender'); // sender|receiver
   const [hasCcFee, setHasCcFee]                   = useState(false);
   const [ccFeeAmount, setCcFeeAmount]             = useState('');
@@ -215,6 +219,9 @@ export default function JobDetail() {
   const [profitOverrideEnabled, setProfitOverrideEnabled]   = useState(false);
   const [profitSourcePct, setProfitSourcePct]               = useState('');
   const [profitTechPct, setProfitTechPct]                   = useState('');
+  // David's 102 item 24: $ or % per side, and per-job parts / card fee / other fee overrides.
+  const [ovr, setOvr] = useState({ techMode: 'pct', srcMode: 'pct', parts: '', fees: '', custom: '', customLabel: '' });
+  const [ovrPreview, setOvrPreview] = useState(null);
   const [profitSubmitting, setProfitSubmitting]             = useState(false);
 
   // Messages
@@ -235,6 +242,8 @@ export default function JobDetail() {
 
   // ── load before/after photos via /uploads (mirror Android getUploads) ───────
   useEffect(() => { if (id) loadPhotos(); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // David's 102 item 23: the partner closing reads the job's parts list per side (server numbers).
+  useEffect(() => { if (id && showComplete) jobsApi.partnerParts(id).then(r => setPartnerParts(r.data)).catch(() => setPartnerParts(null)); }, [id, showComplete]);
 
   // QA#73: partner completion banner + Confirm (Android parity: GET /jobs/:id/completion).
   const [completion, setCompletion] = useState(null);
@@ -688,9 +697,9 @@ export default function JobDetail() {
       const r = await jobsApi.savePart(id, { name: partForm.name.trim(), cost: Number(partForm.cost)||0, provider: partForm.provider });
       setParts(prev => [...prev, r.data]);
       setPartsModal(false);
-      setPartForm({ name: '', cost: '', provider: 'company' });
+      setPartForm({ name: '', cost: '', provider: partChoices[0] || 'company' });
       showSnack('Part added', 'success');
-    } catch { showSnack('Failed to add part', 'error'); }
+    } catch (e) { showSnack(e?.response?.data?.error || 'Failed to add part', 'error'); }
     finally { setSavingPart(false); }
   }
 
@@ -749,14 +758,29 @@ export default function JobDetail() {
   if (!jobData) return <div className="p-4 text-muted">Job not found.</div>;
 
   function openProfitModal() {
-    setProfitOverrideEnabled(jobData?.profit_override === true);
-    setProfitSourcePct(
-      jobData?.override_source_pct != null ? String(jobData.override_source_pct) : ''
-    );
-    setProfitTechPct(
-      jobData?.override_tech_pct != null ? String(jobData.override_tech_pct) : ''
-    );
+    const j = jobData || {};
+    setProfitOverrideEnabled(j.profit_override === true);
+    const techAmt = j.override_tech_amount != null, srcAmt = j.override_source_amount != null;
+    setProfitSourcePct(srcAmt ? String(Number(j.override_source_amount)) : (j.override_source_pct != null ? String(j.override_source_pct) : ''));
+    setProfitTechPct(techAmt ? String(Number(j.override_tech_amount)) : (j.override_tech_pct != null ? String(j.override_tech_pct) : ''));
+    const str = (v) => v != null ? String(Number(v)) : '';
+    setOvr({ techMode: techAmt ? 'amt' : 'pct', srcMode: srcAmt ? 'amt' : 'pct',
+      parts: str(j.override_parts), fees: str(j.override_fees), custom: str(j.override_custom_fee), customLabel: j.override_custom_fee_label || '' });
+    setOvrPreview(null);
     setShowProfitModal(true);
+  }
+
+  // The body for both the save and the server preview (same math, utils/split.js).
+  function overrideBody() {
+    const n = (v) => (v === '' || v == null || isNaN(parseFloat(v))) ? null : parseFloat(v);
+    return {
+      override_tech_pct: ovr.techMode === 'pct' ? n(profitTechPct) : null,
+      override_tech_amount: ovr.techMode === 'amt' ? n(profitTechPct) : null,
+      override_source_pct: ovr.srcMode === 'pct' ? n(profitSourcePct) : null,
+      override_source_amount: ovr.srcMode === 'amt' ? n(profitSourcePct) : null,
+      override_parts: n(ovr.parts), override_fees: n(ovr.fees), override_custom_fee: n(ovr.custom),
+      override_custom_fee_label: ovr.customLabel.trim() || null,
+    };
   }
 
   async function handleSaveProfitOverride() {
@@ -764,15 +788,13 @@ export default function JobDetail() {
     try {
       const body = { profit_override: profitOverrideEnabled };
       if (profitOverrideEnabled) {
-        const src = parseFloat(profitSourcePct);
-        const tech = parseFloat(profitTechPct);
-        if (isNaN(src) || isNaN(tech)) {
-          showSnack('Both percentages required when override is on', 'error');
+        const o = overrideBody();
+        if (Object.entries(o).every(([k, v]) => k === 'override_custom_fee_label' || v == null)) {
+          showSnack('Enter at least one number, or turn the override off', 'error');
           setProfitSubmitting(false);
           return;
         }
-        body.override_source_pct = src;
-        body.override_tech_pct = tech;
+        Object.assign(body, o);
       }
       await jobsApi.update(id, body);
       showSnack('Profit allocation saved', 'success');
@@ -785,8 +807,8 @@ export default function JobDetail() {
     }
   }
 
-  const overrideSum = (parseFloat(profitSourcePct) || 0) + (parseFloat(profitTechPct) || 0);
-  const isOverrideConflict = profitOverrideEnabled && overrideSum > 100;
+  const overrideSum = (ovr.srcMode === 'pct' ? (parseFloat(profitSourcePct) || 0) : 0) + (ovr.techMode === 'pct' ? (parseFloat(profitTechPct) || 0) : 0);
+  const isOverrideConflict = profitOverrideEnabled && ovr.srcMode === 'pct' && ovr.techMode === 'pct' && overrideSum > 100;
 
   const isDeletedOrCancelled = ['deleted','cancelled'].includes(jobData.status);
   // QA#40: partner roles (see the banner comment below).
@@ -820,13 +842,20 @@ export default function JobDetail() {
   // ── Complete-Job partner split + live calc (mirrors Android CompleteJobScreen 2999-3010) ──
   const isPartnerJob   = jobData.agreement_id != null;
   const calcGross      = Number(jobInvoice?.total || 0);
-  const calcParts      = partsPaidBy === 'none' ? 0 : (Number(partsAmount) || 0);
+  // Same math as the server (utils/split.js partnerSplit): parts come off and go back in full to
+  // the side that bought them, the rest splits by the %, the card fee is carried by the side picked.
+  const listParts      = !!partnerParts?.has_parts;
+  const typedParts     = partsPaidBy === 'none' ? 0 : (Number(partsAmount) || 0);
+  const calcPartsS     = listParts ? Number(partnerParts.parts_sender || 0) : (partsPaidBy === 'sender' ? typedParts : 0);
+  const calcPartsR     = listParts ? Number(partnerParts.parts_receiver || 0) : (partsPaidBy === 'receiver' ? typedParts : 0);
+  const calcParts      = listParts ? calcPartsS + calcPartsR : typedParts;
   const calcCc         = hasCcFee ? (Number(ccFeeAmount) || 0) : 0;
   const calcNet        = calcGross - calcParts - calcCc;
   const senderPct      = Number(jobData.sender_keeps_pct || 0);
   const receiverPct    = Number(jobData.receiver_keeps_pct || 0);
-  let   calcSender     = calcNet * (senderPct / 100);
-  let   calcReceiver   = calcNet * (receiverPct / 100);
+  const calcBase       = calcGross - calcParts - (hasCcFee && ccFeePaidBy ? 0 : calcCc);
+  let   calcSender     = calcBase * (senderPct / 100) + calcPartsS;
+  let   calcReceiver   = calcBase * (receiverPct / 100) + calcPartsR;
   if (hasCcFee) {
     if      (ccFeePaidBy === 'split')    { calcSender -= calcCc / 2; calcReceiver -= calcCc / 2; }
     else if (ccFeePaidBy === 'sender')   { calcSender -= calcCc; }
@@ -1299,7 +1328,18 @@ export default function JobDetail() {
                     <div className="text-sm font-medium text-ink">
                       {jobData?.profit_override ? 'Custom split' : 'Default split'}
                     </div>
-                    {jobData?.profit_override
+                    {jobData?.profit_override && (jobData?.override_tech_amount != null || jobData?.override_source_amount != null
+                      || jobData?.override_parts != null || jobData?.override_fees != null || jobData?.override_custom_fee != null) ? (
+                      <div className="text-xs text-muted mt-1">
+                        {[
+                          jobData.override_source_amount != null ? `Source ${formatCurrency(jobData.override_source_amount)}` : jobData.override_source_pct != null ? `Source ${Number(jobData.override_source_pct)}%` : null,
+                          jobData.override_tech_amount != null ? `Tech ${formatCurrency(jobData.override_tech_amount)}` : jobData.override_tech_pct != null ? `Tech ${Number(jobData.override_tech_pct)}%` : null,
+                          jobData.override_parts != null ? `Parts ${formatCurrency(jobData.override_parts)}` : null,
+                          jobData.override_fees != null ? `Card fee ${formatCurrency(jobData.override_fees)}` : null,
+                          jobData.override_custom_fee != null ? `${jobData.override_custom_fee_label || 'Other fee'} ${formatCurrency(jobData.override_custom_fee)}` : null,
+                        ].filter(Boolean).join(' · ')}{' · '}Company keeps the rest
+                      </div>
+                    ) : jobData?.profit_override
                       && jobData?.override_source_pct != null
                       && jobData?.override_tech_pct != null ? (
                       (() => {
@@ -1407,7 +1447,7 @@ export default function JobDetail() {
                       <div key={p.id} className="flex items-center justify-between gap-2">
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-medium text-ink truncate">{p.name}</p>
-                          <p className="text-xs text-muted">{p.provider === 'tech' ? 'Tech supplies' : 'Company supplies'}</p>
+                          <p className="text-xs text-muted">{p.provider === 'tech' ? 'Tech supplies' : p.provider === 'source' ? 'Job source supplied (paid back to the source)' : 'Company supplies'}</p>
                         </div>
                         <p className="text-sm font-semibold">{formatCurrency(p.cost)}</p>
                         <button onClick={() => handleDeletePart(p.id)}
@@ -1429,7 +1469,13 @@ export default function JobDetail() {
               <div className="flex gap-3">
                 <Button
                   variant="ghost"
-                  onClick={() => { setPartsModal(true); setPartForm({ name: '', cost: '', provider: 'company' }); }}
+                  onClick={() => {
+                    setPartsModal(true); setPartForm({ name: '', cost: '', provider: partChoices[0] || 'company' });
+                    jobsApi.partOptions(id).then(r => {
+                      const list = r.data?.providers?.length ? r.data.providers : ['company'];
+                      setPartChoices(list); setPartForm(f => ({ ...f, provider: list.includes(f.provider) ? f.provider : list[0] }));
+                    }).catch(() => {});
+                  }}
                   className="flex-1">
                   🔩 Add Parts
                 </Button>
@@ -1682,7 +1728,8 @@ export default function JobDetail() {
               {[
                 { v: 'company', label: 'Company' },
                 { v: 'tech',    label: 'Tech'    },
-              ].map(({ v, label }) => (
+                { v: 'source',  label: 'Job source' },
+              ].filter(o => partChoices.includes(o.v)).map(({ v, label }) => (
                 <button key={v} type="button"
                   onClick={() => setPartForm(prev => ({ ...prev, provider: v }))}
                   className={`flex-1 py-2 rounded-xl text-sm font-medium border min-h-[44px] ${
@@ -1704,7 +1751,9 @@ export default function JobDetail() {
             {jobData?.agreement_id != null && (
               <div className="rounded-xl border border-hairline p-3 space-y-1">
                 {Number(completion.parts_amount) > 0 && (
-                  <div className="flex justify-between"><span className="text-muted">Parts ({completion.parts_paid_by || '-'})</span><span>-{formatCurrency(completion.parts_amount)}</span></div>
+                  <div className="flex justify-between"><span className="text-muted">Parts ({completion.parts_sender != null || completion.parts_receiver != null
+                    ? `sending company ${formatCurrency(completion.parts_sender || 0)}, partner ${formatCurrency(completion.parts_receiver || 0)}, paid back`
+                    : (completion.parts_paid_by || '-')})</span><span>-{formatCurrency(completion.parts_amount)}</span></div>
                 )}
                 {Number(completion.cc_fee_amount) > 0 && (
                   <div className="flex justify-between"><span className="text-muted">CC Fee ({completion.cc_fee_paid_by || '-'})</span><span>-{formatCurrency(completion.cc_fee_amount)}</span></div>
@@ -1860,6 +1909,15 @@ export default function JobDetail() {
             <>
               {/* Parts */}
               <div>
+                {listParts ? (
+                  <div className="rounded-xl border border-hairline p-3 text-sm text-ink">
+                    <p className="font-semibold">Parts from the job's parts list</p>
+                    {partnerParts.items.map((it, i) => (
+                      <div key={i} className="flex justify-between text-muted"><span>{it.name} ({it.side === 'sender' ? 'sending company' : 'partner'})</span><span>{formatCurrency(it.cost)}</span></div>
+                    ))}
+                    <p className="text-xs text-muted mt-1">Each side gets its parts back before the split.</p>
+                  </div>
+                ) : (<>
                 <label className="block text-xs font-semibold text-ink mb-1">Who provided parts?</label>
                 <div className="flex gap-2">
                   {[['sender','Company'],['receiver','Technician'],['none','No Parts']].map(([v, lbl]) => (
@@ -1878,6 +1936,8 @@ export default function JobDetail() {
                       className="w-full border border-hairline rounded-xl pl-7 pr-4 py-3 text-base min-h-[44px] focus:outline-none focus:ring-2 focus:ring-blue" />
                   </div>
                 )}
+                <p className="text-xs text-muted mt-1">Tip: add parts to the job's parts list and they are used here, paid back to whoever bought them.</p>
+                </>)}
               </div>
 
               {/* Payment Collection */}
@@ -1927,9 +1987,19 @@ export default function JobDetail() {
                 {jobInvoice ? (
                   <>
                     <div className="flex justify-between text-sm text-ink"><span>Job Total</span><span>{formatCurrency(calcGross)}</span></div>
-                    {calcParts > 0 && (
+                    {calcPartsS > 0 && (
                       <div className="flex justify-between text-sm text-ink">
-                        <span>- Parts ({partsPaidBy === 'sender' ? 'Company' : 'Technician'})</span><span>-{formatCurrency(calcParts)}</span>
+                        <span>- Parts (sending company, paid back)</span><span>-{formatCurrency(calcPartsS)}</span>
+                      </div>
+                    )}
+                    {calcPartsR > 0 && (
+                      <div className="flex justify-between text-sm text-ink">
+                        <span>- Parts (partner, paid back)</span><span>-{formatCurrency(calcPartsR)}</span>
+                      </div>
+                    )}
+                    {calcParts > 0 && calcPartsS + calcPartsR === 0 && (
+                      <div className="flex justify-between text-sm text-ink">
+                        <span>- Parts</span><span>-{formatCurrency(calcParts)}</span>
                       </div>
                     )}
                     {calcCc > 0 && (
@@ -1989,10 +2059,49 @@ export default function JobDetail() {
 
           {profitOverrideEnabled && (
             <>
-              <Input label="Source %" type="number" value={profitSourcePct}
-                onChange={(e) => setProfitSourcePct(e.target.value)} placeholder="0" />
-              <Input label="Tech %" type="number" value={profitTechPct}
-                onChange={(e) => setProfitTechPct(e.target.value)} placeholder="0" />
+              {[['src', 'Source', profitSourcePct, setProfitSourcePct], ['tech', 'Tech', profitTechPct, setProfitTechPct]].map(([k, label, val, setVal]) => {
+                const mode = k === 'src' ? ovr.srcMode : ovr.techMode;
+                return (
+                  <div key={k}>
+                    <div className="flex items-end gap-2">
+                      <div className="flex-1">
+                        <Input label={`${label} ${mode === 'pct' ? '%' : '$'}`} type="number" value={val}
+                          onChange={(e) => setVal(e.target.value)} placeholder={mode === 'pct' ? 'normal rate' : '0.00'} />
+                      </div>
+                      <div className="flex rounded-xl border border-hairline overflow-hidden mb-0.5">
+                        {[['pct', '%'], ['amt', '$']].map(([m, l]) => (
+                          <button key={m} type="button" onClick={() => setOvr(o => ({ ...o, [k === 'src' ? 'srcMode' : 'techMode']: m }))}
+                            className={`px-3 min-h-[44px] text-sm font-semibold ${mode === m ? 'bg-blue text-white' : 'bg-card text-ink'}`}>{l}</button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+              <p className="text-xs font-semibold text-ink pt-1">Override totals for this job (blank = from the job)</p>
+              <div className="grid grid-cols-2 gap-2">
+                <Input label="Parts $" type="number" value={ovr.parts} onChange={(e) => setOvr(o => ({ ...o, parts: e.target.value }))} placeholder="from parts list" />
+                <Input label="Card fee $" type="number" value={ovr.fees} onChange={(e) => setOvr(o => ({ ...o, fees: e.target.value }))} placeholder="from payments" />
+                <Input label="Other fee name" value={ovr.customLabel} onChange={(e) => setOvr(o => ({ ...o, customLabel: e.target.value }))} placeholder="e.g. Permit" />
+                <Input label="Other fee $" type="number" value={ovr.custom} onChange={(e) => setOvr(o => ({ ...o, custom: e.target.value }))} placeholder="0.00" />
+              </div>
+              <Button variant="outlined" className="w-full" onClick={() => {
+                api.post('/payroll/simulate', { job_id: id, ...overrideBody() })
+                  .then(r => setOvrPreview(r.data?.breakdown || null))
+                  .catch(e => { setOvrPreview(null); showSnack(e?.response?.data?.error || 'Preview not available', 'error'); });
+              }}>Preview the split</Button>
+              {ovrPreview && (
+                <div className="rounded-xl bg-blue-50 p-3 text-sm text-ink space-y-1">
+                  <div className="flex justify-between"><span>Collected</span><span>{formatCurrency(ovrPreview.gross_job_total)}</span></div>
+                  <div className="flex justify-between"><span>- Parts</span><span>{formatCurrency(ovrPreview.material_cost)}</span></div>
+                  <div className="flex justify-between"><span>- Card fee</span><span>{formatCurrency(ovrPreview.fees)}</span></div>
+                  {ovrPreview.custom_fee > 0 && <div className="flex justify-between"><span>- {ovr.customLabel.trim() || 'Other fee'}</span><span>{formatCurrency(ovrPreview.custom_fee)}</span></div>}
+                  <div className="flex justify-between font-semibold"><span>Net</span><span>{formatCurrency(ovrPreview.net_profit)}</span></div>
+                  {ovrPreview.source_cost !== undefined && <div className="flex justify-between"><span>Source</span><span>{formatCurrency(ovrPreview.source_cost)}{ovrPreview.parts_source ? ` + ${formatCurrency(ovrPreview.parts_source)} parts back` : ''}</span></div>}
+                  <div className="flex justify-between"><span>Tech</span><span>{formatCurrency(ovrPreview.tech_profit)}{ovrPreview.tech_reimbursement ? ` + ${formatCurrency(ovrPreview.tech_reimbursement)} parts back` : ''}</span></div>
+                  <div className="flex justify-between font-semibold"><span>Company keeps</span><span>{formatCurrency(ovrPreview.company_profit)}</span></div>
+                </div>
+              )}
               <div className={'text-xs ' + (isOverrideConflict ? 'text-red-600 font-medium' : 'text-ink')}>
                 Sum: Source {profitSourcePct || 0}% + Tech {profitTechPct || 0}% = {overrideSum}%
                 {isOverrideConflict && (
