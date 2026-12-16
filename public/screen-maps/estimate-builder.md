@@ -400,3 +400,10 @@
 - **Taxable:** once tax is added, tax follows item type (QA#57), so the item screen's Taxable switch does not change the tax on either app. Asked David whether it should override for that line.
 - **Still different (asked David, yes/no):** web + Add blank row, edit-in-place lines and up/down reorder; web Cancel; Good-Better-Best switch (Android: Standard / Good Better Best buttons).
 - **Discounts:** the Android-style dialog (Fixed $ / Percentage %, name, amount) is already on staging (b2e88be, 0e5ed58); production web is behind.
+
+## QA#149 answers (David, 2026-12-16), on staging
+
+- **Taxable switch overrides the rule for that one line** (backend b72f7fd, web 21949f0, Android f961ba7). The item screen's switch starts at what the rule gives the item (materials and parts taxed, labor per the tax area, discounts never). Changing it saves `tax_override` (true/false) on the line; left alone, no override is saved. The server (applyDocTax), web (withTax) and Android (retaxLine) all honor it; discounts are never taxed. VERIFIED on web and Android: labor On plus hinge Off gave tax $7.20, total $152.20, and both overrides saved.
+- **Presentation Mode buttons** (web 21949f0): "Standard" and "Good / Better / Best" buttons replace the GBB switch, like Android. GBB shows the hint "Build separate line items per tier. Customer selects one before signing." Checked at 375px.
+- **Cancel** next to Save stays on web (David: keep).
+- **Still waiting on David:** web + Add blank row, edit-in-place lines, up/down reorder (explained to him before any change).
