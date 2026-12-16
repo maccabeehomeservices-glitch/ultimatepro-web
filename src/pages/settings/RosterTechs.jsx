@@ -16,6 +16,15 @@ const LINK_EXTRAS = [
   ['refunds', 'Refunds'],
 ];
 const MAP_COLORS = ['#1565C0', '#2E7D32', '#C62828', '#6A1B9A', '#EF6C00', '#00838F', '#AD1457', '#5D4037'];
+// What a blank field charges: the company fee, or on card methods with no company fee, this tech's
+// old single CC Fee % (same order as the server's feesFor).
+const CARD_METHODS = ['credit_card', 'payment_link', 'card', 'scanpay', 'apple_pay', 'google_pay'];
+function fallbackLabel(m, ccFee) {
+  const company = Number(m.fee_pct || 0);
+  const cc = Number(ccFee || 0);
+  if (!company && cc > 0 && CARD_METHODS.includes(m.key)) return `CC Fee ${cc}%`;
+  return `company ${company}%`;
+}
 function emptyForm() {
   return { name: '', phone: '', email: '', commission_pct: '', cc_fee_pct: '', notify_method: 'sms', offer_mode: 'accept_first', link_perms: {}, map_color: '#2E7D32', split_tax: 'company', fixed_add_commission: true, fee_overrides: {} };
 }
@@ -136,10 +145,10 @@ export default function RosterTechs() {
           <Input label="CC Fee %" name="cc_fee_pct" type="number" value={form.cc_fee_pct} onChange={handleChange} placeholder="0" />
           {methods.length > 0 && (
             <div>
-              <p className="text-[12px] font-medium text-muted mb-1">Card fee for this tech (blank uses the company fee)</p>
+              <p className="text-[12px] font-medium text-muted mb-1">Card fee for this tech (blank uses the company fee, or the CC Fee % on cards when the company fee is 0)</p>
               <div className="grid grid-cols-2 gap-2">
                 {methods.map(m => (
-                  <Input key={m.key} label={`${m.label || m.key} % (company ${Number(m.fee_pct || 0)}%)`} type="number"
+                  <Input key={m.key} label={`${m.label || m.key} % (${fallbackLabel(m, form.cc_fee_pct)})`} type="number"
                     placeholder="Company fee" value={form.fee_overrides?.[m.key] ?? ''}
                     onChange={e => { const v = e.target.value; setForm(f => ({ ...f, fee_overrides: { ...(f.fee_overrides || {}), [m.key]: v } })); }} />
                 ))}
