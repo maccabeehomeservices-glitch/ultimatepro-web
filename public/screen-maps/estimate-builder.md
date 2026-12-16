@@ -387,3 +387,6 @@
 - **Android: a typed price counts at once** (no need to tap the row's check mark first) and clears "Check this", same rule as web, so Save is not blocked by a priced line.
 - **Android bottom bar is two rows:** "Get Signature" and "Send for Sig" on top (were cut to "Get" / "Send"), Save full width below.
 - VERIFIED: web Playwright (two pending rows); Android emulator staging build (two pending rows, priced kick plate without the check mark, saved EST-00068).
+
+## 2026-12-16 QA#148 focus fix (web bb85836)
+- Item rows (name, qty, unit price, discount amount) no longer lose focus after one key on web. ItemSection is now called as a plain function, not <ItemSection />, so React keeps the same inputs between keystrokes. No change to buttons, routes or what is saved. VERIFIED on staging: price 719 typed straight through, name keeps focus.
