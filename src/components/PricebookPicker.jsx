@@ -66,7 +66,7 @@ function ItemDetail({ item, entry, onBack, onSave }) {
   const [qty, setQty] = useState(entry?.qty || 1);
   const [priceText, setPriceText] = useState(((entry?.price ?? priceOf(item))).toFixed(2));
   const [overriding, setOverriding] = useState(entry?.price != null);
-  const [taxable, setTaxable] = useState(!!item.taxable);
+  const [taxable, setTaxable] = useState(entry ? !!entry.item.taxable : !!item.taxable);
   const linePrice = Number.isFinite(parseFloat(priceText)) ? parseFloat(priceText) : priceOf(item);
   function save() {
     const p = Number.isFinite(parseFloat(priceText)) ? parseFloat(priceText) : priceOf(item);
