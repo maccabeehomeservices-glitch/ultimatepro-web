@@ -27,6 +27,19 @@ const EMPTY_RULE = {
   rule_type: '', job_source_id: '', ad_channel_id: '', tech_commission_pct: '', notes: '',
 };
 
+// QA#148: declared at module level so React keeps it between renders.
+function Toggle({ on, onChange }) {
+  return (
+    <button
+      type="button"
+      onClick={onChange}
+      className={`relative w-10 h-6 rounded-full transition-colors shrink-0 ${on ? 'bg-blue' : 'bg-gray-300'}`}
+    >
+      <div className={`absolute top-1 w-4 h-4 bg-card rounded-full shadow transition-transform ${on ? 'translate-x-5' : 'translate-x-1'}`} />
+    </button>
+  );
+}
+
 export default function JobSources() {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState(0);
@@ -278,18 +291,6 @@ export default function JobSources() {
   const specificRules = rules.filter(r => r.rule_type !== 'default');
 
   const ruleTypeLabel = { source_contact: '👤 Contact', ad_channel: '📢 Channel', network: '🤝 Network' };
-
-  function Toggle({ on, onChange }) {
-    return (
-      <button
-        type="button"
-        onClick={onChange}
-        className={`relative w-10 h-6 rounded-full transition-colors shrink-0 ${on ? 'bg-blue' : 'bg-gray-300'}`}
-      >
-        <div className={`absolute top-1 w-4 h-4 bg-card rounded-full shadow transition-transform ${on ? 'translate-x-5' : 'translate-x-1'}`} />
-      </button>
-    );
-  }
 
   return (
     <div className="max-w-2xl mx-auto p-4 pb-24">
