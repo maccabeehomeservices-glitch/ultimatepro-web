@@ -627,6 +627,9 @@ export default function EstimateBuilder() {
 
   const pricebookItems = pricebookData?.items || pricebookData || [];
 
+  // QA#148: called as a plain function, never as <ItemSection />. Declared inside this page, a JSX
+  // component would be a new type on every render, so React rebuilt the rows on each keystroke and
+  // the price / name field lost focus after one digit. It must not use hooks.
   function ItemSection({ section, setter, sectionKey, label, type, itemType }) {
     const items = section[sectionKey] || [];
     // P2.14 GAP 2: base for a %-discount = the section's services + materials subtotal
@@ -1012,27 +1015,9 @@ export default function EstimateBuilder() {
               <Button type="button" variant="outlined" onClick={() => setShowVoice(true)} aria-label="Speak items"><Mic size={14} /> Speak items</Button>
             </div>
           )}
-          <ItemSection
-            section={activeSection}
-            setter={activeSetter}
-            sectionKey="services"
-            label="Labor"
-            itemType="labor"
-          />
-          <ItemSection
-            section={activeSection}
-            setter={activeSetter}
-            sectionKey="materials"
-            label="Materials"
-            itemType="material"
-          />
-          <ItemSection
-            section={activeSection}
-            setter={activeSetter}
-            sectionKey="discounts"
-            label="Discounts"
-            itemType="discount"
-          />
+          {ItemSection({ section: activeSection, setter: activeSetter, sectionKey: 'services', label: 'Labor', itemType: 'labor' })}
+          {ItemSection({ section: activeSection, setter: activeSetter, sectionKey: 'materials', label: 'Materials', itemType: 'material' })}
+          {ItemSection({ section: activeSection, setter: activeSetter, sectionKey: 'discounts', label: 'Discounts', itemType: 'discount' })}
 
           {/* Totals, same rows as Android: Subtotal (labor + materials), Potential Savings
               (Discounts on an option), Tax, then Grand Total (or "<Option> Total"). */}
