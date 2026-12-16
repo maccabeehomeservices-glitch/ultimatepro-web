@@ -339,3 +339,8 @@
 ## 2026-12-15 David's 110: terms from the billing agreement (backend only)
 - A new invoice (and one made from an estimate) for a customer with a signed agreement gets the agreement's terms and due date (company-tz today + N days) when none was given. Reminders email the customer 3 days before, on the due day and every 7 days overdue ("View & Pay Invoice"), with an in-app notice to the company; the old follow-ups skip these customers. Paid in full → "Business account paid" notice. No screen change.
 - Customer portal (server page /portal/:token): Your Account (Balance, Past due, agreement View), open invoices with View Invoice, Payment History, Paid Invoices, Service History with photos. VERIFIED staging Playwright.
+
+## QA#149 (2026-12-16): Add Item like Android (staging)
+
+- **Add Item** button next to Edit items (web 1775a01): shown when not editing, the invoice is not paid or void, and the user can edit estimates/invoices. Opens the shared price book picker (all items, + / stepper, item screen, New Item); Done appends the picked lines and saves through `PUT /invoices/:id {line_items}` (same call as Edit items), keeping item_type, SKU, image, price book id and price_overridden. Android: InvoiceViewModel.addLineItems, same PUT. VERIFIED on staging with TEST draft INV-00079 (QA Hinge added as material, $80 to $105, then put back).
+- **New Invoice form** (InvoiceForm.jsx) uses the same picker (replaced the old search list) and now also sends image_url. Still different (asked David): web New Invoice is a form; Android picks the customer, makes a draft and opens it.
