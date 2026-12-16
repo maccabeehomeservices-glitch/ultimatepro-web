@@ -739,6 +739,27 @@ export default function EstimateBuilder() {
                   <Trash2 size={16} />
                 </button>
               </div>
+              {/* QA#149 (David 2026-12-16): each line shows its SKU and an editable description. */}
+              {itemType !== 'discount' && (
+                <>
+                  {item.sku && <p className="text-xs text-muted px-1">SKU: {item.sku}</p>}
+                  <textarea
+                    value={item.description || ''}
+                    onChange={e => {
+                      const v = e.target.value;
+                      setter(prev => {
+                        const next = { ...prev, [sectionKey]: [...prev[sectionKey]] };
+                        next[sectionKey][idx] = { ...next[sectionKey][idx], description: v };
+                        return next;
+                      });
+                    }}
+                    placeholder="Description"
+                    aria-label="Description"
+                    rows={2}
+                    className="w-full rounded-xl border border-hairline px-3 py-2 text-base md:text-sm focus:outline-none focus:ring-2 focus:ring-blue min-h-[44px] resize-y"
+                  />
+                </>
+              )}
               <div className="flex gap-2">
                 <div className="flex-1">
                   <label className="text-xs text-muted">Qty</label>

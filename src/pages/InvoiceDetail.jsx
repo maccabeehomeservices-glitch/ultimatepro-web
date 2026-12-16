@@ -851,6 +851,20 @@ export default function InvoiceDetail() {
                     placeholder="Item name"
                     className="w-full px-2 py-2 border border-hairline rounded-lg text-sm min-h-[44px]"
                   />
+                  {/* QA#149 (David 2026-12-16): description editable in place and SKU shown (not on discounts). */}
+                  {it.item_type !== 'discount' && (
+                    <>
+                      <textarea
+                        value={it.description || ''}
+                        onChange={(e) => updateEditItem(idx, 'description', e.target.value)}
+                        placeholder="Description"
+                        aria-label="Description"
+                        rows={2}
+                        className="w-full px-2 py-2 border border-hairline rounded-lg text-base md:text-sm min-h-[44px] resize-y"
+                      />
+                      {it.sku && <p className="text-xs text-muted">SKU: {it.sku}</p>}
+                    </>
+                  )}
                   {it._check && <span className="inline-block text-xs font-semibold text-orange-700 bg-orange-100 rounded-full px-2 py-0.5">Check this</span>}
                   {it.item_type === 'discount' && it._new && <span className="inline-block ml-1 text-[10px] font-semibold text-red-500 bg-red-50 px-1.5 py-0.5 rounded">DISCOUNT</span>}
                   <div className="flex items-center gap-2">
@@ -884,13 +898,22 @@ export default function InvoiceDetail() {
                     </div>
                   )}
                 </div>
-                <button
-                  onClick={() => removeEditItem(idx)}
-                  className="p-2 text-red-400 hover:bg-red-50 rounded-lg min-h-[44px] flex-shrink-0"
-                  aria-label="Remove item"
-                >
-                  <Trash2 size={16} />
-                </button>
+                <div className="flex flex-col items-center flex-shrink-0 self-start">
+                  <button
+                    onClick={() => removeEditItem(idx)}
+                    className="p-2 text-red-400 hover:bg-red-50 rounded-lg min-h-[44px] flex-shrink-0"
+                    aria-label="Remove item"
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                  {/* QA#149: ▲▼ reorder the lines (same as the estimate builder). */}
+                  <button type="button" aria-label="Move up" disabled={idx === 0}
+                    onClick={() => setItems((prev) => { const a = [...prev]; [a[idx - 1], a[idx]] = [a[idx], a[idx - 1]]; return a; })}
+                    className="p-1 text-muted hover:text-ink disabled:opacity-20 rounded min-h-[32px] min-w-[32px]">▲</button>
+                  <button type="button" aria-label="Move down" disabled={idx === editItems.length - 1}
+                    onClick={() => setItems((prev) => { const a = [...prev]; [a[idx], a[idx + 1]] = [a[idx + 1], a[idx]]; return a; })}
+                    className="p-1 text-muted hover:text-ink disabled:opacity-20 rounded min-h-[32px] min-w-[32px]">▼</button>
+                </div>
               </div>
             ))}
             <Button
