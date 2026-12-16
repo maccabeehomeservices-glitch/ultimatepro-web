@@ -4,6 +4,15 @@
 > When code changes this screen, update this file in the same commit. Reality on disk wins.
 > **Scope:** the **Settings sub-page** at `/settings/notifications` (notification *preferences*), NOT the in-app notification *feed* (`NotificationsPage` at `/notifications`, a separate screen).
 
+## CURRENT (2026-12-16, QA#146 / QA#147). Everything below this section is history.
+- **Web** `/settings/notifications` (Notifications.jsx): card "Notifications on this device" (PushOnThisDevice.jsx), then a grid per group (Messages, Jobs, Partners, Money): one row per alert type, Push / Email / Text checkboxes. Each tick saves at once: `PUT /settings/notifications {channels:{type:{channel:bool}}}`; the reply reloads the grid. Text boxes are disabled (unless already on) when the person has no mobile number; a text choice without a phone is refused 400 "Add a mobile number to your profile to get notifications by text."
+- **Android** More > Notifications > "Notification settings" opens NotificationChannelsDialog (AlertDialog) with the same grid from the same API. The five old push switches are gone; after a Push change the phone's local push filter (NotificationPreferences) is re-synced. A fixed line shows "Saved" or the error.
+- **Types** (backend utils/notify-events.js): customer_text, voicemail, missed_call, new_jobs, job_assigned, job_status, job_offer, job_offer_result, lead_in, new_bookings, partner_jobs, estimate_signed, payment_received, refund. Defaults: push on, email off, text off. Each person sets their own (req.userId only).
+- **Server**: `GET /settings/notifications` returns old keys + `types`, `channels`, `has_phone`, `has_email`, `stored`. Sending goes through notifyPerson / notifyOffice: in-app row always, then push (Firebase Admin, Android + web tokens), email (to the person's email), text (from the company's own number).
+- **Device card (web, QA#146)**: states: on/off switch; "not set up yet" when the build has no Firebase web keys (VITE_FIREBASE_API_KEY, VITE_FIREBASE_APP_ID, VITE_FIREBASE_VAPID_KEY); blocked help (browser or iPhone Settings); iPhone/iPad in Safari shows the Add to Home Screen steps. On: asks browser permission, gets a token via /firebase-messaging-sw.js, saves it with `POST /notifications/fcm-token` (device_info "web: ..."); off: `DELETE /notifications/fcm-token`. Push click opens the job or the thread (`/phone/thread/:id`; customer texts open the thread).
+- **Open app (web, QA#145)**: when the unread count goes up, an on-screen message shows the newest alert; the tab title shows the count "(N)" and the app icon badge is set where supported. The count refreshes every 30s and on tab focus.
+- **tested (2026-12-16, staging)**: web 390px and 1280px: 42 boxes, Email on New voicemail ticked, survived reload, unticked, back to off; device card shows "not set up yet" (no keys on staging). Android emulator + Fold7 size: grid shows, Email on New voicemail ticked then unticked, server matched both times. Real web push not tested (needs the Firebase web keys).
+
 ---
 
 ## SCREEN

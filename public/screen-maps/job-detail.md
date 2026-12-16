@@ -752,3 +752,9 @@ Each action carries: label · section · actors · purpose · visibility · prec
 - Order: card fees off the total, then all parts, then the rest split by %. Whoever paid a fee or bought parts gets it back on top (no proportion logic).
 - Card fee payer = who collected the card payment (payments.collected_by: company / tech / source). Card fee on cash payments is still allowed on staging for testing (pre-production list: remove).
 - Partner closing card (web PartnerClosingCard, Android PartnerClosing.kt): the "Card fee paid by" select is gone; the fee goes back to the side that collected the payment, shown as "Card fee $X (paid back to ...)".
+
+## 2026-12-16 QA#143 / QA#144 (customer texts from a job)
+- Dispatch and Arrived texts now go from the company's own number and are saved on the job (sms_messages.job_id), so they show in the Messages tab on web and Android.
+- When the text did not go out, the job still changes status and the message says so: web "Tech dispatched. Customer was not texted: <reason>" / "Arrived. Customer was not texted: <reason>"; Android "Job status updated to En Route. Customer was not texted: <reason>" / "Marked arrived. Customer was not texted: <reason>". Reason for a company with no number: "Your company has no texting number yet. Pick your company number in Settings, Company Profile."
+- Messages tab: `GET /sms/job/:jobId/messages` shows texts tagged to this job, plus untagged texts of a thread linked to this job. Web inline send passes `job_id`; send errors show the server reason. Android opens the thread to reply (that reply is linked through the thread's latest job).
+- tested: mocked contract tests (sms_own_number, 11). Live Dispatch/Arrived not run, since that texts a customer.

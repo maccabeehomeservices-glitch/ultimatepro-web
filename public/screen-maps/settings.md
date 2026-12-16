@@ -177,7 +177,7 @@
 - **end_state:** Notifications sub-page (web).
 - **parity:** DIVERGENT, **web navigates to a Notifications sub-page**; **Android has no sub-page**, it shows inline toggles right on the "More" screen (New Jobs, Job Status Updates, Partner Jobs, New Bookings, Estimate Signed) writing to device-local `NotificationPreferences` via `notifPrefs.setX(...)`. So the web sub-page and the Android inline toggles are different surfaces for the same concept.
 - **status:** PARTIAL
-- **status_note:** Web nav resolves (route registered). Android prefs are device-local, not server-synced. QA#118 (OPEN, 2026-12-04): web prefs are localStorage only too (Notifications.jsx:28,43); per the QA list the backend endpoint is a stub (not re-checked here). Detail on the Notifications map.
+- **status_note:** 2026-12-16 QA#147: Android now has one "Notification settings" item that opens the Push / Email / Text grid (same server settings as the web sub-page); the inline switches are gone. See notifications.md CURRENT. History: Web nav resolves (route registered). Android prefs are device-local, not server-synced. QA#118 (OPEN, 2026-12-04): web prefs are localStorage only too (Notifications.jsx:28,43); per the QA list the backend endpoint is a stub (not re-checked here). Detail on the Notifications map.
 
 ### `settings.dark-mode`
 - **label:** Appearance, Dark Mode

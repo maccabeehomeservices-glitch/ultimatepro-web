@@ -189,3 +189,8 @@ Both surfaces: `GET /sms/conversations/:id/messages` with the `conversation_id` 
 - **Android** AutoSave.kt MicButton: restarts the recognizer on end-of-speech / no-match while the bar is up (up to 8 quiet restarts), sends all text once on stop. Speak Job and voice lines stream each sentence (`continuous = true`). b383749, 98868c4.
 - **Web** MicButton.jsx: `continuous = true`, restarts on end while the bar is up, one entry on stop (4a7d2b1).
 - **tested:** Android emulator (no mic audio): silent Speak Job restarted 6 times in 25s with the bar up, stop ended it. Web stand-in engine with 3 pauses: one entry in order, above the old note. Real-phone check still needed: Android restart beeps, Chrome on phone duplicate words.
+
+## 2026-12-16 QA#145 / QA#143 (customer replies)
+- One inbound handler (backend utils/sms-inbound.js) for both Twilio URLs (/api/phone/sms-inbound, used by production, and /api/sms/incoming): company by the number texted; customer by the last 10 digits of phone or phone2; the reply is linked to the customer's latest job (any status but deleted); saved to the thread; socket new_sms; office alert "customer_text" (in-app row + each person's push / email / text choice); lead intake for job-source leads.
+- Reply send (`POST /sms/conversations/:id/send`): from the company's own number; optional job_id tags the text to a job. Android thread: a failed send now shows the reason (toast) instead of doing nothing.
+- tested: mocked contract tests (sms_inbound_one_handler, 4). No live inbound posted (rule: no fake webhooks).
