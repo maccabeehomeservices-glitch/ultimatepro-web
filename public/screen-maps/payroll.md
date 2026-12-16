@@ -301,3 +301,8 @@
 - Pay settings (web TechPaySettingsModal, Android TechPaySettingsScreen): new "When a job has a fixed tech $, also pay": Commission on top (commission pay types), Hourly pay on top (hourly pay types). Default on. Saved by `PUT /payroll/tech-settings/:userId` (fixed_add_commission, fixed_add_hourly; users columns, migration 0070).
 - Subcontractor: the rate is "% of the job after parts and fees" (was % of gross). The sub runs the same split as a roster tech: parts (company, tech and source), card fees and other fees come off first. Toggle "With a fixed $ on a job, add his % on top".
 - Tech and roster statements: parts the job source paid show as company parts (parts_company includes parts_source); the source statement keeps them as "Your Parts".
+
+## 2026-12-16 David's split rule (staging: backend 455bb3b, web ab313c5, Android c6aacd4)
+- splitMoney: fees per payer (fees_company / fees_tech / fees_source, stored on tech_earnings.fees_tech / fees_source). tech_reimbursement = tech parts + tech fees; source_reimbursement = source parts + source fees.
+- Mixed-buyer parts or fee override: each payer gets back what they reported, the company takes the gap (can be below zero). parts_override_mixed flag removed.
+- Tech / roster balance sheet uses reimbursement_amount (parts + fee paybacks). Note: per-tech deduct_parts / deduct_fees switches still exist.

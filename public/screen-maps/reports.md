@@ -243,3 +243,7 @@
 ## 2026-12-16 David's answer 6
 - Tech and roster statements show parts the job source paid as company parts (Balance sheet "Parts (Co)"); the source statement shows them as the source's parts.
 - JOB-00035 recomputed on staging under the item 23 rule: $435 / $535 (partner bought the $100 of parts). Partner report reads the stored numbers.
+
+## 2026-12-16 David's split rule (staging: backend 455bb3b, web ab313c5, Android c6aacd4)
+- Source statement: "Your Parts/Fees" (source_parts = parts_source + fees_source) on screen, HTML and PDF; closing message "Your parts and card fees (we pay you back)". Web SourceReport: "their parts / card fees back".
+- Tech / roster balance: parts and card fees they paid are paid back (reimbursement_amount).

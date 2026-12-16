@@ -187,3 +187,9 @@ Android: dedicated screen loads job summary + (partner jobs) builds a live split
 - On a partner job the Complete form reads `GET /jobs/:id/partner-parts` (both companies see each side's parts). When the list has parts they replace the typed "Who provided parts?" amount: each part counts for the company that added it and goes back to that side in full before the split. The typed amount stays only when the list is empty (now also paid back to the side picked).
 - Live calculation = server `partnerSplit`: base = total - parts (card fee comes off the side picked), sender = base x sender % + sender parts, partner = base x partner % + partner parts. Sender + partner = total - card fee.
 - Stored on job_completion_details.parts_sender / parts_receiver. Old confirmed closings are not recomputed by themselves. JOB-00035 was recomputed on staging 2026-12-16 at David's request (propose + approve): $435 / $535. The payment/refund recompute (utils/profit.js reconcile) now uses the same per-side rule.
+
+## 2026-12-16 David's split rule (staging: backend 455bb3b, web ab313c5, Android c6aacd4)
+- Partner live calc (both apps): base = total - card fee - parts; sender = base x sender % + sender parts + sender fee; partner = base x partner % + partner parts + partner fee. The card fee goes back to the side picked in "Who collected payment?" (payment_collected_by). The "Absorbed by" chips are removed; cc_fee_paid_by is now sent equal to payment_collected_by. Sender + partner = total.
+- Stored on job_completion_details.fee_sender / fee_receiver (migration 0071). Old rows above that mention CC absorption by cc_fee_paid_by are superseded.
+- QA: JOB-00038 TEST $500, $60 sending part, $15 fee collected by the receiver: Net $425, $315 / $185 on web and Android (TEST data removed).
+- JOB-00035 left as is ($30 fee, $435 / $535), at David's request. A money event on it would recompute it under this rule.

@@ -743,7 +743,12 @@ Each action carries: label · section · actors · purpose · visibility · prec
 
 ## 2026-12-16 David's answers on 102 items 20-24 (web + Android)
 - Add Part "Job source" choice: no role list any more. Anyone whose own "See job source" switch is on (team profile) gets it, billing and technicians included, on a job with a source; never the roster job link. With "Company only" the choices are Company + Job source for anyone with the switch. VERIFIED by API on staging (JOB-00093): technician, billing, manager, dispatcher, admin each get source with the switch on and not with it off; owner gets it.
-- Profit Allocation: Parts $ is the parts amount for the job, used for the split and the payback. One buyer on the parts list (or none: company) gets the whole override back. More than one buyer: no rule yet, paybacks follow the list and the preview says so in red ("More than one side bought parts..."). Help text under the overrides on both apps.
+- Profit Allocation: Parts $ is the parts amount for the job, used for the split and the payback. One buyer on the parts list (or none: company) gets the whole override back. More than one buyer: each buyer gets back what they reported, the gap (override minus reported) goes to the company, which can go below zero. The red note is gone. Same for a Card fee $ override: each payer gets back its own fee, the company takes the gap. The preview shows "+ $X back" per side. Help text under the overrides on both apps.
 - Fixed tech $: commission and hourly pay are added on top by default; the tech's pay settings decide (see payroll.md). Preview Tech line reads "Tech (fixed $X + pay on top)".
 - Fixed $ after a refund: a refund that opens a balance puts the job back to holding, so the fixed $ can be changed (adjust_pay); a completed job still needs Reopen (409 locked). VERIFIED on staging JOB-00093.
 - Partner closing card on Android now names who bought the parts ("Parts (sending co. $0.00, partner $100.00, paid back)"), same as web.
+
+## 2026-12-16 David's split rule (staging: backend 455bb3b, web ab313c5, Android c6aacd4)
+- Order: card fees off the total, then all parts, then the rest split by %. Whoever paid a fee or bought parts gets it back on top (no proportion logic).
+- Card fee payer = who collected the card payment (payments.collected_by: company / tech / source). Card fee on cash payments is still allowed on staging for testing (pre-production list: remove).
+- Partner closing card (web PartnerClosingCard, Android PartnerClosing.kt): the "Card fee paid by" select is gone; the fee goes back to the side that collected the payment, shown as "Card fee $X (paid back to ...)".
