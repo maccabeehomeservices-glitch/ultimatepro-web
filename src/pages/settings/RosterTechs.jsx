@@ -136,11 +136,11 @@ export default function RosterTechs() {
           <Input label="CC Fee %" name="cc_fee_pct" type="number" value={form.cc_fee_pct} onChange={handleChange} placeholder="0" />
           {methods.length > 0 && (
             <div>
-              <p className="text-[12px] font-medium text-muted mb-1">Card fee for this tech (blank uses the company fee, shown in grey)</p>
+              <p className="text-[12px] font-medium text-muted mb-1">Card fee for this tech (blank uses the company fee)</p>
               <div className="grid grid-cols-2 gap-2">
                 {methods.map(m => (
-                  <Input key={m.key} label={`${m.label || m.key} %`} type="number"
-                    placeholder={String(Number(m.fee_pct || 0))} value={form.fee_overrides?.[m.key] ?? ''}
+                  <Input key={m.key} label={`${m.label || m.key} % (company ${Number(m.fee_pct || 0)}%)`} type="number"
+                    placeholder="Company fee" value={form.fee_overrides?.[m.key] ?? ''}
                     onChange={e => { const v = e.target.value; setForm(f => ({ ...f, fee_overrides: { ...(f.fee_overrides || {}), [m.key]: v } })); }} />
                 ))}
               </div>
