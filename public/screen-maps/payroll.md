@@ -306,3 +306,8 @@
 - splitMoney: fees per payer (fees_company / fees_tech / fees_source, stored on tech_earnings.fees_tech / fees_source). tech_reimbursement = tech parts + tech fees; source_reimbursement = source parts + source fees.
 - Mixed-buyer parts or fee override: each payer gets back what they reported, the company takes the gap (can be below zero). parts_override_mixed flag removed.
 - Tech / roster balance sheet uses reimbursement_amount (parts + fee paybacks). Note: per-tech deduct_parts / deduct_fees switches still exist.
+
+## 2026-12-16 David: keep the deduct parts / deduct card fees switches, on by default
+- Each team member's pay settings keep "Parts" and "Card fees" switches (users.deduct_parts / deduct_fees). On = parts / card fees come off before the tech's %. Default on everywhere: DB column default true (migration in db/migrations.js), split.js treats a missing value as on, web TechPaySettingsModal and Android TechPaySettingsScreen read anything but false as on. Roster techs have no switch and are always on.
+- Checked on staging 2026-12-16: all 13 team members read on/on. No code change was needed.
+- With a switch off, the tech's % base keeps parts / fees and the tech still gets back what they paid (payback rule).
