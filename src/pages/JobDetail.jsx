@@ -549,15 +549,19 @@ export default function JobDetail() {
       setDispatchModal(false);
       refetch();
       const eta = res?.eta || res?.data?.eta;
-      showSnack(eta ? `Customer notified. ETA: ${eta}` : 'Tech dispatched', 'success');
+      // QA#143: say so when the customer text did not go out (the job is still dispatched).
+      if (res?.sms_sent === false) showSnack(`Tech dispatched. Customer was not texted: ${res?.sms_error || 'the text could not be sent.'}`, 'error');
+      else showSnack(eta ? `Customer notified. ETA: ${eta}` : 'Tech dispatched', 'success');
     } catch { showSnack('Failed to dispatch', 'error'); }
   }
 
   async function handleArrived() {
     setArriving(true);
     try {
-      await jobsApi.arrived(id);
-      showSnack('Arrival notified', 'success');
+      const r = await jobsApi.arrived(id);
+      // QA#143: say so when the customer text did not go out.
+      if (r?.data?.sms_sent === false) showSnack(`Arrived. Customer was not texted: ${r?.data?.sms_error || 'the text could not be sent.'}`, 'error');
+      else showSnack('Arrival notified', 'success');
       refetch();
     } catch (err) { showSnack(err?.response?.data?.error || 'Failed to notify arrival', 'error'); }
     finally { setArriving(false); }
@@ -680,11 +684,12 @@ export default function JobDetail() {
     if (!messageBody.trim() || !convId) return;
     setSendingMsg(true);
     try {
-      await api.post(`/sms/conversations/${convId}/send`, { message: messageBody });
+      // QA#143: the text belongs to this job, even if the thread is shared with older jobs.
+      await api.post(`/sms/conversations/${convId}/send`, { message: messageBody, job_id: id });
       setMessageBody('');
       const res = await api.get(`/sms/job/${id}/messages`);
       setJobMessages(res.data?.messages || (Array.isArray(res.data) ? res.data : []));
-    } catch { showSnack('Failed to send message', 'error'); }
+    } catch (err) { showSnack(err?.response?.data?.error || 'Failed to send message', 'error'); }
     finally { setSendingMsg(false); }
   }
 

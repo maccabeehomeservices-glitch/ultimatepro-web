@@ -5,6 +5,7 @@ import { useAuth } from '../hooks/useAuth';
 import Sidebar from './Sidebar';
 import BottomNav from './BottomNav';
 import { notificationsApi } from '../lib/api';
+import useNewAlerts from '../hooks/useNewAlerts';
 
 const STORAGE_KEY = 'up_sidebar_collapsed';
 
@@ -28,14 +29,20 @@ export default function Layout() {
   const [collapsed, setCollapsed] = useState(readInitialCollapsed);
   const [vw, setVw] = useState(() => (typeof window !== 'undefined' ? window.innerWidth : 1024));
 
+  const fetchCount = useCallback(() => notificationsApi.getUnreadCount()
+    .then(r => setUnreadCount(r.data?.unread_count || 0))
+    .catch(() => {}), []);
+
   useEffect(() => {
-    const fetchCount = () => notificationsApi.getUnreadCount()
-      .then(r => setUnreadCount(r.data?.unread_count || 0))
-      .catch(() => {});
     fetchCount();
     const interval = setInterval(fetchCount, 30000);
-    return () => { clearInterval(interval); };
-  }, []);
+    const onFocus = () => fetchCount();
+    window.addEventListener('focus', onFocus);
+    return () => { clearInterval(interval); window.removeEventListener('focus', onFocus); };
+  }, [fetchCount]);
+
+  // QA#145/146: on-screen message, tab title count and app badge when a new alert lands.
+  useNewAlerts(unreadCount, fetchCount);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
