@@ -224,3 +224,8 @@
 - Android ActorReportScreen (Payroll, Full Report on a source): same cards, rows, checkboxes and buttons; Day / Week / Month / Custom; Export PDF/CSV saved to Downloads; Send dialog (Email / Text / Both, PDF or CSV). Tech and roster statements get the same Export and Send (reports view).
 - PDF: landscape, rows grow for long cells, negatives as -$.
 - VERIFIED staging: TEST Source (Claude compare) Dec: JOB-00092 $300 (Card $100 us, Cash $200 source) share $30 → source owes $170; period -$70. Mark paid/unpaid on web and Android; export and email to the test inbox from both; tech and dispatcher 403 on report and settle.
+
+## 2026-12-15 David's 102 group C (item 11): partner report parts and fees
+- `GET /reports/partner/:id` rows now carry `parts`, `parts_paid_by` (Us / Partner), `fees` (card fee), `fees_paid_by` (Us / Partner / Half each / By the split %), from our side. Replaces `parts_company` / `parts_tech`, which matched 'company'/'tech' while partner closings store 'sender'/'receiver', so they always read 0. PDF, CSV and HTML use the new columns.
+- Web Reports > Partners rows: "Total · Parts $X (who) · Card fee $Y (who)"; CSV adds Parts, Parts Paid By, Card Fee, Card Fee By and uses the real total. Android partner report (Network > partner > Partner Reports) shows the same line.
+- VERIFIED staging: TEST Partner Co (p87) JOB-00035 "Parts $100.00 (Partner) · Card fee $30.00 (Half each)" on web (Playwright) and Android (emulator).
