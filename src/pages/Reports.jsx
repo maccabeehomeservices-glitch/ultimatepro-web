@@ -107,21 +107,25 @@ export default function Reports() {
       ...(partnerReport.we_sent || []).map((j) => ['We Sent', j]),
       ...(partnerReport.they_sent || []).map((j) => ['They Sent', j]),
     ];
-    const headers = ['Direction', 'Ticket', 'Customer', 'Total', 'Their %', 'Their Profit', 'Our Profit', 'Balance'];
+    const headers = ['Direction', 'Ticket', 'Customer', 'Total', 'Parts', 'Parts Paid By', 'Card Fee', 'Card Fee By', 'Their %', 'Their Profit', 'Our Profit', 'Balance'];
     const lines = [headers.join(',')];
     rows.forEach(([dir, j]) => {
       lines.push([
         csvCell(dir),
         csvCell(j.job_number || j.ticket),
         csvCell(j.customer_name || j.customer),
-        csvCell(j.total),
+        csvCell(j.total_sale ?? j.total),
+        csvCell(j.parts),
+        csvCell(j.parts_paid_by),
+        csvCell(j.fees),
+        csvCell(j.fees_paid_by),
         csvCell(j.their_share_pct),
         csvCell(j.their_profit),
         csvCell(j.our_profit),
         csvCell(j.balance),
       ].join(','));
     });
-    lines.push(['NET BALANCE', '', '', '', '', '', '', csvCell(summary.net_balance)].join(','));
+    lines.push(['NET BALANCE', '', '', '', '', '', '', '', '', '', '', csvCell(summary.net_balance)].join(','));
     const blob = new Blob([lines.join('\n')], { type: 'text/csv' });
     const safeName = partnerName.replace(/[^a-zA-Z0-9]+/g, '-');
     downloadBlob(blob, `partner-report-${safeName}-${from}-to-${to}.csv`);
@@ -407,6 +411,12 @@ export default function Reports() {
                     <div className="min-w-0 flex-1">
                       <p className="text-sm text-ink truncate">{j.job_number || j.ticket || `Job ${i + 1}`}</p>
                       {(j.customer_name || j.customer) && <p className="text-xs text-muted truncate">{j.customer_name || j.customer}</p>}
+                      {/* David's 102 C: parts and card fee per job, and who paid each */}
+                      <p className="text-xs text-muted">
+                        Total {formatCurrency(j.total_sale || 0)}
+                        {Number(j.parts) > 0 && <> · Parts {formatCurrency(j.parts)}{j.parts_paid_by ? ` (${j.parts_paid_by})` : ''}</>}
+                        {Number(j.fees) > 0 && <> · Card fee {formatCurrency(j.fees)}{j.fees_paid_by ? ` (${j.fees_paid_by})` : ''}</>}
+                      </p>
                     </div>
                     <div className="text-right ml-3 flex-shrink-0">
                       <p className="text-sm font-medium text-ink">{formatCurrency(j.our_profit || 0)}</p>
