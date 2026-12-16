@@ -432,11 +432,21 @@ export default function UserManagement() {
               <PayFields form={payForm} setForm={setPayForm} />
               {methods.length > 0 && (
                 <div>
-                  <p className="text-xs font-semibold text-ink mb-1">Card fees by payment method (company setting)</p>
-                  <p className="text-xs text-muted">
-                    {methods.map(m => `${m.label || m.key} ${Number(m.fee_pct || 0)}%`).join(' · ')}
-                  </p>
-                  <p className="text-xs text-muted mt-1">These come off before the commission when Card fees is on. Change them in Settings, Payment methods.</p>
+                  <p className="text-xs font-semibold text-ink mb-1">Card fee for this person</p>
+                  <p className="text-xs text-muted mb-2">Leave blank to use the company fee (shown in grey). A number here replaces the company fee for this person only. It comes off before the commission when Card fees is on.</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {methods.map(m => (
+                      <label key={m.key} className="block">
+                        <span className="text-xs text-muted">{m.label || m.key} %</span>
+                        <input type="number" inputMode="decimal" min="0" max="20" step="0.01"
+                          aria-label={`${m.label || m.key} card fee for this person`}
+                          placeholder={String(Number(m.fee_pct || 0))}
+                          value={payForm.fee_overrides?.[m.key] ?? ''}
+                          onChange={e => { const v = e.target.value; setPayForm(f => ({ ...f, fee_overrides: { ...(f.fee_overrides || {}), [m.key]: v } })) }}
+                          className="w-full border border-hairline rounded-xl px-3 py-2 min-h-[44px] text-base focus:outline-none focus:ring-2 focus:ring-blue" />
+                      </label>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>

@@ -17,7 +17,7 @@ const LINK_EXTRAS = [
 ];
 const MAP_COLORS = ['#1565C0', '#2E7D32', '#C62828', '#6A1B9A', '#EF6C00', '#00838F', '#AD1457', '#5D4037'];
 function emptyForm() {
-  return { name: '', phone: '', email: '', commission_pct: '', cc_fee_pct: '', notify_method: 'sms', offer_mode: 'accept_first', link_perms: {}, map_color: '#2E7D32', split_tax: 'company', fixed_add_commission: true };
+  return { name: '', phone: '', email: '', commission_pct: '', cc_fee_pct: '', notify_method: 'sms', offer_mode: 'accept_first', link_perms: {}, map_color: '#2E7D32', split_tax: 'company', fixed_add_commission: true, fee_overrides: {} };
 }
 
 export default function RosterTechs() {
@@ -31,6 +31,9 @@ export default function RosterTechs() {
   const [deleteModal, setDeleteModal] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
 
+  // David 2026-12-16: card fee per person. Blank = the company fee for that method.
+  const { data: pmData } = useGet('/company/payment-methods');
+  const methods = (pmData?.methods || []).filter(m => m.enabled !== false);
   const techs = data?.techs || data?.technicians || data || [];
   const { canDo } = useAuth();
   const canEdit = canDo('invite_team');
@@ -42,7 +45,8 @@ export default function RosterTechs() {
   function openEdit(t) {
     setEditItem(t);
     setForm({ name: t.name || '', phone: t.phone || '', email: t.email || '', commission_pct: t.commission_pct?.toString() || '', cc_fee_pct: t.cc_fee_pct?.toString() || '',
-      notify_method: t.notify_method || 'sms', offer_mode: t.offer_mode || 'accept_first', link_perms: t.link_perms || {}, map_color: t.map_color || '#2E7D32', split_tax: t.split_tax || 'company', fixed_add_commission: t.fixed_add_commission !== false });
+      notify_method: t.notify_method || 'sms', offer_mode: t.offer_mode || 'accept_first', link_perms: t.link_perms || {}, map_color: t.map_color || '#2E7D32', split_tax: t.split_tax || 'company', fixed_add_commission: t.fixed_add_commission !== false,
+      fee_overrides: Object.fromEntries(Object.entries(t.fee_overrides || {}).map(([k, v]) => [k, String(Number(v))])) });
     setModal(true);
   }
 
@@ -57,7 +61,8 @@ export default function RosterTechs() {
     try {
       // Roster % bounds: same caps as Android (commission 0-100, CC fee 0-10).
       const clamp = (v, max) => Math.min(max, Math.max(0, Number(v) || 0));
-      const payload = { ...form, commission_pct: clamp(form.commission_pct, 100), cc_fee_pct: clamp(form.cc_fee_pct, 10) };
+      const payload = { ...form, commission_pct: clamp(form.commission_pct, 100), cc_fee_pct: clamp(form.cc_fee_pct, 10),
+        fee_overrides: Object.fromEntries(Object.entries(form.fee_overrides || {}).filter(([, v]) => String(v ?? '').trim() !== '').map(([k, v]) => [k, Number(v)])) };
       if (editItem) {
         await mutate('put', `/roster-techs/${editItem.id || editItem._id}`, payload);
         showSnack('Technician updated', 'success');
@@ -67,8 +72,8 @@ export default function RosterTechs() {
       }
       setModal(false);
       refetch();
-    } catch {
-      showSnack('Failed to save', 'error');
+    } catch (err) {
+      showSnack(err?.response?.data?.error || 'Failed to save', 'error');
     }
   }
 
@@ -129,6 +134,18 @@ export default function RosterTechs() {
           <Input label="Email" name="email" value={form.email} onChange={handleChange} placeholder="john@example.com" />
           <Input label="Commission %" name="commission_pct" type="number" value={form.commission_pct} onChange={handleChange} placeholder="0" />
           <Input label="CC Fee %" name="cc_fee_pct" type="number" value={form.cc_fee_pct} onChange={handleChange} placeholder="0" />
+          {methods.length > 0 && (
+            <div>
+              <p className="text-[12px] font-medium text-muted mb-1">Card fee for this tech (blank uses the company fee, shown in grey)</p>
+              <div className="grid grid-cols-2 gap-2">
+                {methods.map(m => (
+                  <Input key={m.key} label={`${m.label || m.key} %`} type="number"
+                    placeholder={String(Number(m.fee_pct || 0))} value={form.fee_overrides?.[m.key] ?? ''}
+                    onChange={e => { const v = e.target.value; setForm(f => ({ ...f, fee_overrides: { ...(f.fee_overrides || {}), [m.key]: v } })); }} />
+                ))}
+              </div>
+            </div>
+          )}
           {/* David's answer 3: a fixed tech $ on a job adds his commission on top unless turned off. */}
           <div className="flex items-center justify-between min-h-[44px]"><span className="text-sm text-ink">With a fixed $ on a job, add commission on top</span>
             <Toggle checked={form.fixed_add_commission !== false} onChange={() => setForm(p => ({ ...p, fixed_add_commission: !(p.fixed_add_commission !== false) }))} /></div>

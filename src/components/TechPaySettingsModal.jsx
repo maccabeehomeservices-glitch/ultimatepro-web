@@ -40,6 +40,8 @@ export function payFormFrom(t = {}) {
     commission_pct: str(t.commission_pct),
     sub_pct: str(t.sub_pct),
     reimbursement_note: t.reimbursement_note || '',
+    // David 2026-12-16: card fee per person. Blank = use the company fee for that method.
+    fee_overrides: Object.fromEntries(Object.entries(t.fee_overrides || {}).map(([k, v]) => [k, str(v)])),
   };
 }
 export function payPayload(form) {
@@ -57,6 +59,9 @@ export function payPayload(form) {
     commission_pct: num(form.commission_pct),
     sub_pct: num(form.sub_pct),
     reimbursement_note: form.reimbursement_note.trim() || null,
+    // The whole map is sent every time; the server replaces it. Blank entries are left out.
+    fee_overrides: Object.fromEntries(Object.entries(form.fee_overrides || {})
+      .filter(([, v]) => String(v ?? '').trim() !== '').map(([k, v]) => [k, Number(v)])),
   };
 }
 
