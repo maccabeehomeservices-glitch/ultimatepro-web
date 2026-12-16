@@ -343,10 +343,11 @@
 ## QA#149 (2026-12-16): Add Item like Android (staging)
 
 - **Add Item** button next to Edit items (web 1775a01): shown when not editing, the invoice is not paid or void, and the user can edit estimates/invoices. Opens the shared price book picker (all items, + / stepper, item screen, New Item); Done appends the picked lines and saves through `PUT /invoices/:id {line_items}` (same call as Edit items), keeping item_type, SKU, image, price book id and price_overridden. Android: InvoiceViewModel.addLineItems, same PUT. VERIFIED on staging with TEST draft INV-00079 (QA Hinge added as material, $80 to $105, then put back).
-- **New Invoice form** (InvoiceForm.jsx) uses the same picker (replaced the old search list) and now also sends image_url. Still different (asked David): web New Invoice is a form; Android picks the customer, makes a draft and opens it.
+- **New Invoice form** (InvoiceForm.jsx) uses the same picker (replaced the old search list) and now also sent image_url. Later replaced: New Invoice now works like Android (see QA#149 answers below); InvoiceForm.jsx removed.
 
 ## QA#149 answers (David, 2026-12-16), on staging
 
 - **New Invoice like Android** (web 21949f0): the Invoices list New button opens Select Customer (search, + New Customer, list). Picking a customer makes a draft (`POST /invoices {customer_id}`) and opens it here; Add Item fills it. The old New Invoice form (InvoiceForm.jsx) is removed and `/invoices/new` opens the picker. Terms and due date are set on the draft, not up front (same as Android). VERIFIED: one draft per pick, Back makes no second draft.
 - **Taxable override per line:** Add Item and Edit items keep `tax_override`; the server taxes that line by it (see estimate-builder.md). VERIFIED on web INV-00079 and Android INV-00065 (labor switched On was taxed), both restored.
 - **Android Select Customer sheet** (Android d50264f, QA#150): + New Customer fields now stay above the keyboard.
+- **Edit items, both apps (David 2026-12-16):** each line (not discounts) has an editable Description box and shows "SKU: x"; ▲▼ (web) / up-down arrows (Android) move a line up or down in the list; Add item (blank row) as before. Web 6b07b07, Android 7610aaf. VERIFIED on TEST INV-00079 (lines backed up first): web typed a description on the hinge and moved it to the top, saved, server matched; same on Android; restored to $80, one line.

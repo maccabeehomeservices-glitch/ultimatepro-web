@@ -34,7 +34,7 @@
 - **label:** Search box
 - **section:** filters
 - **actors:** office, owner
-- **purpose:** Find customers by name/phone/email.
+- **purpose:** Find customers by name/phone/email. A full name works in any order and case ("John Smith", "smith john"): each typed word must match some field (first, last, email, phone, phone2, address, contact name, location nickname or address). Backend bdc4031, 2026-12-16; same for every customer search on both apps (Customers list, Select Customer, estimate and job customer search). VERIFIED live: web Customers page "srcprobe test" and Select Customer "TEST SrcProbe" found TEST SrcProbe; Android Customers "srcprobe test" found it (before: nothing).
 - **visibility:** always
 - **precondition:** n/a
 - **confirm:** n/a
