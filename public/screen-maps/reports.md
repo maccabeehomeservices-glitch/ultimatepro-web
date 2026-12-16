@@ -234,3 +234,8 @@
 - Tech statement (web TeamReport `/reports/team/:userId`, Android ActorReportScreen tech, PDF/HTML): a Salary card / "Salary for these dates" line for salary and salary-plus-commission pay types; `GET /reports/tech/:id` returns `salary {amount, base_salary, pay_period, pay_type}` and `summary.salary_amount` (same number as Payroll).
 - A tech can open their OWN web statement: `/reports/team/:userId` route is gated with `RequirePermission section=reports selfParam=userId` (self passes, others still "Access denied"; `/reports` itself still denied).
 - Android tech and roster statements: Export (PDF/CSV to Downloads) and Send, same as source (ActorReportTools).
+
+## 2026-12-16 David's 102 items 20, 23, 24
+- Source statement: "Your Parts" column (parts the source paid, owed back) adds to what we owe them; closing message adds "Your parts (we pay you back)".
+- Partner report: parts paid by shows "Us X / Partner Y" when both sides bought parts from the list.
+- Tech, roster and source statements mark a job with a custom split: ticket "JOB-xxxxx (custom split)".
