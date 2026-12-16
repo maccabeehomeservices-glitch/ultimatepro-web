@@ -8,9 +8,19 @@ const TABS = ['Contacts', 'Ad Channels', 'Commission'];
 
 const EMPTY_CONTACT = {
   name: '', company_name: '', phone: '', email: '',
-  profit_allocation_pct: '', send_updates: true, send_closings: true, notes: '',
+  profit_allocation_pct: '', notes: '',
   contact_name: '', lead_phones: '', pay_method: '', pay_details: '', auto_dispatch: false,
+  notify_scheduled: 'manual', notify_en_route: 'manual', notify_arrived: 'manual', notify_completed: 'manual', notify_cancelled: 'manual',
 };
+// David's 102: what we tell the source, per event. Same list and words as Android JobSourcesScreen.
+const NOTIFY_EVENTS = [
+  ['notify_scheduled', 'Scheduled'],
+  ['notify_en_route', 'On the way'],
+  ['notify_arrived', 'Arrived'],
+  ['notify_completed', 'Job closing'],
+  ['notify_cancelled', 'Cancelled'],
+];
+const NOTIFY_MODES = [['auto', 'Automatic'], ['manual', 'Manual'], ['off', 'Off']];
 const PAY_LABELS = { check: 'Check', ach: 'Bank transfer (ACH)', zelle: 'Zelle', cash: 'Cash', card: 'Card', paypal: 'PayPal', venmo: 'Venmo', other: 'Other' };
 function fmtPhone(d) { const x = String(d || '').replace(/\D/g, '').slice(-10); return x.length === 10 ? `(${x.slice(0,3)}) ${x.slice(3,6)}-${x.slice(6)}` : d; }
 const EMPTY_RULE = {
@@ -93,9 +103,8 @@ export default function JobSources() {
       phone: c.phone || '',
       email: c.email || '',
       profit_allocation_pct: c.profit_allocation_pct?.toString() || '0',
-      send_updates: c.send_updates !== false,
-      send_closings: c.send_closings !== false,
       notes: c.notes || '',
+      ...Object.fromEntries(NOTIFY_EVENTS.map(([k]) => [k, c[k] || 'manual'])),
       contact_name: c.contact_name || '',
       lead_phones: (c.lead_phones || []).map(fmtPhone).join('\n'),
       pay_method: c.pay_method || '',
@@ -118,9 +127,8 @@ export default function JobSources() {
         contact_name: contactForm.contact_name.trim() || null,
         lead_phones: contactForm.lead_phones.split(/[\n,;]+/).map(x => x.trim()).filter(Boolean),
         auto_dispatch: contactForm.auto_dispatch,
-        send_updates: contactForm.send_updates,
-        send_closings: contactForm.send_closings,
         notes: contactForm.notes.trim() || null,
+        ...Object.fromEntries(NOTIFY_EVENTS.map(([k]) => [k, contactForm[k]])),
       };
       if (meta.can_see_rates) {
         payload.profit_allocation_pct = parseFloat(contactForm.profit_allocation_pct) || 0;
@@ -651,19 +659,25 @@ export default function JobSources() {
                 </div>
               </div>
               </>)}
-              <div className="flex items-center justify-between py-1">
-                <label className="text-sm font-medium text-ink">Send status updates</label>
-                <Toggle
-                  on={contactForm.send_updates}
-                  onChange={() => setContactForm(f => ({ ...f, send_updates: !f.send_updates }))}
-                />
-              </div>
-              <div className="flex items-center justify-between py-1">
-                <label className="text-sm font-medium text-ink">Send job closings</label>
-                <Toggle
-                  on={contactForm.send_closings}
-                  onChange={() => setContactForm(f => ({ ...f, send_closings: !f.send_closings }))}
-                />
+              <div>
+                <label className="block text-xs font-semibold text-ink mb-1">Messages to this source</label>
+                <p className="text-xs text-muted mb-2">Automatic sends by text and email when it happens. Manual puts a send button on the job, so you can edit it first. They never see the tech's name or pay.</p>
+                <div className="space-y-2">
+                  {NOTIFY_EVENTS.map(([k, label]) => (
+                    <div key={k} className="flex items-center justify-between gap-2">
+                      <span className="text-sm text-ink">{label}</span>
+                      <div className="flex rounded-xl border border-hairline overflow-hidden" role="group" aria-label={label}>
+                        {NOTIFY_MODES.map(([m, mLabel]) => (
+                          <button key={m} type="button"
+                            onClick={() => setContactForm(f => ({ ...f, [k]: m }))}
+                            className={`px-3 min-h-[44px] text-sm ${contactForm[k] === m ? 'bg-blue text-white font-semibold' : 'bg-card text-ink'}`}>
+                            {mLabel}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
               <div>
                 <label className="block text-xs font-semibold text-ink mb-1">Notes</label>

@@ -17,6 +17,7 @@ import { OfferLine, JobEventsCard, DispatchLine } from '../components/JobOffer';
 import usePaymentMethods from '../hooks/usePaymentMethods';
 import CollectedBy from '../components/CollectedBy';
 import PartnerClosingCard from '../components/PartnerClosingCard';
+import SourceNoticeCard from '../components/SourceNoticeCard';   // David's 102
 import AutoSaveField from '../components/AutoSaveField';
 
 const JOB_STATUSES = [
@@ -113,6 +114,8 @@ export default function JobDetail() {
 
   const [activeTab, setActiveTab]           = useState('details');
   const [statusModal, setStatusModal]       = useState(false);
+  const [cancelModal, setCancelModal]       = useState(false);   // David's 102: cancel asks why
+  const [cancelReason, setCancelReason]     = useState('');
   const [dispatchModal, setDispatchModal]   = useState(false);
   const [sendToModal, setSendToModal]       = useState(false);
   const [depositModal, setDepositModal]     = useState(false);
@@ -504,6 +507,7 @@ export default function JobDetail() {
       setShowComplete(true);
       return;
     }
+    if (status === 'cancelled') { setStatusModal(false); handleCancelJob(); return; }
     try {
       await mutate('post', `/jobs/${id}/status`, { status });
       setStatusModal(false);
@@ -723,9 +727,12 @@ export default function JobDetail() {
     navigate(`/invoices/${jobInvoice.id}`, { state: { openReceipt: true } });
   }
 
-  async function handleCancelJob() {
+  // David's 102: cancel asks for the reason first; it is saved on the job and goes to the source.
+  function handleCancelJob() { setCancelReason(''); setCancelModal(true); }
+  async function confirmCancelJob() {
     try {
-      await mutate('post', `/jobs/${id}/status`, { status: 'cancelled' });
+      await mutate('post', `/jobs/${id}/status`, { status: 'cancelled', reason: cancelReason.trim() });
+      setCancelModal(false);
       showSnack('Job cancelled', 'success');
       refetch();
     } catch { showSnack('Failed to cancel job', 'error'); }
@@ -1007,6 +1014,14 @@ export default function JobDetail() {
                   onResend={() => offerAction('link/resend', 'Sent again')} onRevoke={() => offerAction('link/revoke', 'Job link turned off')} onRestore={() => offerAction('link/restore', 'Job link turned on')} />
               )}
             </Card>
+
+            {/* David's 102: manual messages to the outside source (closing, cancel, ...) */}
+            {canDo('see_source_rates') && jobData.job_source_id && jobData.company_id === user?.company_id && (
+              <SourceNoticeCard jobId={id} status={jobData.status} />
+            )}
+            {jobData.status === 'cancelled' && jobData.cancel_reason && (
+              <Card><p className="text-xs text-muted uppercase font-semibold">Cancel reason</p><p className="text-sm text-ink mt-1 whitespace-pre-wrap">{jobData.cancel_reason}</p></Card>
+            )}
 
             {/* Section 5: Customer */}
             {(jobData.customer_id || jobData.customer) && (
@@ -1729,6 +1744,20 @@ export default function JobDetail() {
             </button>
           ))}
         </div>
+      </Modal>
+
+      {/* Cancel job (David's 102: asks why) */}
+      <Modal isOpen={cancelModal} onClose={() => setCancelModal(false)} title="Cancel job?"
+        footer={
+          <>
+            <Button variant="outlined" onClick={() => setCancelModal(false)}>Keep job</Button>
+            <Button variant="danger" loading={mutating} onClick={confirmCancelJob}>Cancel job</Button>
+          </>
+        }>
+        <label className="block text-xs font-semibold text-ink mb-1">Reason (optional)</label>
+        <textarea className="w-full border border-hairline rounded-xl px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-blue"
+          rows={3} placeholder="e.g. Customer called off, fixed it themselves" value={cancelReason}
+          onChange={e => setCancelReason(e.target.value)} aria-label="Cancel reason" />
       </Modal>
 
       {/* Dispatch */}
