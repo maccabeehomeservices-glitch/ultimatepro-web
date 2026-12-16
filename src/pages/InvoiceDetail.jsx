@@ -909,10 +909,10 @@ export default function InvoiceDetail() {
                   {/* QA#149: ▲▼ reorder the lines (same as the estimate builder). */}
                   <button type="button" aria-label="Move up" disabled={idx === 0}
                     onClick={() => setItems((prev) => { const a = [...prev]; [a[idx - 1], a[idx]] = [a[idx], a[idx - 1]]; return a; })}
-                    className="p-1 text-muted hover:text-ink disabled:opacity-20 rounded min-h-[32px] min-w-[32px]">▲</button>
+                    className="p-1 text-muted hover:text-ink disabled:opacity-20 rounded min-h-[44px] min-w-[44px]">▲</button>
                   <button type="button" aria-label="Move down" disabled={idx === editItems.length - 1}
                     onClick={() => setItems((prev) => { const a = [...prev]; [a[idx], a[idx + 1]] = [a[idx + 1], a[idx]]; return a; })}
-                    className="p-1 text-muted hover:text-ink disabled:opacity-20 rounded min-h-[32px] min-w-[32px]">▼</button>
+                    className="p-1 text-muted hover:text-ink disabled:opacity-20 rounded min-h-[44px] min-w-[44px]">▼</button>
                 </div>
               </div>
             ))}
