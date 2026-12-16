@@ -4,7 +4,8 @@ import { Trash2, Search, Mic } from 'lucide-react';
 import { UpBack, UpPlus } from '../components/ui/icons';
 import { invoicesApi, customersApi } from '../lib/api';
 import api from '../lib/api';
-import { Button, Input, Card, Modal, LoadingSpinner } from '../components/ui';
+import { Button, Input, Card } from '../components/ui';
+import PricebookPicker from '../components/PricebookPicker';
 import { useSnackbar } from '../components/ui/Snackbar';
 import DateField from '../components/ui/DateField';
 import MicButton, { addOnTop } from '../components/MicButton';
@@ -40,12 +41,8 @@ export default function InvoiceForm() {
   const [dueDate, setDueDate] = useState('');
   const [saving, setSaving] = useState(false);
 
-  // Pricebook search modal
+  // QA#149: the shared price book picker (Android picker: list, item screen, picked tray, New Item)
   const [pbModal, setPbModal] = useState(false);
-  const [pbSearch, setPbSearch] = useState('');
-  const [pbResults, setPbResults] = useState([]);
-  const [pbLoading, setPbLoading] = useState(false);
-  const pbTO = useRef(null);
 
   // Pre-fill customer from location state (e.g. from CustomerDetail)
   useEffect(() => {
@@ -139,30 +136,16 @@ export default function InvoiceForm() {
     setLineItems(prev => fillPercentRows(prev.filter((_, i) => i !== idx)));
   }
 
-  function handlePbSearch(val) {
-    setPbSearch(val);
-    clearTimeout(pbTO.current);
-    if (!val.trim()) { setPbResults([]); return; }
-    setPbLoading(true);
-    pbTO.current = setTimeout(async () => {
-      try {
-        const res = await api.get(`/pricebook/items?search=${encodeURIComponent(val)}&limit=10`);
-        setPbResults(res.data?.items || res.data || []);
-      } catch { setPbResults([]); }
-      finally { setPbLoading(false); }
-    }, 300);
-  }
-
-  function addFromPricebook(item) {
-    setLineItems(prev => [...prev, {
-      name: item.name,
-      quantity: 1,
-      unit_price: item.unit_price || item.price || 0,
-      total: Number(item.unit_price || item.price || 0),
-    }]);
+  // Every pick keeps the item's type, tax, SKU, photo and price book link (were dropped before).
+  function addFromPricebook(entries) {
+    const added = (entries || []).map(({ item, qty, price }) => {
+      const p = price ?? Number(item.unit_price ?? item.price ?? 0);
+      return { name: item.name, description: item.description || '', quantity: qty, unit_price: p, total: p * qty,
+        item_type: item.item_type || 'labor', taxable: !!item.taxable, sku: item.sku || null, image_url: item.image_url || null,
+        pricebook_id: item.id || null, price_overridden: price != null };
+    });
+    setLineItems(prev => [...prev.filter(i => (i.name || '').trim() || Number(i.unit_price)), ...added]);
     setPbModal(false);
-    setPbSearch('');
-    setPbResults([]);
   }
 
   const subtotal = lineItems.reduce((s, i) => s + (Number(i.total) || 0), 0);
@@ -191,6 +174,7 @@ export default function InvoiceForm() {
           ...(i.taxable != null ? { taxable: !!i.taxable } : {}),
           ...(i.description ? { description: i.description } : {}),
           ...(i.sku ? { sku: i.sku } : {}),
+          ...(i.image_url ? { image_url: i.image_url } : {}),
           ...(i.pricebook_id ? { pricebook_id: i.pricebook_id, price_overridden: !!i.price_overridden } : {}),
         })),
       };
@@ -259,7 +243,7 @@ export default function InvoiceForm() {
               <Button type="button" variant="ghost" onClick={() => setShowVoice(true)} className="whitespace-nowrap">
                 <Mic size={14} /> Speak
               </Button>
-              <Button type="button" variant="ghost" onClick={() => { setPbModal(true); setPbSearch(''); setPbResults([]); }}>Pricebook</Button>
+              <Button type="button" variant="ghost" onClick={() => setPbModal(true)}><UpPlus size={12} /> Add from Price Book</Button>
               <Button type="button" variant="ghost" onClick={addItem}>
                 <UpPlus size={12} /> Add
               </Button>
@@ -338,31 +322,7 @@ export default function InvoiceForm() {
         </div>
       </form>
 
-      {/* Pricebook Modal */}
-      <Modal isOpen={pbModal} onClose={() => { setPbModal(false); setPbSearch(''); setPbResults([]); }} title="Add from Pricebook">
-        <div className="space-y-3">
-          <div className="relative">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-            <input value={pbSearch} onChange={e => handlePbSearch(e.target.value)}
-              placeholder="Search pricebook..."
-              className="w-full rounded-xl border border-hairline pl-9 pr-3 py-2.5 min-h-[44px] text-sm focus:outline-none focus:ring-2 focus:ring-blue"
-              autoFocus />
-          </div>
-          {pbLoading && <LoadingSpinner />}
-          <div className="space-y-1 max-h-64 overflow-y-auto">
-            {pbResults.map(item => (
-              <button key={item.id} type="button" onClick={() => addFromPricebook(item)}
-                className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-background border border-hairline flex items-center justify-between min-h-[44px]">
-                <span className="text-sm font-medium text-ink">{item.name}</span>
-                <span className="text-sm font-bold text-blue">{formatCurrency(item.unit_price || item.price)}</span>
-              </button>
-            ))}
-            {pbSearch && !pbLoading && pbResults.length === 0 && (
-              <p className="text-sm text-muted text-center py-4">No items found</p>
-            )}
-          </div>
-        </div>
-      </Modal>
+      <PricebookPicker isOpen={pbModal} type={null} onClose={() => setPbModal(false)} onDone={addFromPricebook} />
       <VoiceLinesDialog isOpen={showVoice} onClose={() => setShowVoice(false)} docType="invoice" onLines={applyVoice} />
     </div>
   );

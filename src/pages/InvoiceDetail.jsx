@@ -15,6 +15,7 @@ import SignaturePad from '../components/SignaturePad';
 import InvoiceTaxCard from '../components/InvoiceTaxCard';
 import { discountPercentOf, discountPercentField } from '../lib/discounts';
 import DiscountModal from '../components/DiscountModal';
+import PricebookPicker from '../components/PricebookPicker';
 import VoiceLinesDialog from '../components/VoiceLinesDialog';
 import { speechSupported } from '../components/MicButton';
 import { toRows, planVoice, unpricedCheckLine, fillPercentRows } from '../lib/voiceLines';
@@ -249,6 +250,19 @@ export default function InvoiceDetail() {
   // as editing items, so the server's rules apply (paid/void refused, never below money collected,
   // a signed invoice is re-signed).
   const [showDiscount, setShowDiscount] = useState(false);
+  // QA#149: "Add Item" opens the price book picker like Android; the picks are added to the invoice
+  // through the same PUT (Android InvoiceViewModel.addLineItems: appended, existing lines kept).
+  const [showPicker, setShowPicker] = useState(false);
+  async function addPicked(entries) {
+    setShowPicker(false);
+    const added = (entries || []).map(({ item, qty, price }) => {
+      const p = price ?? Number(item.unit_price ?? item.price ?? 0);
+      return { name: item.name, description: item.description || null, quantity: qty, unit_price: p,
+        item_type: item.item_type || 'labor', taxable: !!item.taxable, tax_rate: 0, image_url: item.image_url || null,
+        pricebook_id: item.id || null, price_overridden: price != null, sku: item.sku || null, discount_pct: 0 };
+    });
+    if (added.length) await putItems([...currentItems(), ...added], added.length > 1 ? 'Items added' : 'Item added');
+  }
   const currentItems = () => (invoice?.line_items || invoice?.items || []);
   async function addDiscount(item) {
     setShowDiscount(false);
@@ -676,6 +690,8 @@ export default function InvoiceDetail() {
         </Card>
       )}
 
+      <PricebookPicker isOpen={showPicker} type={null} onClose={() => setShowPicker(false)} onDone={addPicked} />
+
       {showDiscount && (
         <DiscountModal
           base={lineItems.filter((it) => it.item_type !== 'discount')
@@ -699,6 +715,11 @@ export default function InvoiceDetail() {
               onClick={startEditItems}
             >
               <Pencil size={14} /> Edit items
+            </Button>
+          )}
+          {editItems === null && !isPaid && invoice.status !== 'void' && can('estimates_invoices', 'edit_self') && (
+            <Button variant="ghost" className="whitespace-nowrap" onClick={() => setShowPicker(true)} disabled={savingItems}>
+              <UpPlus size={14} /> Add Item
             </Button>
           )}
           </div>

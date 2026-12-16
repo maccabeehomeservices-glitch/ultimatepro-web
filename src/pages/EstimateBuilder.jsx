@@ -11,6 +11,7 @@ import MicButton, { addOnTop } from '../components/MicButton';
 import useUnsavedWarning from '../hooks/useUnsavedWarning';
 import { discountDollars, discountBase as pctBase, discountPercentField } from '../lib/discounts';
 import DiscountModal from '../components/DiscountModal';
+import PricebookPicker from '../components/PricebookPicker';
 import VoiceLinesDialog from '../components/VoiceLinesDialog';
 import { speechSupported } from '../components/MicButton';
 import { toRows, planVoice, unpricedCheckLine } from '../lib/voiceLines';
@@ -141,8 +142,6 @@ export default function EstimateBuilder() {
   const [discountFor, setDiscountFor] = useState(null);
   const [showVoice, setShowVoice] = useState(false);
   const [pendingAsks, setPendingAsks] = useState([]);   // spoken discounts waiting for every line to have a price (all kept)
-  const [pricebookSearch, setPricebookSearch] = useState('');
-  const [pickerShowAll, setPickerShowAll] = useState(false);  // P2.22: "show all" escape hatch
   const searchTimeout = useRef(null);
 
   // GBB mode + tiers array (1-5 entries, default 2 for new estimates)
@@ -154,20 +153,6 @@ export default function EstimateBuilder() {
   const [stdSection, setStdSection] = useState(emptySection());
 
   const { data: existingData, loading: loadingExisting } = useGet(isEdit ? `/estimates/${id}` : null, [id]);
-  // P2.22: type-filtered picker — the Labor picker shows only labor items, Material only
-  // material, unless "show all" is toggled. Backend GET /pricebook/items supports ?type=.
-  const { data: pricebookData } = useGet(
-    pricebookModal !== null ? (() => {
-      const params = new URLSearchParams();
-      if (pricebookSearch) params.set('search', pricebookSearch);
-      const t = pricebookModal.type;
-      if (!pickerShowAll && (t === 'labor' || t === 'material')) params.set('type', t);
-      const qs = params.toString();
-      return `/pricebook/items${qs ? `?${qs}` : ''}`;
-    })() : null,
-    [pricebookModal, pricebookSearch, pickerShowAll]
-  );
-
   // Sync hydration from existing estimate row
   useEffect(() => {
     if (isEdit && existingData) {
@@ -366,42 +351,36 @@ export default function EstimateBuilder() {
     };
   }
 
-  function addFromPricebook(pbItem) {
-    const buildItem = (type) => ({
-      name: pbItem.name,
-      description: pbItem.description || null,
-      sku: pbItem.sku || null,
-      image_url: pbItem.image_url || null,
-      pricebook_id: pbItem.id || null,
-      quantity: 1,
-      unit_price: pbItem.price || pbItem.unit_price || '',
-      total: Number(pbItem.price || pbItem.unit_price || 0),
-      item_type: type,
-      taxable: pbItem.taxable || false,
-      tax_rate: Number(pbItem.tax_rate || 0),
-    });
-    // P2.24: map the item type to the section STATE key. The state buckets are
-    // services/materials/discounts; after P2.22 the Labor section tags item_type='labor',
-    // so `type + 's'` would be 'labors' (nonexistent) → the add silently failed. Map it.
+  // QA#149: the price book picker hands back every pick at once (Android addFromPricebook): each
+  // line keeps the item's own type (Labor / Material section), the picked quantity and price; an item
+  // already on the estimate is replaced, not added twice.
+  function addFromPricebook(entries) {
     const sectionKeyFor = (t) =>
       (t === 'material' || t === 'part') ? 'materials' : t === 'discount' ? 'discounts' : 'services';
-    if (gbbMode && pricebookModal && pricebookModal.tierIdx !== undefined) {
-      const { tierIdx, type } = pricebookModal;
-      const key = sectionKeyFor(type);
-      updateTier(tierIdx, t => ({
-        ...t,
-        [key]: [...t[key], buildItem(type)],
-      }));
-    } else if (pricebookModal) {
-      const type = pricebookModal.type || 'labor';
-      const key = sectionKeyFor(type);
-      setStdSection(prev => ({
-        ...prev,
-        [key]: [...prev[key], buildItem(type)],
-      }));
-    }
+    const lineOf = ({ item, qty, price }) => {
+      const base = Number(item.unit_price ?? item.price ?? 0);
+      const p = price ?? base;
+      const t = (item.item_type === 'material' || item.item_type === 'part') ? 'material' : 'labor';
+      return {
+        name: item.name, description: item.description || null, sku: item.sku || null,
+        image_url: item.image_url || null, pricebook_id: item.id || null,
+        quantity: qty, unit_price: p, total: p * qty, item_type: t,
+        taxable: !!item.taxable, tax_rate: Number(item.tax_rate || 0),
+        price_overridden: price != null && price !== base,
+      };
+    };
+    const merge = (sec) => {
+      const next = { ...sec, services: [...sec.services], materials: [...sec.materials] };
+      for (const e of entries) {
+        const li = lineOf(e); const key = sectionKeyFor(li.item_type);
+        const at = li.pricebook_id ? next[key].findIndex(x => x.pricebook_id === li.pricebook_id) : -1;
+        if (at >= 0) next[key][at] = li; else next[key].push(li);
+      }
+      return next;
+    };
+    if (gbbMode && pricebookModal && pricebookModal.tierIdx !== undefined) updateTier(pricebookModal.tierIdx, merge);
+    else setStdSection(merge);
     setPricebookModal(null);
-    setPricebookSearch('');
   }
 
   // Active section + setter for the rendered editor
@@ -625,8 +604,6 @@ export default function EstimateBuilder() {
 
   if (isEdit && loadingExisting) return <LoadingSpinner fullPage />;
 
-  const pricebookItems = pricebookData?.items || pricebookData || [];
-
   // QA#148: called as a plain function, never as <ItemSection />. Declared inside this page, a JSX
   // component would be a new type on every render, so React rebuilt the rows on each keystroke and
   // the price / name field lost focus after one digit. It must not use hooks.
@@ -683,10 +660,9 @@ export default function EstimateBuilder() {
                   ? { tierIdx: activeTierIdx, type: itemType }
                   : { type: itemType };
                 setPricebookModal(modal);
-                setPricebookSearch('');
               }}
             >
-              Pricebook
+              <UpPlus size={12} /> Add from Price Book
             </Button>
             <Button
               type="button"
@@ -1199,54 +1175,9 @@ export default function EstimateBuilder() {
           onAdd={item => { discountFor.setter(prev => ({ ...prev, discounts: [...(prev.discounts || []), item] })); setDiscountFor(null); }} />
       )}
 
-      {/* Pricebook Modal */}
-      <Modal
-        isOpen={pricebookModal !== null}
-        onClose={() => { setPricebookModal(null); setPricebookSearch(''); setPickerShowAll(false); }}
-        title={pricebookModal?.type === 'material' ? 'Add Material' : pricebookModal?.type === 'labor' ? 'Add Labor' : 'Add from Pricebook'}
-      >
-        <div className="space-y-3">
-          {/* P2.22: type filter + "show all" escape hatch */}
-          {(pricebookModal?.type === 'labor' || pricebookModal?.type === 'material') && (
-            <div className="flex gap-2 text-xs">
-              <button
-                type="button"
-                onClick={() => setPickerShowAll(false)}
-                className={`px-3 py-1.5 rounded-full font-medium ${!pickerShowAll ? 'bg-blue text-white' : 'bg-background text-ink'}`}
-              >
-                {pricebookModal.type === 'material' ? 'Materials' : 'Labor'} only
-              </button>
-              <button
-                type="button"
-                onClick={() => setPickerShowAll(true)}
-                className={`px-3 py-1.5 rounded-full font-medium ${pickerShowAll ? 'bg-blue text-white' : 'bg-background text-ink'}`}
-              >
-                Show all
-              </button>
-            </div>
-          )}
-          <div className="relative">
-            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-            <input
-              value={pricebookSearch}
-              onChange={(e) => setPricebookSearch(e.target.value)}
-              placeholder="Search items..."
-              className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-hairline focus:outline-none focus:ring-2 focus:ring-blue min-h-[44px] text-sm"
-            />
-          </div>
-          {pricebookItems.map((item) => (
-            <button
-              key={item.id || item._id}
-              onClick={() => addFromPricebook(item)}
-              className="w-full text-left p-3 rounded-xl bg-background hover:bg-background transition-colors flex items-center justify-between"
-            >
-              <span className="font-medium text-sm text-ink">{item.name}</span>
-              <span className="text-sm text-blue font-semibold">${Number(item.price || item.unit_price || 0).toFixed(2)}</span>
-            </button>
-          ))}
-          {pricebookItems.length === 0 && <p className="text-center text-muted text-sm py-4">No items found.</p>}
-        </div>
-      </Modal>
+      {/* QA#149: Android's price book picker (list, item screen, picked tray, New Item) */}
+      <PricebookPicker isOpen={pricebookModal !== null} type={pricebookModal?.type}
+        onClose={() => setPricebookModal(null)} onDone={addFromPricebook} />
 
       {/* Quick Create Customer Modal */}
       <QuickCreateCustomerModal
