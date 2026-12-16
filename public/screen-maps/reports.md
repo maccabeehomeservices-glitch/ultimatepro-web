@@ -239,3 +239,7 @@
 - Source statement: "Your Parts" column (parts the source paid, owed back) adds to what we owe them; closing message adds "Your parts (we pay you back)".
 - Partner report: parts paid by shows "Us X / Partner Y" when both sides bought parts from the list.
 - Tech, roster and source statements mark a job with a custom split: ticket "JOB-xxxxx (custom split)".
+
+## 2026-12-16 David's answer 6
+- Tech and roster statements show parts the job source paid as company parts (Balance sheet "Parts (Co)"); the source statement shows them as the source's parts.
+- JOB-00035 recomputed on staging under the item 23 rule: $435 / $535 (partner bought the $100 of parts). Partner report reads the stored numbers.

@@ -262,4 +262,4 @@
 - New Settings entry **Billing Agreement** (web /settings/billing-agreement; Android Settings, owner/admin with team_settings:full). One big text box with the company's default agreement text (starts as the plain default), Save, and Reset to Default (confirm). `GET /billing-agreements/meta`, `PUT /billing-agreements/template {text}` ('' = plain default). Each customer's agreement can still be edited before it is sent. VERIFIED staging web + Android emulator; API save/reset tested.
 
 ## 2026-12-16 David's 102 item 22: Who supplies parts? (web + Android, on Payment Methods)
-- Company only / Tech only / Both (pick per part), default Both. `GET/PUT /company/parts-settings` (PUT needs team_settings full). It limits the Add Part choices on web, Android and the roster job link. Job source is separate (office roles only).
+- Company only / Tech only / Both (pick per part), default Both. `GET/PUT /company/parts-settings` (PUT needs team_settings full). It limits the Add Part choices on web, Android and the roster job link. Job source is separate: anyone whose own "See job source" switch is on (David's answer 1, 2026-12-16).

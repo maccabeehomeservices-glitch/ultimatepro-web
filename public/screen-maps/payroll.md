@@ -296,3 +296,8 @@
 - Overview tab: new "Who owes whom" card (web PayrollOverviewTab BalancesCard, Android OverviewTab BalancesCard) from `GET /reports/balances?from&to` (needs reports view + `financial_reports`). Two boxes, This period and All time: "We owe" (red) and "Owed to us" (green), then one row per party (team tech, roster tech, source, partner) with the amount and the period line. Sources only with `see_source_rates`, partners only with `partners_settle`. Not settled amounts only.
 - Overview Source Cost stat shows only with `see_source_rates` (both apps). `GET /payroll/summary` drops source rows and `total_source_cost` without it; `/payroll/profit-by-source` drops `total_source_cost`.
 - Salary note: salary is prorated by days (a full 31-day month of a $3,000 monthly salary reads $3,057.53). Unchanged, flagged to David.
+
+## 2026-12-16 David's answer 3 and 6: fixed $ add-ons, subcontractors (web + Android)
+- Pay settings (web TechPaySettingsModal, Android TechPaySettingsScreen): new "When a job has a fixed tech $, also pay": Commission on top (commission pay types), Hourly pay on top (hourly pay types). Default on. Saved by `PUT /payroll/tech-settings/:userId` (fixed_add_commission, fixed_add_hourly; users columns, migration 0070).
+- Subcontractor: the rate is "% of the job after parts and fees" (was % of gross). The sub runs the same split as a roster tech: parts (company, tech and source), card fees and other fees come off first. Toggle "With a fixed $ on a job, add his % on top".
+- Tech and roster statements: parts the job source paid show as company parts (parts_company includes parts_source); the source statement keeps them as "Your Parts".
