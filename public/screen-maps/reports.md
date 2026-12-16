@@ -229,3 +229,8 @@
 - `GET /reports/partner/:id` rows now carry `parts`, `parts_paid_by` (Us / Partner), `fees` (card fee), `fees_paid_by` (Us / Partner / Half each / By the split %), from our side. Replaces `parts_company` / `parts_tech`, which matched 'company'/'tech' while partner closings store 'sender'/'receiver', so they always read 0. PDF, CSV and HTML use the new columns.
 - Web Reports > Partners rows: "Total · Parts $X (who) · Card fee $Y (who)"; CSV adds Parts, Parts Paid By, Card Fee, Card Fee By and uses the real total. Android partner report (Network > partner > Partner Reports) shows the same line.
 - VERIFIED staging: TEST Partner Co (p87) JOB-00035 "Parts $100.00 (Partner) · Card fee $30.00 (Half each)" on web (Playwright) and Android (emulator).
+
+## 2026-12-16 David's 102 group D (items 12-14)
+- Tech statement (web TeamReport `/reports/team/:userId`, Android ActorReportScreen tech, PDF/HTML): a Salary card / "Salary for these dates" line for salary and salary-plus-commission pay types; `GET /reports/tech/:id` returns `salary {amount, base_salary, pay_period, pay_type}` and `summary.salary_amount` (same number as Payroll).
+- A tech can open their OWN web statement: `/reports/team/:userId` route is gated with `RequirePermission section=reports selfParam=userId` (self passes, others still "Access denied"; `/reports` itself still denied).
+- Android tech and roster statements: Export (PDF/CSV to Downloads) and Send, same as source (ActorReportTools).

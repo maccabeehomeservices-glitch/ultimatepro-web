@@ -291,3 +291,8 @@
 
 ## 2026-12-15 David's 102 group B
 - Android ActorReportScreen: period row moved into the list (Day / Week / Month / Custom with date pickers), Export (PDF/CSV to Downloads) and Send (email / text) for tech, roster and source statements. Source = the new settlement layout (see reports.md "David's 102 group B"): direction cards, per-job who collected, paid marks (`settle_sources` + `see_source_rates`).
+
+## 2026-12-16 David's 102 group D (items 12-16)
+- Overview tab: new "Who owes whom" card (web PayrollOverviewTab BalancesCard, Android OverviewTab BalancesCard) from `GET /reports/balances?from&to` (needs reports view + `financial_reports`). Two boxes, This period and All time: "We owe" (red) and "Owed to us" (green), then one row per party (team tech, roster tech, source, partner) with the amount and the period line. Sources only with `see_source_rates`, partners only with `partners_settle`. Not settled amounts only.
+- Overview Source Cost stat shows only with `see_source_rates` (both apps). `GET /payroll/summary` drops source rows and `total_source_cost` without it; `/payroll/profit-by-source` drops `total_source_cost`.
+- Salary note: salary is prorated by days (a full 31-day month of a $3,000 monthly salary reads $3,057.53). Unchanged, flagged to David.
