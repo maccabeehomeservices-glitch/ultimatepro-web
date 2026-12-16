@@ -209,7 +209,6 @@ export default function JobDetail() {
   const [paymentCollectedBy, setPaymentCollectedBy] = useState('sender'); // sender|receiver
   const [hasCcFee, setHasCcFee]                   = useState(false);
   const [ccFeeAmount, setCcFeeAmount]             = useState('');
-  const [ccFeePaidBy, setCcFeePaidBy]             = useState('split');  // sender|receiver|split
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [arriving, setArriving]             = useState(false);
   const [showArrivedConfirm, setShowArrivedConfirm] = useState(false); // QA#103
@@ -469,7 +468,7 @@ export default function JobDetail() {
             parts_amount: partsPaidBy === 'none' ? 0 : (Number(partsAmount) || 0),
             payment_collected_by: paymentCollectedBy,
             cc_fee_amount: hasCcFee ? (Number(ccFeeAmount) || 0) : 0,
-            cc_fee_paid_by: ccFeePaidBy,
+            cc_fee_paid_by: paymentCollectedBy,   // the card fee goes back to the side that charged
             ...(completionNotes ? { notes: completionNotes } : {}),
           }
         : (completionNotes ? { notes: completionNotes } : {});
@@ -842,8 +841,9 @@ export default function JobDetail() {
   // ── Complete-Job partner split + live calc (mirrors Android CompleteJobScreen 2999-3010) ──
   const isPartnerJob   = jobData.agreement_id != null;
   const calcGross      = Number(jobInvoice?.total || 0);
-  // Same math as the server (utils/split.js partnerSplit): parts come off and go back in full to
-  // the side that bought them, the rest splits by the %, the card fee is carried by the side picked.
+  // Same math as the server (utils/split.js partnerSplit), David's split rule 2026-12-16: the card fee
+  // comes off first, then the parts, the rest splits by the %; parts go back to the side that bought
+  // them and the card fee goes back to the side that collected (made the charge).
   const listParts      = !!partnerParts?.has_parts;
   const typedParts     = partsPaidBy === 'none' ? 0 : (Number(partsAmount) || 0);
   const calcPartsS     = listParts ? Number(partnerParts.parts_sender || 0) : (partsPaidBy === 'sender' ? typedParts : 0);
@@ -853,14 +853,11 @@ export default function JobDetail() {
   const calcNet        = calcGross - calcParts - calcCc;
   const senderPct      = Number(jobData.sender_keeps_pct || 0);
   const receiverPct    = Number(jobData.receiver_keeps_pct || 0);
-  const calcBase       = calcGross - calcParts - (hasCcFee && ccFeePaidBy ? 0 : calcCc);
-  let   calcSender     = calcBase * (senderPct / 100) + calcPartsS;
-  let   calcReceiver   = calcBase * (receiverPct / 100) + calcPartsR;
-  if (hasCcFee) {
-    if      (ccFeePaidBy === 'split')    { calcSender -= calcCc / 2; calcReceiver -= calcCc / 2; }
-    else if (ccFeePaidBy === 'sender')   { calcSender -= calcCc; }
-    else if (ccFeePaidBy === 'receiver') { calcReceiver -= calcCc; }
-  }
+  const calcBase       = calcGross - calcCc - calcParts;
+  const calcFeeS       = paymentCollectedBy === 'sender' ? calcCc : 0;
+  const calcFeeR       = calcCc - calcFeeS;
+  const calcSender     = calcBase * (senderPct / 100) + calcPartsS + calcFeeS;
+  const calcReceiver   = calcBase * (receiverPct / 100) + calcPartsR + calcFeeR;
 
   return (
     <div className="p-4 max-w-3xl mx-auto pb-8">
@@ -1756,7 +1753,7 @@ export default function JobDetail() {
                     : (completion.parts_paid_by || '-')})</span><span>-{formatCurrency(completion.parts_amount)}</span></div>
                 )}
                 {Number(completion.cc_fee_amount) > 0 && (
-                  <div className="flex justify-between"><span className="text-muted">CC Fee ({completion.cc_fee_paid_by || '-'})</span><span>-{formatCurrency(completion.cc_fee_amount)}</span></div>
+                  <div className="flex justify-between"><span className="text-muted">CC Fee ({completion.fee_sender > 0 ? 'sending company, paid back' : completion.fee_receiver > 0 ? 'partner, paid back' : (completion.cc_fee_paid_by || '-')})</span><span>-{formatCurrency(completion.cc_fee_amount)}</span></div>
                 )}
                 <div className="flex justify-between border-t border-hairline pt-1"><span className="text-muted">Net after deductions</span><span>{formatCurrency(completion.net_after_deductions)}</span></div>
                 <div className="flex justify-between font-semibold border-t border-hairline pt-1"><span>Sender earns</span><span className="text-blue">{formatCurrency(completion.sender_earns)}</span></div>
@@ -1968,15 +1965,7 @@ export default function JobDetail() {
                         placeholder="CC Fee Amount"
                         className="w-full border border-hairline rounded-xl pl-7 pr-4 py-3 text-base min-h-[44px] focus:outline-none focus:ring-2 focus:ring-blue" />
                     </div>
-                    <label className="block text-xs font-semibold text-ink">Absorbed by:</label>
-                    <div className="flex gap-2">
-                      {[['sender','Sender'],['receiver','Receiver'],['split','Split 50/50']].map(([v, lbl]) => (
-                        <button key={v} type="button" onClick={() => setCcFeePaidBy(v)}
-                          className={`flex-1 px-3 py-2 rounded-xl border text-base min-h-[44px] transition-colors ${
-                            ccFeePaidBy === v ? 'bg-blue text-white border-blue' : 'bg-card text-ink border-hairline'
-                          }`}>{lbl}</button>
-                      ))}
-                    </div>
+                    <p className="text-xs text-muted">The fee comes off the total first and goes back to the side that collected the payment (made the card charge).</p>
                   </div>
                 )}
               </div>
@@ -1987,6 +1976,11 @@ export default function JobDetail() {
                 {jobInvoice ? (
                   <>
                     <div className="flex justify-between text-sm text-ink"><span>Job Total</span><span>{formatCurrency(calcGross)}</span></div>
+                    {calcCc > 0 && (
+                      <div className="flex justify-between text-sm text-ink">
+                        <span>- Card fee ({paymentCollectedBy === 'sender' ? 'sending company' : 'partner'}, paid back)</span><span>-{formatCurrency(calcCc)}</span>
+                      </div>
+                    )}
                     {calcPartsS > 0 && (
                       <div className="flex justify-between text-sm text-ink">
                         <span>- Parts (sending company, paid back)</span><span>-{formatCurrency(calcPartsS)}</span>
@@ -2000,11 +1994,6 @@ export default function JobDetail() {
                     {calcParts > 0 && calcPartsS + calcPartsR === 0 && (
                       <div className="flex justify-between text-sm text-ink">
                         <span>- Parts</span><span>-{formatCurrency(calcParts)}</span>
-                      </div>
-                    )}
-                    {calcCc > 0 && (
-                      <div className="flex justify-between text-sm text-ink">
-                        <span>- CC Fee ({ccFeePaidBy})</span><span>-{formatCurrency(calcCc)}</span>
                       </div>
                     )}
                     <div className="border-t border-blue-200 my-1" />
@@ -2085,7 +2074,7 @@ export default function JobDetail() {
                 <Input label="Other fee name" value={ovr.customLabel} onChange={(e) => setOvr(o => ({ ...o, customLabel: e.target.value }))} placeholder="e.g. Permit" />
                 <Input label="Other fee $" type="number" value={ovr.custom} onChange={(e) => setOvr(o => ({ ...o, custom: e.target.value }))} placeholder="0.00" />
               </div>
-              <p className="text-xs text-muted">Parts $ is the parts amount for this job: it comes off before the split and goes back to whoever bought the parts. A fixed tech $ gets commission or hourly pay on top unless the tech's profile turns that off.</p>
+              <p className="text-xs text-muted">Card fees come off first, then parts, then the split. Parts $ and Card fee $ are the amounts used; whoever bought the parts or paid the fee gets it back on top (when more than one side did, each gets back what they reported and the company takes any difference). A fixed tech $ gets commission or hourly pay on top unless the tech's profile turns that off.</p>
               <Button variant="outlined" className="w-full" onClick={() => {
                 api.post('/payroll/simulate', { job_id: id, ...overrideBody() })
                   .then(r => setOvrPreview(r.data?.breakdown || null))
@@ -2098,9 +2087,8 @@ export default function JobDetail() {
                   <div className="flex justify-between"><span>- Card fee</span><span>{formatCurrency(ovrPreview.fees)}</span></div>
                   {ovrPreview.custom_fee > 0 && <div className="flex justify-between"><span>- {ovr.customLabel.trim() || 'Other fee'}</span><span>{formatCurrency(ovrPreview.custom_fee)}</span></div>}
                   <div className="flex justify-between font-semibold"><span>Net</span><span>{formatCurrency(ovrPreview.net_profit)}</span></div>
-                  {ovrPreview.source_cost !== undefined && <div className="flex justify-between"><span>Source</span><span>{formatCurrency(ovrPreview.source_cost)}{ovrPreview.parts_source ? ` + ${formatCurrency(ovrPreview.parts_source)} parts back` : ''}</span></div>}
-                  <div className="flex justify-between"><span>Tech{ovrPreview.tech_amount_fixed ? ` (fixed ${formatCurrency(ovrPreview.tech_fixed_amount)}${ovrPreview.tech_profit > ovrPreview.tech_fixed_amount ? ' + pay on top' : ''})` : ''}</span><span>{formatCurrency(ovrPreview.tech_profit)}{ovrPreview.tech_reimbursement ? ` + ${formatCurrency(ovrPreview.tech_reimbursement)} parts back` : ''}</span></div>
-                  {ovrPreview.parts_override_mixed && <p className="text-xs text-red-600">More than one side bought parts on this job, so the paybacks still follow the parts list.</p>}
+                  {ovrPreview.source_cost !== undefined && <div className="flex justify-between"><span>Source</span><span>{formatCurrency(ovrPreview.source_cost)}{ovrPreview.source_reimbursement ? ` + ${formatCurrency(ovrPreview.source_reimbursement)} back` : ''}</span></div>}
+                  <div className="flex justify-between"><span>Tech{ovrPreview.tech_amount_fixed ? ` (fixed ${formatCurrency(ovrPreview.tech_fixed_amount)}${ovrPreview.tech_profit > ovrPreview.tech_fixed_amount ? ' + pay on top' : ''})` : ''}</span><span>{formatCurrency(ovrPreview.tech_profit)}{ovrPreview.tech_reimbursement ? ` + ${formatCurrency(ovrPreview.tech_reimbursement)} back` : ''}</span></div>
                   <div className="flex justify-between font-semibold"><span>Company keeps</span><span>{formatCurrency(ovrPreview.company_profit)}</span></div>
                 </div>
               )}

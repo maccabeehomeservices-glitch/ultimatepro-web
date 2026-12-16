@@ -230,7 +230,7 @@ export default function SourceReport() {
                           <td className="px-3 py-2.5 text-right text-ink">{formatMoney(j.fees)}</td>
                           <td className="px-3 py-2.5 text-right text-ink">{Number(j.rate || 0).toFixed(1)}%</td>
                           <td className="px-3 py-2.5 text-right font-semibold" style={{ color: actorColor }}>{formatMoney(j.source_earned)}
-                            {Number(j.source_parts) > 0 && <div className="text-xs font-normal text-muted whitespace-nowrap">+ {formatMoney(j.source_parts)} their parts back</div>}</td>
+                            {Number(j.source_parts) > 0 && <div className="text-xs font-normal text-muted whitespace-nowrap">+ {formatMoney(j.source_parts)} their parts / card fees back</div>}</td>
                           <td className="px-3 py-2.5 text-right text-ink">{formatMoney(j.source_collected)}</td>
                           <td className="px-3 py-2.5 text-right font-semibold whitespace-nowrap" style={{ color: direction(bal).color }}>
                             {bal < -0.004 ? '-' : ''}{formatMoney(Math.abs(bal))}

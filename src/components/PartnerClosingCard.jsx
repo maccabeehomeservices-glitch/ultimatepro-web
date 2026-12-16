@@ -7,7 +7,6 @@ import api, { formatMoney } from '../lib/api'
 import { Button, Input, Select } from './ui'
 import { useSnackbar } from './ui/Snackbar'
 
-const PAID_BY = [{ value: '', label: 'Shared by the split' }, { value: 'sender', label: 'Sending company' }, { value: 'receiver', label: 'Partner' }, { value: 'split', label: 'Half each' }]
 const COLLECTED = [{ value: '', label: 'Not set' }, { value: 'sender', label: 'Sending company' }, { value: 'receiver', label: 'Partner' }]
 
 export default function PartnerClosingCard({ jobId, canAct, onChanged }) {
@@ -65,7 +64,7 @@ export default function PartnerClosingCard({ jobId, canAct, onChanged }) {
       <div className="grid grid-cols-2 gap-1 text-xs text-ink">
         <span>Split</span><span className="text-right">{st.split_pct?.sender}% / {st.split_pct?.receiver}%</span>
         {d.parts_amount != null && <><span>Parts{d.parts_sender != null || d.parts_receiver != null ? ` (sending co. ${formatMoney(d.parts_sender || 0)}, partner ${formatMoney(d.parts_receiver || 0)}, paid back)` : ''}</span><span className="text-right">{formatMoney(d.parts_amount)}</span></>}
-        {Number(d.cc_fee_amount) > 0 && <><span>Card fee</span><span className="text-right">{formatMoney(d.cc_fee_amount)}</span></>}
+        {Number(d.cc_fee_amount) > 0 && <><span>Card fee{Number(d.fee_sender) > 0 ? ' (sending co., paid back)' : Number(d.fee_receiver) > 0 ? ' (partner, paid back)' : ''}</span><span className="text-right">{formatMoney(d.cc_fee_amount)}</span></>}
         {d.sender_earns != null && <><span>Sending company gets</span><span className="text-right">{formatMoney(d.sender_earns)}</span></>}
         {d.receiver_earns != null && <><span>Partner gets</span><span className="text-right">{formatMoney(d.receiver_earns)}</span></>}
       </div>
@@ -88,7 +87,6 @@ export default function PartnerClosingCard({ jobId, canAct, onChanged }) {
             <Input label="Parts $" type="number" value={form.parts_amount} onChange={e => setForm(f => ({ ...f, parts_amount: e.target.value }))} />
             <Input label="Card fee $" type="number" value={form.cc_fee_amount} onChange={e => setForm(f => ({ ...f, cc_fee_amount: e.target.value }))} />
           </div>
-          <Select label="Card fee paid by" value={form.cc_fee_paid_by} onChange={e => setForm(f => ({ ...f, cc_fee_paid_by: e.target.value }))} options={PAID_BY} />
           <Select label="Who collected the money" value={form.payment_collected_by} onChange={e => setForm(f => ({ ...f, payment_collected_by: e.target.value }))} options={COLLECTED} />
           <div className="grid grid-cols-2 gap-2">
             <Input label="Sending company %" type="number" value={form.sender_keeps_pct}
@@ -96,7 +94,7 @@ export default function PartnerClosingCard({ jobId, canAct, onChanged }) {
             <Input label="Partner %" type="number" value={form.receiver_keeps_pct}
               onChange={e => setForm(f => ({ ...f, receiver_keeps_pct: e.target.value, sender_keeps_pct: e.target.value === '' ? f.sender_keeps_pct : String(100 - Number(e.target.value)) }))} />
           </div>
-          <p className="text-xs text-muted">The other company has to approve the change. The split change is for this job only.</p>
+          <p className="text-xs text-muted">The card fee comes off first and goes back to the side that collected the money. The other company has to approve the change. The split change is for this job only.</p>
           <div className="flex gap-2">
             <Button variant="outlined" className="flex-1" onClick={() => setEditing(false)}>Cancel</Button>
             <Button className="flex-1" disabled={busy} onClick={() => {
