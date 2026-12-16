@@ -162,7 +162,7 @@ export default function SourceReport() {
                 <p className="text-xs text-muted uppercase tracking-wide">All time, not settled</p>
                 <p className="text-3xl font-bold mt-1" style={{ color: allDir.color }}>{formatMoney(Math.abs(Number(allTime.unpaid || 0)))}</p>
                 <p className="text-sm mt-1" style={{ color: allDir.color }}>{allDir.text}</p>
-                <p className="text-xs text-muted mt-1">{allTime.unsettled_jobs || 0} open job{allTime.unsettled_jobs === 1 ? '' : 's'} · {formatMoney(allTime.paid || 0)} settled so far</p>
+                <p className="text-xs text-muted mt-1">{allTime.unsettled_jobs || 0} open job{allTime.unsettled_jobs === 1 ? '' : 's'} · {formatMoney(Math.abs(Number(allTime.paid || 0)))} settled so far</p>
               </Card>
             )}
           </div>
