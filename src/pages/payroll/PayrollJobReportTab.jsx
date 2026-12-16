@@ -2,16 +2,18 @@ import { useState } from 'react';
 import { ChevronDown, ChevronUp, Briefcase } from 'lucide-react';
 import { Card, Avatar, Button, Badge, EmptyState, LoadingSpinner } from '../../components/ui';
 import { num, money, fmtReportDate, COLORS, MiniStat } from './payrollShared';
+import { useAuth } from '../../hooks/useAuth';
 
 // Android PayrollScreens.kt JobReportTab + JobReportCard (GET /payroll/job-report).
-function JobReportCard({ job }) {
+// David's 102: the job source and Source Cost show only with "See source rates" (the server strips them too).
+function JobReportCard({ job, seeSource }) {
   const [expanded, setExpanded] = useState(false);
   const addr = [job.address, job.city, job.state].filter((s) => s && String(s).trim()).join(', ');
   const breakdown = [
     ['Gross Sale', num(job.total_sale)],
     ['Material Cost', -num(job.material_cost)],
     ['Net Profit', num(job.net_profit)],
-    ['Source Cost', -num(job.source_cost)],
+    ...(seeSource ? [['Source Cost', -num(job.source_cost)]] : []),
     ['Tech Profit', num(job.tech_profit)],
     ['Company Profit', num(job.company_profit)],
   ];
@@ -27,7 +29,7 @@ function JobReportCard({ job }) {
       <div className="flex items-center justify-between gap-2">
         <span className="text-[12px] font-bold text-muted">{job.job_number}</span>
         <div className="flex items-center gap-1.5 flex-wrap justify-end">
-          {job.job_source && <Badge label={job.job_source} />}
+          {seeSource && job.job_source && <Badge label={job.job_source} />}
           {job.earning_paid && <Badge status="paid" label="Paid" />}
           <span className="text-[12px] text-muted">{fmtReportDate(job.job_date)}</span>
         </div>
@@ -75,6 +77,8 @@ function JobReportCard({ job }) {
 }
 
 export default function PayrollJobReportTab({ report, loading }) {
+  const { canDo } = useAuth();
+  const seeSource = canDo('see_source_rates');
   if (loading) return <LoadingSpinner />;
   const jobs = report?.jobs || [];
   const totals = report?.totals || {};
@@ -83,10 +87,10 @@ export default function PayrollJobReportTab({ report, loading }) {
     <div className="space-y-2">
       <Card metric className="!p-3">
         <p className="font-bold text-[14px] text-ink mb-2">{jobs.length} Jobs</p>
-        <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+        <div className={`grid grid-cols-3 gap-2 ${seeSource ? 'sm:grid-cols-5' : 'sm:grid-cols-4'}`}>
           <MiniStat label="Sales" value={money(totals.total_sales)} color={COLORS.blue} />
           <MiniStat label="Material" value={money(totals.total_material)} color={COLORS.slate} />
-          <MiniStat label="Source" value={money(totals.total_source_cost)} color={COLORS.orange} />
+          {seeSource && <MiniStat label="Source" value={money(totals.total_source_cost)} color={COLORS.orange} />}
           <MiniStat label="Tech" value={money(totals.total_tech_profit)} color={COLORS.purple} />
           <MiniStat label="Company" value={money(totals.total_company_profit)} color={COLORS.green} />
         </div>
@@ -95,7 +99,7 @@ export default function PayrollJobReportTab({ report, loading }) {
       {jobs.length === 0 ? (
         <EmptyState icon={Briefcase} title="No completed jobs in this period" />
       ) : (
-        (jobs || []).map((job, i) => <JobReportCard key={`${job.job_id}-${i}`} job={job} />)
+        (jobs || []).map((job, i) => <JobReportCard key={`${job.job_id}-${i}`} job={job} seeSource={seeSource} />)
       )}
     </div>
   );

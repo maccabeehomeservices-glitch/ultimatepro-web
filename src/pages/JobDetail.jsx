@@ -973,7 +973,8 @@ export default function JobDetail() {
                   className="flex-1 text-center py-2 min-h-[44px] hover:bg-background rounded-l-xl">
                   <p className="text-[10px] text-muted uppercase font-semibold">Source</p>
                   <p className="text-xs font-medium text-ink truncate px-1">
-                    {jobData.job_source_name || jobData.ad_channel_name || 'My Company'}
+                    {/* David's 102: techs and partner companies see "My Company" (the server strips the source too) */}
+                    {(canDo('see_job_source') && (jobData.job_source_name || jobData.ad_channel_name)) || 'My Company'}
                   </p>
                   {/* David's 89: the chip shows the SOURCE's own rate (or its override), like Uleadz; same as Android */}
                   {canDo('see_job_source') && jobData.source_rate_pct != null && (
