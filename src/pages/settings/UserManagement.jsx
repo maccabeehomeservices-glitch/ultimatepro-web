@@ -439,7 +439,7 @@ export default function UserManagement() {
                       <label key={m.key} className="block">
                         <span className="text-xs text-muted">{m.label || m.key} %</span>
                         <input type="number" inputMode="decimal" min="0" max="20" step="0.01"
-                          aria-label={`${m.label || m.key} card fee for this person`}
+                          aria-label={`${m.label || m.key} fee % for this person`}
                           placeholder={String(Number(m.fee_pct || 0))}
                           value={payForm.fee_overrides?.[m.key] ?? ''}
                           onChange={e => { const v = e.target.value; setPayForm(f => ({ ...f, fee_overrides: { ...(f.fee_overrides || {}), [m.key]: v } })) }}
