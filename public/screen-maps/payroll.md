@@ -282,3 +282,8 @@
 - Card fee after refund tested: TEST JOB-00070, Card fee set to 3% for the test (restored to 0%), $200 card then $50 refund: Tess's cut $57.60 (fee stays $6 on the full $200; fee on the net would be $58.20). Full refund (JOB-00069): her cut is $0.
 - Test data left on staging: JOB-00068 (holding, refunds $50 on 12/16 and $20, Tess -$8 line), JOB-00069 (fully refunded card, holding), JOB-00070 (partial card refund, holding); TEST customers RefundQA, CardFeeQA, CardFeeQA2.
 - Scope: only money-collected reports moved to the refund day. Earnings/profit views (job report, pay card Sales/Earnings for a date range) still show the job's own week with the lower amount.
+
+## 2026-12-16 David's 102: job source hidden from techs
+- Job Report tab: the job source badge, Source Cost line and Source total show only with `see_source_rates`; `GET /payroll/job-report` strips `job_source`, `source_cost`, `total_source_cost` otherwise. `GET /payroll/tech-report/:id` and `/reports/tech|roster/:id` drop `job_source` without `see_job_source`. `/reports/earnings[/export]` source rows only with `see_source_rates`.
+- Note: Net Profit, Tech and Company still show, so a person who sees all three could work out the source cost by subtraction.
+- VERIFIED staging web: owner sees Source, TEST technician does not.

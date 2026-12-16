@@ -533,9 +533,9 @@ Each action carries: label · section · actors · purpose · visibility · prec
 - **purpose:** Cancel the job; remove from tech view, keep editable by office.
 - **visibility:** web: when status not deleted/cancelled (so it shows on completed, QA#43); Android: hidden on completed too
 - **precondition:** n/a
-- **confirm:** Android: status sheet path. Web: direct.
-- **route_chain:** `POST /jobs/:id/status {status:'cancelled'}`
-- **request_body:** `{status:'cancelled'}`
+- **confirm:** Both apps (David's 102, 2026-12-16): "Cancel job?" dialog with an optional Reason; Keep job / Cancel job. The status picker's Cancelled opens the same dialog.
+- **route_chain:** `POST /jobs/:id/status {status:'cancelled', reason}`
+- **request_body:** `{status:'cancelled', reason}` (saved as `jobs.cancel_reason`; shown in a Cancel reason card on the job)
 - **side_effects:** `status-change` (→cancelled), `joby-trigger` (job_cancelled)
 - **end_state:** Job cancelled.
 - **failure_modes:** none
@@ -727,3 +727,11 @@ Each action carries: label · section · actors · purpose · visibility · prec
 
 ## 2026-12-15 David's 112: service location (staging)
 - Job Site card title adds the site name ("Job Site · TEST Warehouse VB") and shows the site note. Customer card on business-account jobs shows "Contact:" and labels the customer address "Billing". Android matches. VERIFIED web JOB-00086, Android JOB-00084.
+
+## 2026-12-16 David's 102: source messages and keeping the source from techs (staging)
+- **Source card ("Source: <name>")**, under Source/Type/Assigned. Only with `see_source_rates`, only on our own source jobs (a partner never gets it). Shows the message that fits the status (scheduled, on the way, arrived, closing for completed/holding, cancel), its setting (Automatic / Manual / Off) and when it was sent. Button "Send <closing|cancel|...> to source" (or "... again"); hidden when the setting is Off.
+- **Send dialog:** ready text from `GET /jobs/:id/source-notice?event=`, editable; Text (source phone) and Email (source email) checkboxes; Copy; Send = `POST /jobs/:id/source-notice {event, text, via}`. Logged in `job_source_notices`.
+- **Text:** job number, source ticket (jobs.source), customer, address; closing adds total, parts, payments by method, still owed, card fees, the source's share. Never the tech, his pay or our margin.
+- **Cancel reason card** on cancelled jobs.
+- **Source chip** shows the source only with `see_job_source` (else "My Company"); the server strips source fields, `lead_text` and `source` for those people and for a partner company that received the job (they see the sending company as the source). History hides source edits for them too.
+- Web `components/SourceNoticeCard.jsx`, Android `ui/jobs/SourceNotice.kt`. VERIFIED staging: web JOB-00077, Android JOB-00075 (cancel with reason, automatic email, dialog).

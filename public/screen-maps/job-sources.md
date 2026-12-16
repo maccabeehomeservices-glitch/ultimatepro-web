@@ -274,3 +274,9 @@ Both load all three feeds: `GET /sources/contacts` (job_sources, active only, by
 - New switches: `see_source_rates` ("See source rates and how we pay them") and `settle_sources` ("Source settlement reports (send and settle)"). Owner, admin, manager and billing have both; dispatcher and technician do not.
 - `GET /sources/report[/export]` and `GET /reports/source/:id` need `see_source_rates`; `POST /reports/source/:id/send` needs `settle_sources`.
 - Web: Reports Job Sources tab hidden without `see_source_rates`; source report Send button hidden without `settle_sources`. Android: no source Send button exists; the Reports Sources card stays hidden on a refusal.
+
+## 2026-12-16 David's 102: messages to the source, per event (staging)
+- "Send status updates" and "Send job closings" are replaced by **Messages to this source**: Scheduled, On the way, Arrived, Job closing, Cancelled, each Automatic / Manual / Off (`notify_scheduled|en_route|arrived|completed|cancelled`, migration 0068; every existing and new source starts on Manual).
+- Automatic: sent by text (source phone) and email (source email) when it happens, once per job and event (`utils/source-notify.js`, hooked into status change, complete, dispatch, arrived, first scheduling, partner close approved). Manual: a send button on Job Detail. Off: nothing.
+- Old `send_updates`/`send_closings` stay on the row but send nothing (the old status-route texts are gone).
+- Web + Android same rows and words. VERIFIED staging: saved from web and Android (TEST Lead Source).
