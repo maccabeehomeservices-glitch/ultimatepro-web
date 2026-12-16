@@ -63,7 +63,11 @@ function calcTotal(section) {
 // Android EstimateScreens.kt applyTaxRules() does the same.
 function withTax(section, rate, laborTaxable) {
   const r = Number(rate) > 0 ? Number(rate) : 0;
-  const set = (arr, on) => (arr || []).map(it => ({ ...it, tax_rate: on ? r : 0, taxable: on && r > 0 }));
+  // QA#149 (David 2026-12-16): a line's own Taxable choice (tax_override) wins over the rule.
+  const set = (arr, on) => (arr || []).map(it => {
+    const o = typeof it.tax_override === 'boolean' && it.item_type !== 'discount' ? it.tax_override : on;
+    return { ...it, tax_rate: o ? r : 0, taxable: o && r > 0 };
+  });
   return {
     ...section,
     services: set(section.services, laborTaxable),
@@ -357,7 +361,7 @@ export default function EstimateBuilder() {
   function addFromPricebook(entries) {
     const sectionKeyFor = (t) =>
       (t === 'material' || t === 'part') ? 'materials' : t === 'discount' ? 'discounts' : 'services';
-    const lineOf = ({ item, qty, price }) => {
+    const lineOf = ({ item, qty, price, taxOverride }) => {
       const base = Number(item.unit_price ?? item.price ?? 0);
       const p = price ?? base;
       const t = (item.item_type === 'material' || item.item_type === 'part') ? 'material' : 'labor';
@@ -367,6 +371,7 @@ export default function EstimateBuilder() {
         quantity: qty, unit_price: p, total: p * qty, item_type: t,
         taxable: !!item.taxable, tax_rate: Number(item.tax_rate || 0),
         price_overridden: price != null && price !== base,
+        ...(typeof taxOverride === 'boolean' ? { tax_override: taxOverride } : {}),
       };
     };
     const merge = (sec) => {
@@ -525,6 +530,7 @@ export default function EstimateBuilder() {
           total: Number(item.quantity || 1) * Number(item.unit_price || 0),
           item_type: item.item_type || 'service',
           taxable: item.taxable || false,
+          ...(typeof item.tax_override === 'boolean' ? { tax_override: item.tax_override } : {}),
           tax_rate: Number(item.tax_rate || 0),
           discount_pct: Number(item.discount_pct || 0),
           ...discountPercentField(item),
@@ -586,6 +592,7 @@ export default function EstimateBuilder() {
             total: Number(it.quantity || 1) * Number(it.unit_price || 0),
             item_type: it.item_type || 'service',
             taxable: it.taxable || false,
+            ...(typeof it.tax_override === 'boolean' ? { tax_override: it.tax_override } : {}),
             tax_rate: Number(it.tax_rate || 0),
             discount_pct: Number(it.discount_pct || 0),
             ...discountPercentField(it),
@@ -904,14 +911,18 @@ export default function EstimateBuilder() {
         </Card>
 
         {/* Estimate Mode toggle */}
+        {/* QA#149 (David 2026-12-16): two buttons like Android's PRESENTATION MODE chips. */}
         <Card>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="font-medium text-ink">Good-Better-Best Mode</p>
-              <p className="text-xs text-muted">Present 1–5 tier options to the customer</p>
-            </div>
-            <Toggle checked={gbbMode} onChange={(e) => setGbbMode(e.target.checked)} />
+          <p className="text-xs font-semibold text-muted uppercase mb-2">Presentation Mode</p>
+          <div className="flex gap-2">
+            {[{ on: false, label: 'Standard' }, { on: true, label: 'Good / Better / Best' }].map(m => (
+              <button key={m.label} type="button" onClick={() => setGbbMode(m.on)} aria-pressed={gbbMode === m.on}
+                className={`flex-1 min-h-[44px] px-3 rounded-xl border text-sm font-medium ${gbbMode === m.on ? 'border-blue bg-blue/10 text-blue' : 'border-hairline text-ink hover:bg-background'}`}>
+                {m.label}
+              </button>
+            ))}
           </div>
+          {gbbMode && <p className="text-xs text-muted mt-2">Build separate line items per tier. Customer selects one before signing.</p>}
         </Card>
 
         {/* GBB tier tabs (chip-style row, scrollable, with Add Option) */}
@@ -1195,6 +1206,7 @@ export default function EstimateBuilder() {
 
       {/* QA#149: Android's price book picker (list, item screen, picked tray, New Item) */}
       <PricebookPicker isOpen={pricebookModal !== null} type={pricebookModal?.type}
+        ruleTaxable={(it) => (it.item_type === 'material' || it.item_type === 'part') ? true : laborTaxable}
         onClose={() => setPricebookModal(null)} onDone={addFromPricebook} />
 
       {/* Quick Create Customer Modal */}

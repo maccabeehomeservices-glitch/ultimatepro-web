@@ -62,15 +62,18 @@ function ItemRow({ item, entry, onTap, onAdd, onQty }) {
   );
 }
 
-function ItemDetail({ item, entry, onBack, onSave }) {
+function ItemDetail({ item, entry, ruleTaxable, onBack, onSave }) {
   const [qty, setQty] = useState(entry?.qty || 1);
   const [priceText, setPriceText] = useState(((entry?.price ?? priceOf(item))).toFixed(2));
   const [overriding, setOverriding] = useState(entry?.price != null);
-  const [taxable, setTaxable] = useState(entry ? !!entry.item.taxable : !!item.taxable);
+  // QA#149 (David): the switch starts at what the tax rule gives this line; leaving it different
+  // overrides the rule for this one line (tax_override).
+  const rule = ruleTaxable(item);
+  const [taxable, setTaxable] = useState(typeof entry?.taxOverride === 'boolean' ? entry.taxOverride : rule);
   const linePrice = Number.isFinite(parseFloat(priceText)) ? parseFloat(priceText) : priceOf(item);
   function save() {
     const p = Number.isFinite(parseFloat(priceText)) ? parseFloat(priceText) : priceOf(item);
-    onSave({ qty, price: overriding && p !== priceOf(item) ? p : null, taxable });
+    onSave({ qty, price: overriding && p !== priceOf(item) ? p : null, taxOverride: taxable !== rule ? taxable : undefined });
   }
   return (
     <div className="space-y-3">
@@ -205,7 +208,8 @@ function NewItemForm({ type, onCancel, onSaved }) {
   );
 }
 
-export default function PricebookPicker({ isOpen, type, onClose, onDone }) {
+// ruleTaxable(item): what the document's tax rule gives this item (materials taxed; labor per settings).
+export default function PricebookPicker({ isOpen, type, onClose, onDone, ruleTaxable = (it) => isMaterial(it.item_type) }) {
   const { can } = useAuth();
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
@@ -243,9 +247,9 @@ export default function PricebookPicker({ isOpen, type, onClose, onDone }) {
   return (
     <Modal isOpen={isOpen} onClose={onClose} title={title} footer={footer} size="lg">
       {view.name === 'detail' && (
-        <ItemDetail item={view.item} entry={picked[keyOf(view.item)]} onBack={() => setView({ name: 'list' })}
-          onSave={({ qty, price, taxable }) => {
-            setPicked(p => ({ ...p, [keyOf(view.item)]: { item: { ...view.item, taxable }, qty, price } }));
+        <ItemDetail item={view.item} entry={picked[keyOf(view.item)]} ruleTaxable={ruleTaxable} onBack={() => setView({ name: 'list' })}
+          onSave={({ qty, price, taxOverride }) => {
+            setPicked(p => ({ ...p, [keyOf(view.item)]: { item: view.item, qty, price, taxOverride } }));
             setView({ name: 'list' });
           }} />
       )}

@@ -1,9 +1,11 @@
-import { useState, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useRef, useEffect } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { Receipt, Search, X } from 'lucide-react';
 import { UpPlus } from '../components/ui/icons';
 import { useGet } from '../hooks/useApi';
-import { formatDateOnly } from '../lib/api';
+import { formatDateOnly, invoicesApi } from '../lib/api';
+import CustomerPickerModal from '../components/CustomerPickerModal';
+import { useSnackbar } from '../components/ui/Snackbar';
 import { Card, Badge, Button, LoadingSpinner, EmptyState } from '../components/ui';
 
 const filters = [
@@ -19,6 +21,25 @@ function formatCurrency(v) {
 
 export default function Invoices() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const { showSnack } = useSnackbar();
+  // QA#149 (David 2026-12-16): New Invoice like Android: pick the customer, a draft is made and
+  // opened (InvoiceViewModel.createDraftInvoice). The draft is made on the pick itself, once.
+  const [showPicker, setShowPicker] = useState(!!location.state?.newInvoice);
+  const [creating, setCreating] = useState(false);
+  useEffect(() => { if (location.state?.newInvoice) navigate(location.pathname, { replace: true, state: null }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  async function newInvoiceFor(customer) {
+    if (creating || !customer?.id) return;
+    setCreating(true);
+    try {
+      const res = await invoicesApi.create({ customer_id: customer.id });
+      const inv = res.data?.invoice || res.data;
+      setShowPicker(false);
+      navigate(`/invoices/${inv.id}`);
+    } catch (err) {
+      showSnack(err?.response?.data?.error || 'Could not create the invoice', 'error');
+    } finally { setCreating(false); }
+  }
   const [activeFilter, setActiveFilter] = useState('unpaid');
   const [search, setSearch] = useState('');
   const [searchInput, setSearchInput] = useState('');
@@ -53,7 +74,7 @@ export default function Invoices() {
           >
             {loading ? '⟳ Loading...' : '⟳ Refresh'}
           </button>
-          <Button onClick={() => navigate('/invoices/new')}>
+          <Button onClick={() => setShowPicker(true)}>
             <UpPlus size={14} /> New
           </Button>
         </div>
@@ -118,6 +139,7 @@ export default function Invoices() {
           ))}
         </div>
       )}
+      <CustomerPickerModal isOpen={showPicker} busy={creating} onClose={() => setShowPicker(false)} onPick={newInvoiceFor} />
     </div>
   );
 }

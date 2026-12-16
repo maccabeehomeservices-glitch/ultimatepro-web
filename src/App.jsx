@@ -25,7 +25,6 @@ import EstimateDetail from './pages/EstimateDetail';
 import EstimateBuilder from './pages/EstimateBuilder';
 import Invoices from './pages/Invoices';
 import InvoiceDetail from './pages/InvoiceDetail';
-import InvoiceForm from './pages/InvoiceForm';
 import Payments from './pages/Payments';
 import Phone from './pages/Phone';
 import SmsThread from './pages/SmsThread';
@@ -127,7 +126,8 @@ export default function App() {
                   <Route path="/estimates/:id" element={<Wrap><EstimateDetail /></Wrap>} />
                   <Route path="/estimates/:id/edit" element={<Wrap><EstimateBuilder /></Wrap>} />
                   <Route path="/invoices" element={<Wrap><Invoices /></Wrap>} />
-                  <Route path="/invoices/new" element={<Wrap><InvoiceForm /></Wrap>} />
+                  {/* QA#149: New Invoice is a customer pick on the list (Android); old links still land there. */}
+                  <Route path="/invoices/new" element={<Navigate to="/invoices" replace state={{ newInvoice: true }} />} />
                   <Route path="/invoices/:id" element={<Wrap><InvoiceDetail /></Wrap>} />
                   <Route element={<RequirePermission section="payments_refunds" />}>
                     <Route path="/payments" element={<Wrap><Payments /></Wrap>} />

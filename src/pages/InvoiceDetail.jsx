@@ -208,6 +208,7 @@ export default function InvoiceDetail() {
       pricebook_id: it.pricebook_id ?? null,
       price_overridden: it.price_overridden ?? false,
       sku: it.sku ?? null,
+      ...(typeof it.tax_override === 'boolean' ? { tax_override: it.tax_override } : {}),   // QA#149
       discount_pct: it.discount_pct ?? 0,
       unit: it.unit ?? 'ea',
     })));
@@ -255,11 +256,12 @@ export default function InvoiceDetail() {
   const [showPicker, setShowPicker] = useState(false);
   async function addPicked(entries) {
     setShowPicker(false);
-    const added = (entries || []).map(({ item, qty, price }) => {
+    const added = (entries || []).map(({ item, qty, price, taxOverride }) => {
       const p = price ?? Number(item.unit_price ?? item.price ?? 0);
       return { name: item.name, description: item.description || null, quantity: qty, unit_price: p,
         item_type: item.item_type || 'labor', taxable: !!item.taxable, tax_rate: 0, image_url: item.image_url || null,
-        pricebook_id: item.id || null, price_overridden: price != null, sku: item.sku || null, discount_pct: 0 };
+        pricebook_id: item.id || null, price_overridden: price != null, sku: item.sku || null, discount_pct: 0,
+        ...(typeof taxOverride === 'boolean' ? { tax_override: taxOverride } : {}) };
     });
     if (added.length) await putItems([...currentItems(), ...added], added.length > 1 ? 'Items added' : 'Item added');
   }
@@ -287,6 +289,7 @@ export default function InvoiceDetail() {
         pricebook_id: it.pricebook_id ?? null,
         price_overridden: it.price_overridden ?? false,
         sku: it.sku ?? null,
+        ...(typeof it.tax_override === 'boolean' ? { tax_override: it.tax_override } : {}),   // QA#149
         discount_pct: Number(it.discount_pct) || 0,
         ...discountPercentField(it),
         unit: it.unit ?? 'ea',
@@ -690,7 +693,8 @@ export default function InvoiceDetail() {
         </Card>
       )}
 
-      <PricebookPicker isOpen={showPicker} type={null} onClose={() => setShowPicker(false)} onDone={addPicked} />
+      <PricebookPicker isOpen={showPicker} type={null} onClose={() => setShowPicker(false)} onDone={addPicked}
+        ruleTaxable={(it) => (it.item_type === 'material' || it.item_type === 'part') ? true : invoice?.tax_labor === true} />
 
       {showDiscount && (
         <DiscountModal
