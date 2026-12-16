@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../../lib/api';
+import { useAuth } from '../../hooks/useAuth';
 import { Settings, Plus, Minus, ArrowRight, Briefcase } from 'lucide-react';
 import { Card, Avatar, Button, EmptyState } from '../../components/ui';
 import {
@@ -103,6 +104,54 @@ function TechPayCard({ tech, canWrite, onBonus, onDeduct, onSettings, unpaid }) 
   );
 }
 
+// David's 102 D (item 16): who owes whom, every party paid from a job. + = we owe them, - = they owe us.
+const TYPE_LABEL = { tech: 'Team', roster: 'Roster', source: 'Source', partner: 'Partner' };
+function owedText(n) {
+  if (Math.abs(n) < 0.005) return { t: 'Settled', c: COLORS.slate };
+  return n > 0 ? { t: `We owe ${money(n)}`, c: '#B4342B' } : { t: `They owe ${money(-n)}`, c: '#2C6E4A' };
+}
+function BalancesCard({ data }) {
+  const parties = data?.parties || [];
+  const t = data?.totals || {};
+  return (
+    <Card>
+      <p className="font-bold text-ink">Who owes whom</p>
+      <p className="text-xs text-muted mb-3">Team, roster, sources and partners. This period ({data?.period?.from} to {data?.period?.to}) and all time, not settled.</p>
+      <div className="grid grid-cols-2 gap-2 mb-3">
+        <div className="rounded-xl border border-hairline p-2">
+          <p className="text-[11px] text-muted uppercase">This period</p>
+          <p className="text-sm font-semibold" style={{ color: '#B4342B' }}>We owe {money(t.we_owe_period)}</p>
+          <p className="text-sm font-semibold" style={{ color: '#2C6E4A' }}>Owed to us {money(t.they_owe_period)}</p>
+        </div>
+        <div className="rounded-xl border border-hairline p-2">
+          <p className="text-[11px] text-muted uppercase">All time</p>
+          <p className="text-sm font-semibold" style={{ color: '#B4342B' }}>We owe {money(t.we_owe_all_time)}</p>
+          <p className="text-sm font-semibold" style={{ color: '#2C6E4A' }}>Owed to us {money(t.they_owe_all_time)}</p>
+        </div>
+      </div>
+      {parties.length === 0 ? <p className="text-sm text-muted">Everyone is settled.</p> : (
+        <div className="divide-y divide-hairline">
+          {parties.map(p => {
+            const per = owedText(Number(p.period)); const all = owedText(Number(p.all_time));
+            return (
+              <div key={`${p.type}-${p.id}`} className="py-2 flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-ink truncate">{p.name}</p>
+                  <p className="text-[11px] text-muted">{TYPE_LABEL[p.type] || p.type}</p>
+                </div>
+                <div className="text-right flex-shrink-0">
+                  <p className="text-sm font-semibold" style={{ color: all.c }}>{all.t}</p>
+                  <p className="text-[11px]" style={{ color: per.c }}>Period: {per.t}</p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </Card>
+  );
+}
+
 export default function PayrollOverviewTab({ summary, canWrite, onBonus, onDeduct, onSettings }) {
   const totals = summary?.totals || {};
   const techs = summary?.techs || [];
@@ -110,6 +159,15 @@ export default function PayrollOverviewTab({ summary, canWrite, onBonus, onDeduc
   useEffect(() => {
     api.get('/payroll/unpaid').then(r => setUnpaid(Object.fromEntries((r.data || []).map(u => [u.id, num(u.unpaid_balance)])))).catch(() => {});
   }, [summary]);
+  // David's 102 D (item 16): every party's unsettled balance, this period and all time.
+  const { can, canDo } = useAuth();
+  const showBalances = can('reports', 'view') && canDo('financial_reports');
+  const [balances, setBalances] = useState(null);
+  useEffect(() => {
+    if (!showBalances || !summary?.period?.from) return;
+    api.get('/reports/balances', { params: { from: summary.period.from, to: summary.period.to } })
+      .then(r => setBalances(r.data)).catch(() => setBalances(null));
+  }, [summary, showBalances]);
 
   return (
     <div className="space-y-3">
@@ -118,7 +176,8 @@ export default function PayrollOverviewTab({ summary, canWrite, onBonus, onDeduc
         <div className="grid grid-cols-3 gap-2">
           <FinStat label="Total Sales" value={money(totals.total_sales)} color={COLORS.blue} />
           <FinStat label="Material" value={`-${money(totals.total_material)}`} color={COLORS.slate} />
-          <FinStat label="Source Cost" value={`-${money(totals.total_source_cost)}`} color={COLORS.orange} />
+          {/* David's 102: only with "See source rates" (the server leaves it out otherwise) */}
+          {totals.total_source_cost !== undefined && <FinStat label="Source Cost" value={`-${money(totals.total_source_cost)}`} color={COLORS.orange} />}
         </div>
         <div className="border-t border-hairline my-3" />
         <div className="grid grid-cols-3 gap-2">
@@ -127,6 +186,8 @@ export default function PayrollOverviewTab({ summary, canWrite, onBonus, onDeduc
           <FinStat label="Jobs" value={String(num(totals.total_jobs))} color={COLORS.slate} />
         </div>
       </Card>
+
+      {balances && <BalancesCard data={balances} />}
 
       <p className="font-bold text-ink pt-1">Technician Payroll</p>
 
