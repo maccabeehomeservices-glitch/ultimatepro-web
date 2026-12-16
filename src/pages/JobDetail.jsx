@@ -2022,7 +2022,7 @@ export default function JobDetail() {
           <Select label="Payment Method" value={depositForm.method}
             onChange={e => setDepositForm(p => ({ ...p, method: e.target.value }))}
             options={PAY_OPTIONS} />
-          <CollectedBy value={depositForm.collected_by} method={depositForm.method} onChange={v => setDepositForm(f => ({ ...f, collected_by: v }))} />
+          <CollectedBy showSource={!!jobData?.job_source_id && canDo('see_job_source')} value={depositForm.collected_by} method={depositForm.method} onChange={v => setDepositForm(f => ({ ...f, collected_by: v }))} />
           <Input label="Amount" type="number" value={depositForm.amount}
             onChange={e => setDepositForm(p => ({ ...p, amount: e.target.value }))}
             placeholder={jobInvoice?.balance_due?.toString() || '0.00'} />

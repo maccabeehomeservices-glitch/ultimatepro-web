@@ -1139,7 +1139,7 @@ export default function InvoiceDetail() {
             onChange={e => setPaymentForm(p => ({ ...p, method: e.target.value }))}
             options={PAY_OPTIONS}
           />
-          <CollectedBy value={paymentForm.collected_by} method={paymentForm.method} onChange={v => setPaymentForm(p => ({ ...p, collected_by: v }))} />
+          <CollectedBy showSource={!!invoice?.job_has_source && canDo('see_job_source')} value={paymentForm.collected_by} method={paymentForm.method} onChange={v => setPaymentForm(p => ({ ...p, collected_by: v }))} />
           <Input
             label="Notes (optional)"
             value={paymentForm.notes}

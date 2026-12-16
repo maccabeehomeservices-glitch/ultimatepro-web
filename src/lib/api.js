@@ -832,6 +832,9 @@ export const reportsApi = {
     api.get(`/reports/roster/${rosterId}`, { params: { from, to } }).then(r => r.data),
   getSourceReportV2: (sourceId, { from, to }) =>
     api.get(`/reports/source/${sourceId}`, { params: { from, to } }).then(r => r.data),
+  // David's 102: mark the source's share paid / not paid. body: { job_ids, paid } or { from, to, paid }
+  settleSource: (sourceId, body) =>
+    api.post(`/reports/source/${sourceId}/settle`, body).then(r => r.data),
   getSelfReport: ({ from, to }) =>
     api.get('/reports/self', { params: { from, to } }).then(r => r.data),
   getPartnerReport: (connectionId, { from, to }) =>
