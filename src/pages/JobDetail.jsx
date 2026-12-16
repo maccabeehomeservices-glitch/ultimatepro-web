@@ -2085,6 +2085,7 @@ export default function JobDetail() {
                 <Input label="Other fee name" value={ovr.customLabel} onChange={(e) => setOvr(o => ({ ...o, customLabel: e.target.value }))} placeholder="e.g. Permit" />
                 <Input label="Other fee $" type="number" value={ovr.custom} onChange={(e) => setOvr(o => ({ ...o, custom: e.target.value }))} placeholder="0.00" />
               </div>
+              <p className="text-xs text-muted">Parts $ is the parts amount for this job: it comes off before the split and goes back to whoever bought the parts. A fixed tech $ gets commission or hourly pay on top unless the tech's profile turns that off.</p>
               <Button variant="outlined" className="w-full" onClick={() => {
                 api.post('/payroll/simulate', { job_id: id, ...overrideBody() })
                   .then(r => setOvrPreview(r.data?.breakdown || null))
@@ -2098,7 +2099,8 @@ export default function JobDetail() {
                   {ovrPreview.custom_fee > 0 && <div className="flex justify-between"><span>- {ovr.customLabel.trim() || 'Other fee'}</span><span>{formatCurrency(ovrPreview.custom_fee)}</span></div>}
                   <div className="flex justify-between font-semibold"><span>Net</span><span>{formatCurrency(ovrPreview.net_profit)}</span></div>
                   {ovrPreview.source_cost !== undefined && <div className="flex justify-between"><span>Source</span><span>{formatCurrency(ovrPreview.source_cost)}{ovrPreview.parts_source ? ` + ${formatCurrency(ovrPreview.parts_source)} parts back` : ''}</span></div>}
-                  <div className="flex justify-between"><span>Tech</span><span>{formatCurrency(ovrPreview.tech_profit)}{ovrPreview.tech_reimbursement ? ` + ${formatCurrency(ovrPreview.tech_reimbursement)} parts back` : ''}</span></div>
+                  <div className="flex justify-between"><span>Tech{ovrPreview.tech_amount_fixed ? ` (fixed ${formatCurrency(ovrPreview.tech_fixed_amount)}${ovrPreview.tech_profit > ovrPreview.tech_fixed_amount ? ' + pay on top' : ''})` : ''}</span><span>{formatCurrency(ovrPreview.tech_profit)}{ovrPreview.tech_reimbursement ? ` + ${formatCurrency(ovrPreview.tech_reimbursement)} parts back` : ''}</span></div>
+                  {ovrPreview.parts_override_mixed && <p className="text-xs text-red-600">More than one side bought parts on this job, so the paybacks still follow the parts list.</p>}
                   <div className="flex justify-between font-semibold"><span>Company keeps</span><span>{formatCurrency(ovrPreview.company_profit)}</span></div>
                 </div>
               )}

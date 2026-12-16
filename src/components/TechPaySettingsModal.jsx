@@ -34,6 +34,8 @@ export function payFormFrom(t = {}) {
     deduct_parts: t.deduct_parts !== false,
     deduct_fees: t.deduct_fees !== false,
     split_tax: t.split_tax || 'company',
+    fixed_add_commission: t.fixed_add_commission !== false,
+    fixed_add_hourly: t.fixed_add_hourly !== false,
     hourly_rate: str(t.hourly_rate),
     commission_pct: str(t.commission_pct),
     sub_pct: str(t.sub_pct),
@@ -49,6 +51,8 @@ export function payPayload(form) {
     deduct_parts: form.deduct_parts,
     deduct_fees: form.deduct_fees,
     split_tax: form.split_tax || 'company',
+    fixed_add_commission: form.fixed_add_commission !== false,
+    fixed_add_hourly: form.fixed_add_hourly !== false,
     hourly_rate: num(form.hourly_rate),
     commission_pct: num(form.commission_pct),
     sub_pct: num(form.sub_pct),
@@ -174,11 +178,29 @@ export function PayFields({ form, setForm }) {
           </div>
                 </div>
               )}
+              {/* David's answer 3 (2026-12-16): a fixed tech $ on a job adds these on top unless turned off here. */}
+              {(['commission', 'hourly_commission', 'salary_commission', 'hourly'].includes(form.pay_type)) && (
+                <div className="space-y-2">
+                  <p className="text-xs font-semibold text-ink">When a job has a fixed tech $, also pay</p>
+                  {['commission', 'hourly_commission', 'salary_commission'].includes(form.pay_type) && (
+                    <div className="flex items-center justify-between min-h-[44px]"><span className="text-sm text-ink">Commission on top</span>
+                      <Toggle checked={form.fixed_add_commission !== false} onChange={() => setForm(p => ({ ...p, fixed_add_commission: !(p.fixed_add_commission !== false) }))} /></div>
+                  )}
+                  {['hourly', 'hourly_commission'].includes(form.pay_type) && (
+                    <div className="flex items-center justify-between min-h-[44px]"><span className="text-sm text-ink">Hourly pay on top</span>
+                      <Toggle checked={form.fixed_add_hourly !== false} onChange={() => setForm(p => ({ ...p, fixed_add_hourly: !(p.fixed_add_hourly !== false) }))} /></div>
+                  )}
+                </div>
+              )}
             </>
           ) : (
-            <label className="block text-xs font-semibold text-ink">% of gross job total
+            <>
+            <label className="block text-xs font-semibold text-ink">% of the job after parts and fees
               <input type="number" inputMode="decimal" step="0.01" min="0" max="100" className={input} value={form.sub_pct} onChange={set('sub_pct')} />
             </label>
+            <div className="flex items-center justify-between min-h-[44px]"><span className="text-sm text-ink">With a fixed $ on a job, add his % on top</span>
+              <Toggle checked={form.fixed_add_commission !== false} onChange={() => setForm(p => ({ ...p, fixed_add_commission: !(p.fixed_add_commission !== false) }))} /></div>
+            </>
           )}
           <label className="block text-xs font-semibold text-ink">Pay arrangement notes
             <textarea rows={2} className={input} value={form.reimbursement_note} onChange={set('reimbursement_note')}

@@ -17,7 +17,7 @@ const LINK_EXTRAS = [
 ];
 const MAP_COLORS = ['#1565C0', '#2E7D32', '#C62828', '#6A1B9A', '#EF6C00', '#00838F', '#AD1457', '#5D4037'];
 function emptyForm() {
-  return { name: '', phone: '', email: '', commission_pct: '', cc_fee_pct: '', notify_method: 'sms', offer_mode: 'accept_first', link_perms: {}, map_color: '#2E7D32', split_tax: 'company' };
+  return { name: '', phone: '', email: '', commission_pct: '', cc_fee_pct: '', notify_method: 'sms', offer_mode: 'accept_first', link_perms: {}, map_color: '#2E7D32', split_tax: 'company', fixed_add_commission: true };
 }
 
 export default function RosterTechs() {
@@ -42,7 +42,7 @@ export default function RosterTechs() {
   function openEdit(t) {
     setEditItem(t);
     setForm({ name: t.name || '', phone: t.phone || '', email: t.email || '', commission_pct: t.commission_pct?.toString() || '', cc_fee_pct: t.cc_fee_pct?.toString() || '',
-      notify_method: t.notify_method || 'sms', offer_mode: t.offer_mode || 'accept_first', link_perms: t.link_perms || {}, map_color: t.map_color || '#2E7D32', split_tax: t.split_tax || 'company' });
+      notify_method: t.notify_method || 'sms', offer_mode: t.offer_mode || 'accept_first', link_perms: t.link_perms || {}, map_color: t.map_color || '#2E7D32', split_tax: t.split_tax || 'company', fixed_add_commission: t.fixed_add_commission !== false });
     setModal(true);
   }
 
@@ -129,6 +129,9 @@ export default function RosterTechs() {
           <Input label="Email" name="email" value={form.email} onChange={handleChange} placeholder="john@example.com" />
           <Input label="Commission %" name="commission_pct" type="number" value={form.commission_pct} onChange={handleChange} placeholder="0" />
           <Input label="CC Fee %" name="cc_fee_pct" type="number" value={form.cc_fee_pct} onChange={handleChange} placeholder="0" />
+          {/* David's answer 3: a fixed tech $ on a job adds his commission on top unless turned off. */}
+          <div className="flex items-center justify-between min-h-[44px]"><span className="text-sm text-ink">With a fixed $ on a job, add commission on top</span>
+            <Toggle checked={form.fixed_add_commission !== false} onChange={() => setForm(p => ({ ...p, fixed_add_commission: !(p.fixed_add_commission !== false) }))} /></div>
           {/* David's item 97: follow the company's tax-in-split setting or override it for this tech. */}
           <div>
             <p className="text-[12px] font-medium text-muted mb-1">Tax in the split</p>

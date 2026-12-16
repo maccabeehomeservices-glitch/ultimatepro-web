@@ -80,7 +80,7 @@ export default function PaymentMethods() {
       </div>
       <Card className="mb-4">
         <p className="font-bold text-ink">Who supplies parts?</p>
-        <p className="text-sm text-muted mt-1">The choices on Add Part. Parts a tech buys are paid back to him before the split. The office can also mark a part as bought by the job source on jobs with a source.</p>
+        <p className="text-sm text-muted mt-1">The choices on Add Part. Parts a tech buys are paid back to him before the split. Anyone whose own "See job source" switch is on can also mark a part as bought by the job source, on jobs with a source.</p>
         <div className="flex gap-2 mt-3">
           {[['company', 'Company only'], ['tech', 'Tech only'], ['both', 'Both (pick per part)']].map(([v, l]) => (
             <button key={v} type="button" disabled={!canEditParts || partsSupplier == null}
