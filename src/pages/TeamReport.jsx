@@ -193,6 +193,19 @@ export default function TeamReport() {
               + Compensation Summary per David's spec (no top headline, no all-time line). */}
           <TechBalanceSheet jobs={jobs} summary={summary} onTogglePaid={canPayOut ? togglePaid : null} />
 
+          {/* David's 102 D (item 12): salaried members' base salary for these dates (same as Payroll). */}
+          {report?.salary && Number(report.salary.amount) > 0 && (
+            <div className="bg-card rounded-2xl shadow p-4 mb-4 border-l-4 border-blue">
+              <div className="flex items-center justify-between gap-3">
+                <span className="font-semibold text-ink">Salary for these dates</span>
+                <span className="text-lg font-bold text-ink">{formatMoney(report.salary.amount)}</span>
+              </div>
+              <p className="text-xs text-muted mt-1">
+                {formatMoney(report.salary.base_salary)} per {report.salary.pay_period === 'weekly' ? 'week' : report.salary.pay_period === 'biweekly' ? 'two weeks' : 'month'}, counted by days. Paid outside the app; not in the balance above.
+              </p>
+            </div>
+          )}
+
           {/* Bonuses */}
           {bonuses.length > 0 && (
             <div className="bg-card rounded-2xl shadow overflow-hidden mb-4">

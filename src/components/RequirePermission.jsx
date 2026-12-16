@@ -1,4 +1,4 @@
-import { Outlet, Link } from 'react-router-dom';
+import { Outlet, Link, useParams } from 'react-router-dom';
 import { ShieldOff } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 
@@ -6,10 +6,14 @@ import { useAuth } from '../hooks/useAuth';
 // so a page whose data the server would 403 shows a clean denial instead of a broken shell
 // that fires failing fetches. Nav hides the same items via can() — this is the direct-URL
 // defense-in-depth. Renders inside <Layout> so the sidebar/nav stay visible.
-export default function RequirePermission({ section, level = 'view', toggle, partners = false, children }) {
-  const { can, canDo, canPartners } = useAuth();
+// selfParam (David's 102 D, item 13): also let a user in when that URL param is their own id,
+// e.g. a technician opening their own pay statement with Reports = None (the server allows it).
+export default function RequirePermission({ section, level = 'view', toggle, partners = false, selfParam, children }) {
+  const { can, canDo, canPartners, user } = useAuth();
+  const params = useParams();
+  const isSelf = !!(selfParam && user?.id && params[selfParam] === user.id);
 
-  const ok = partners ? canPartners() : toggle ? canDo(toggle) : can(section, level);
+  const ok = isSelf || (partners ? canPartners() : toggle ? canDo(toggle) : can(section, level));
   if (ok) {
     return children || <Outlet />;
   }

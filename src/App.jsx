@@ -137,9 +137,12 @@ export default function App() {
                   <Route path="/phone/queue" element={<Wrap><LiveQueue /></Wrap>} />
                   <Route path="/phone/thread/:id" element={<Wrap><SmsThread /></Wrap>} />
                   <Route path="/phone/sms/:id" element={<Wrap><SmsThread /></Wrap>} />
+                  {/* David's 102 D (item 13): a team member can open their OWN statement even with Reports = None. */}
+                  <Route element={<RequirePermission section="reports" selfParam="userId" />}>
+                    <Route path="/reports/team/:userId" element={<Wrap><TeamReport /></Wrap>} />
+                  </Route>
                   <Route element={<RequirePermission section="reports" />}>
                     <Route path="/reports" element={<Wrap><Reports /></Wrap>} />
-                    <Route path="/reports/team/:userId" element={<Wrap><TeamReport /></Wrap>} />
                     <Route path="/reports/roster/:rosterId" element={<Wrap><RosterReport /></Wrap>} />
                     <Route path="/reports/source/:sourceId" element={<Wrap><SourceReport /></Wrap>} />
                   </Route>
