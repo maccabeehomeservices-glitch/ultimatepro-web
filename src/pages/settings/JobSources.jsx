@@ -615,7 +615,7 @@ export default function JobSources() {
               <div className="flex items-center justify-between py-1">
                 <div>
                   <label className="text-sm font-medium text-ink">Auto dispatch their leads</label>
-                  <p className="text-xs text-muted">Offers the job to your auto dispatch list right away.</p>
+                  <p className="text-xs text-muted">Offers the job to your auto dispatch list right away, when Auto dispatch is on in Settings.</p>
                 </div>
                 <Toggle
                   on={contactForm.auto_dispatch}
