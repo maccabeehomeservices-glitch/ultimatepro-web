@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
-import { Trash2, Search, UserCheck, X, Copy } from 'lucide-react';
+import { Trash2, Search, UserCheck, X, Copy, PenLine } from 'lucide-react';
 import { UpBack, UpPlus } from '../components/ui/icons';
 import api, { estimatesApi, customersApi, companyApi } from '../lib/api';
 import { useGet } from '../hooks/useApi';
@@ -594,7 +594,8 @@ export default function EstimateBuilder() {
         await estimatesApi.saveTiers(estimateId, tiersPayload);
       }
 
-      navigate(`/estimates/${estimateId}`);
+      // QA#149: Get Signature / Send for Sig open that step on the saved estimate (Android).
+      navigate(`/estimates/${estimateId}`, action === 'sign' || action === 'send' ? { state: { open: action } } : undefined);
     } catch (err) {
       showSnack(err?.response?.data?.error || err?.response?.data?.message || 'Failed to save estimate', 'error');
     } finally {
@@ -827,12 +828,19 @@ export default function EstimateBuilder() {
             </div>
           ))}
         </div>
+        {/* QA#149: section Subtotal row, same as Android's LineItemSection. */}
+        {items.length > 0 && (
+          <div className="flex justify-between pt-2 text-sm font-semibold text-ink">
+            <span>Subtotal</span>
+            <span>{itemType === 'discount' ? '-' : ''}${items.reduce((s, it) => s + Number(it.unit_price || 0) * Number(it.quantity || 1), 0).toFixed(2)}</span>
+          </div>
+        )}
       </div>
     );
   }
 
   return (
-    <div className="p-4 max-w-3xl mx-auto pb-44 md:pb-32">
+    <div className="p-4 max-w-3xl mx-auto pb-56 md:pb-40">
       <div className="flex items-center gap-3 mb-6">
         <button onClick={() => navigate(-1)} className="p-2 rounded-xl hover:bg-background min-h-[44px] min-w-[44px] flex items-center justify-center text-ink">
           <UpBack size={20} />
@@ -1157,16 +1165,25 @@ export default function EstimateBuilder() {
 
       {/* Sticky bottom action buttons. On phones they sit above the bottom menu bar (56px),
           which used to cover them. */}
-      <div className="fixed bottom-[56px] md:bottom-0 left-0 right-0 bg-card border-t border-hairline p-4 flex gap-2 max-w-3xl mx-auto z-40">
-        <Button type="button" variant="outlined" onClick={() => navigate(-1)} className="flex-1">
-          Cancel
-        </Button>
-        <Button onClick={() => handleSave('save')} loading={saving} disabled={saving} className="flex-1">
-          {isEdit ? 'Save' : 'Save Draft'}
-        </Button>
-        <Button onClick={() => handleSave('send')} loading={saving} disabled={saving} className="flex-1 bg-green-600 hover:bg-green-700 border-green-600">
-          Send
-        </Button>
+      {/* QA#149: same buttons as Android: Get Signature / Send for Sig, then Save.
+          (Web keeps Cancel next to Save.) */}
+      <div className="fixed bottom-[56px] md:bottom-0 left-0 right-0 bg-card border-t border-hairline p-3 space-y-2 max-w-3xl mx-auto z-40">
+        <div className="flex gap-2">
+          <Button type="button" variant="outlined" onClick={() => handleSave('sign')} loading={saving} disabled={saving} className="flex-1 whitespace-nowrap">
+            <PenLine size={16} /> Get Signature
+          </Button>
+          <Button type="button" variant="outlined" onClick={() => handleSave('send')} loading={saving} disabled={saving} className="flex-1 whitespace-nowrap">
+            <PenLine size={16} /> Send for Sig
+          </Button>
+        </div>
+        <div className="flex gap-2">
+          <Button type="button" variant="outlined" onClick={() => navigate(-1)} className="flex-1">
+            Cancel
+          </Button>
+          <Button onClick={() => handleSave('save')} loading={saving} disabled={saving} className="flex-1">
+            Save
+          </Button>
+        </div>
       </div>
 
       <VoiceLinesDialog isOpen={showVoice} onClose={() => setShowVoice(false)} docType="estimate" onLines={applyVoice} />

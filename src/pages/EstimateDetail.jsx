@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { UpBack } from '../components/ui/icons';
 import { useGet, useMutation } from '../hooks/useApi';
 import api, { estimatesApi, customersApi } from '../lib/api';
@@ -75,6 +75,7 @@ function TierCard({ tier, selectable = false, selected, onClick }) {
 export default function EstimateDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const { showSnack } = useSnackbar();
   const { can } = useAuth();
   const { options: PAY_OPTIONS, cardReady } = usePaymentMethods();   // David's 91 + own card account
@@ -379,6 +380,21 @@ export default function EstimateDetail() {
     }, 3000);
     return () => clearInterval(iv);
   }, [depositModal, depQr, depLink, id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // QA#149: the builder's "Get Signature" / "Send for Sig" (same as Android) save, come here,
+  // and open the matching step once the estimate has loaded.
+  const openedRef = useRef(false);
+  useEffect(() => {
+    const want = location.state?.open;
+    if (!want || !estimate || openedRef.current) return;
+    openedRef.current = true;
+    navigate(location.pathname, { replace: true, state: null });
+    if (want === 'send') openSendModal();
+    else if (want === 'sign') {
+      const gbb = ['gbb', 'good_better_best'].includes(estimate.presentation_mode) || estimate.gbb_mode;
+      if (gbb && !estimate.selected_tier_id) openTierSelect(); else setShowSignature(true);
+    }
+  }, [estimate]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (loading && !data) return <LoadingSpinner fullPage />;   // reloads after a notes save keep the screen (81)
   if (!estimate) return <div className="p-4 text-muted">Estimate not found.</div>;
