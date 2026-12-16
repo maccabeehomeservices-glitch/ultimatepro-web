@@ -217,3 +217,6 @@ The partner RECEIVER-side flow now functions end-to-end (was largely unbuilt/bro
 
 ## 2026-12-13 batch 1 (David's 87): partner closings need both sides
 - Partner closes -> the sending company is told and must Approve closing; either side may change parts, card fee, who pays it, who collected, or this job's split, before or at closing; the other side approves or rejects; the job stays open until both agree (POST /jobs/:id/closing/propose|approve|reject). Both read the same numbers. Partner report lists waiting jobs. The partner split counts the card fee once (was taken twice). Verified on staging with a TEST partner company (qa/partner87.js).
+
+## 2026-12-15 David's 102 C
+- Android Partner Reports job rows show "Parts $X (Us/Partner) · Card fee $Y (who)" under the completion date. Data from `GET /reports/partner/:id` (see reports.md "102 group C").
