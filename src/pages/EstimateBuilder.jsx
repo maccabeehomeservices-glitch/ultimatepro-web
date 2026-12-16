@@ -649,12 +649,13 @@ export default function EstimateBuilder() {
     }
     return (
       <div className="mb-4">
-        <div className="flex items-center justify-between mb-2">
+        <div className="flex flex-wrap items-center justify-between gap-y-1 mb-2">
           <p className="text-xs font-semibold text-muted uppercase">{label}</p>
-          <div className="flex gap-2">
+          <div className="flex gap-2 ml-auto">
             <Button
               type="button"
               variant="ghost"
+              className="whitespace-nowrap"
               onClick={() => {
                 const modal = gbbMode
                   ? { tierIdx: activeTierIdx, type: itemType }
@@ -812,7 +813,7 @@ export default function EstimateBuilder() {
                     placeholder="0.00"
                     min="0"
                     step="0.01"
-                    className="w-full rounded-xl border border-hairline px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue min-h-[44px]"
+                    className="w-full min-w-[72px] rounded-xl border border-hairline px-2 py-2 text-sm [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none focus:outline-none focus:ring-2 focus:ring-blue min-h-[44px]"
                   />
                 </div>
                 )}
