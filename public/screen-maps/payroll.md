@@ -321,4 +321,5 @@
 - Lists source jobs too (was own jobs only); partner jobs stay in the partner settlement. Jobs with no source type are no longer dropped.
 - New columns: Source and Source Total (CSV, HTML, PDF). Fees and parts come from the job's split, the same numbers as the tech, roster and source reports (was $0 fees).
 - PDF: empty payment and source columns are left out; long names wrap.
-- By Ad Channel still groups source jobs under "Direct" when they have no ad channel.
+- By Ad Channel is now "By Ad Channel / Job Source" (backend 7b478c1): a job with no ad channel that came from a job source counts under the source name, not "Direct". Staging Nov-Dec: TEST Lead Source 8, TEST Markup Source 1, TEST Source (Claude compare) 6, Direct 59 (74 jobs, same total).
+- Tech and roster statements: the Fees column falls back to the closing's card fee for jobs closed before the money batch (showed $0).
