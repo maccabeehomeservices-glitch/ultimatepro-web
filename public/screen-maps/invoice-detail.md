@@ -351,3 +351,7 @@
 - **Taxable override per line:** Add Item and Edit items keep `tax_override`; the server taxes that line by it (see estimate-builder.md). VERIFIED on web INV-00079 and Android INV-00065 (labor switched On was taxed), both restored.
 - **Android Select Customer sheet** (Android d50264f, QA#150): + New Customer fields now stay above the keyboard.
 - **Edit items, both apps (David 2026-12-16):** each line (not discounts) has an editable Description box and shows "SKU: x"; ▲▼ (web) / up-down arrows (Android) move a line up or down in the list; Add item (blank row) as before. Web 6b07b07, Android 7610aaf. VERIFIED on TEST INV-00079 (lines backed up first): web typed a description on the hinge and moved it to the top, saved, server matched; same on Android; restored to $80, one line.
+
+## 2026-12-17 Line Items header wraps on phones (staging)
+
+- The Line Items header row (title plus Add Item / Edit items buttons) now wraps instead of pushing the page wider than 375px. Layout only; buttons, routes and visibility unchanged. Found by the web E2E mobile check, VERIFIED 53/53.

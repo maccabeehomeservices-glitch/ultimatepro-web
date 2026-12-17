@@ -10,33 +10,37 @@ test.use({ storageState: ownerState });
 test('team members: create form splits name into First + Last (shipped fix)', async ({ page }) => {
   await page.goto('/settings/team');
   await page.waitForLoadState('networkidle');
-  await page.getByRole('button', { name: '+ Add Team Member' }).click();
+  // Permissions build (David 2026-12-13): + Add opens the role list; a role opens its setup.
+  await page.getByRole('button', { name: '+ Add' }).click();
+  await page.getByRole('button', { name: /^Team technician/ }).click();
   // Two separate required name fields, in this order — a revert to a single "Name" fails.
-  await expect(page.getByText('First Name', { exact: false }).first()).toBeVisible();
-  await expect(page.getByText('Last Name', { exact: false }).first()).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Create Team Member' })).toBeVisible();
+  await expect(page.getByText('First name', { exact: false }).first()).toBeVisible();
+  await expect(page.getByText('Last name', { exact: false }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add', exact: true })).toBeVisible();
 });
 
 test('estimate builder: Good-Better-Best mode is present (GBB present flow)', async ({ page }) => {
   await page.goto('/estimates/new');
   await page.waitForLoadState('networkidle');
-  await expect(page.getByText('Good-Better-Best Mode')).toBeVisible();
+  await expect(page.getByText('Good / Better / Best')).toBeVisible();
 });
 
-test('estimate detail: Attach Photo control present (fixed 2026-06-07)', async ({ page }) => {
+// David 2026-12-13: photos are added only on Job Details (Before / After), same as Android,
+// so the estimate screen has no photo-add control.
+test('estimate detail: no photo-add control (photos live on the job)', async ({ page }) => {
   await page.goto('/estimates');
   await page.waitForLoadState('networkidle');
   await page.getByText('All', { exact: true }).first().click();
   await page.getByText(/EST-/).first().click();
   await page.waitForURL(/\/estimates\/[0-9a-f-]{36}/);
-  await expect(page.getByText(/Attach Photo/)).toBeVisible();
+  await expect(page.getByText(/Attach Photo|Add Photo/)).toHaveCount(0);
 });
 
-test('phone/SMS: Messages + Calls tabs (thread-envelope surface)', async ({ page }) => {
+test('phone/SMS: Call Log + Messages tabs (thread-envelope surface, like Android)', async ({ page }) => {
   await page.goto('/phone');
   await page.waitForLoadState('networkidle');
   await expect(page.getByText('Messages', { exact: true }).first()).toBeVisible();
-  await expect(page.getByText('Calls', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('Call Log', { exact: true }).first()).toBeVisible();
 });
 
 test('network: web accept/decline surface (UCM ID + search tabs)', async ({ page }) => {

@@ -24,8 +24,8 @@ test('invoice Add Discount (10% + $20) like Android; paid invoice cannot be disc
   const add = async (pct, desc, amount, preview) => {
     await page.getByRole('button', { name: 'Add Discount' }).click();
     if (pct) await page.getByRole('button', { name: 'Percentage %' }).click();
-    await page.getByLabel('Description').fill(desc);
-    await page.getByLabel(pct ? 'Percentage' : 'Amount').fill(amount);
+    await page.locator('input[aria-label="Description"]').fill(desc);
+    await page.locator(`input[aria-label="${pct ? 'Percentage' : 'Amount'}"]`).fill(amount);
     if (preview) await expect(page.getByText(preview)).toBeVisible();
     await page.locator('button').filter({ hasText: /^Add$/ }).click();
   };

@@ -47,7 +47,7 @@ test('core loop: customer → job → estimate → sign → invoice → pay → 
   await page.getByPlaceholder('Item name').first().fill('E2E Service Line');
   await page.getByPlaceholder('0.00').first().fill(UNIT);
   await hideBottomNav(page);  // it overlaps the builder's sticky footer
-  await page.getByRole('button', { name: 'Save Draft' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();   // QA#149: Get Signature / Send for Sig, then Save
   await page.waitForURL(/\/estimates\/[0-9a-f-]{36}/);
   await expect(page.getByText('$300.00').first()).toBeVisible();
 
@@ -56,7 +56,7 @@ test('core loop: customer → job → estimate → sign → invoice → pay → 
   await page.getByPlaceholder("Signer's full name").fill('E2E Signer');
   await drawSignature(page);
   await page.getByRole('button', { name: 'Save Signature' }).click();
-  await expect(page.getByText(/Signature captured/i)).toBeVisible();
+  await expect(page.getByText(/Signature captured/i).first()).toBeVisible();
 
   // ── 6. Convert to invoice via the auto "Add to Invoice?" prompt; totals carry ─
   const [convertResp] = await Promise.all([
@@ -107,15 +107,16 @@ test('core loop: customer → job → estimate → sign → invoice → pay → 
   await expect(page.getByText('Completed').first()).toBeVisible({ timeout: 15_000 });
 
   // ── 10. Payroll reflects the completed job's tech earnings (assert the API) ──
+  // Payroll reads GET /payroll/summary, same route as Android.
   const [earnResp] = await Promise.all([
-    page.waitForResponse(r => r.url().includes('/reports/earnings') && r.request().method() === 'GET'),
+    page.waitForResponse(r => r.url().includes('/payroll/summary') && r.request().method() === 'GET'),
     page.goto('/payroll'),
   ]);
   expect(earnResp.ok()).toBeTruthy();
   const earnJson = await earnResp.json();
-  const tina = (earnJson.earnings || []).find(e => `${e.first_name} ${e.last_name}`.includes('Tina'));
+  const tina = (earnJson.techs || []).find(e => `${e.first_name || ''} ${e.last_name || ''} ${e.name || ''}`.includes('Tina'));
   expect(tina, 'Tina Tech earnings row present').toBeTruthy();
-  expect(Number(tina.total)).toBeGreaterThan(0);        // completed job produced earnings
-  expect(Number(tina.job_count)).toBeGreaterThanOrEqual(1);
+  expect(Number(tina.gross_earnings)).toBeGreaterThan(0);   // completed job produced earnings
+  expect(Number(tina.jobs_count)).toBeGreaterThanOrEqual(1);
   await expect(page.getByText('Tina Tech').first()).toBeVisible({ timeout: 15_000 });
 });

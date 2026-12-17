@@ -706,9 +706,10 @@ export default function InvoiceDetail() {
 
       {/* Line Items */}
       <Card className="mb-4">
-        <div className="flex items-center justify-between mb-3">
+        {/* Wraps at 375px: Speak + Edit items + Add Item made the page wider than a phone. */}
+        <div className="flex flex-wrap items-center justify-between gap-y-2 mb-3">
           <p className="text-xs text-muted uppercase font-medium whitespace-nowrap">Line Items</p>
-          <div className="flex gap-1">
+          <div className="flex flex-wrap justify-end gap-1">
           {speechSupported && !isPaid && invoice.status !== 'void' && can('estimates_invoices', 'edit_self') && (
             <Button variant="ghost" className="whitespace-nowrap" onClick={() => setShowVoice(true)} aria-label="Speak items"><Mic size={14} /> Speak</Button>
           )}

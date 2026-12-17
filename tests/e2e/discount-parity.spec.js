@@ -27,8 +27,8 @@ test('Add Discount: 10% of $300 = -$30, Grand Total $270, saved like Android', a
   await page.getByRole('button', { name: 'Add Discount' }).click();
   await expect(page.getByText('Add Discount', { exact: true }).last()).toBeVisible();
   await page.getByRole('button', { name: 'Percentage %' }).click();
-  await page.getByLabel('Description').fill('Winter');
-  await page.getByLabel('Percentage').fill('10');
+  await page.locator('input[aria-label="Description"]').fill('Winter');
+  await page.locator('input[aria-label="Percentage"]').fill('10');
   await expect(page.getByText('= -$30.00 discount')).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/dialog.png` });
   await page.locator('button').filter({ hasText: /^Add$/ }).click();

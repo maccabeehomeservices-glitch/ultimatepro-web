@@ -43,6 +43,8 @@ test('customers: list → detail with the four tabs', async ({ page }) => {
   await page.goto('/customers');
   await page.waitForLoadState('networkidle');
   await expect(page.getByRole('heading', { name: 'Customers' })).toBeVisible();
+  // The list is newest-first and the seeded Customer1 is past the first page, so search for it.
+  await page.getByPlaceholder('Search customers...').fill('Customer1');
   await page.getByText(/Customer1/).first().click();
   await page.waitForURL(/\/customers\/[0-9a-f-]{36}/);
   for (const tab of ['Jobs', 'Estimates', 'Invoices', 'Messages']) {
@@ -59,6 +61,8 @@ test('customers are permanent: no delete/archive control on list or detail (P2.1
   await expect(page.getByRole('button', { name: 'Select' })).toHaveCount(0);
   await expect(page.getByText(/Delete Selected/i)).toHaveCount(0);
   // Detail: no delete affordance anywhere (trash icon + confirm modal removed); Edit remains.
+  // The list is newest-first and the seeded Customer1 is past the first page, so search for it.
+  await page.getByPlaceholder('Search customers...').fill('Customer1');
   await page.getByText(/Customer1/).first().click();
   await page.waitForURL(/\/customers\/[0-9a-f-]{36}/);
   await expect(page.getByText(/Delete Customer/i)).toHaveCount(0);
@@ -86,7 +90,11 @@ test('payments: read-only list with date range', async ({ page }) => {
   await page.goto('/payments');
   await page.waitForLoadState('networkidle');
   await expect(page.getByRole('heading', { name: 'Payments', exact: true })).toBeVisible();
-  expect(await page.locator('input[type="date"]').count()).toBeGreaterThanOrEqual(2);  // From/To
+  // Date chips like the Jobs page (Today ... Last 30 Days, Custom); Custom shows From/To.
+  await expect(page.getByRole('button', { name: 'Last 30 Days' })).toBeVisible();
+  await page.getByRole('button', { name: 'Custom' }).click();
+  await expect(page.getByText('From', { exact: true })).toBeVisible();   // date pickers (ui/DateField)
+  await expect(page.getByText('To', { exact: true })).toBeVisible();
 });
 
 test('settings: menu lists Company Profile + Team Members first', async ({ page }) => {
