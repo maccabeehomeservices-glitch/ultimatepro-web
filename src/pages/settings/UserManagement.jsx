@@ -435,7 +435,7 @@ export default function UserManagement() {
                   <p className="text-xs font-semibold text-ink mb-1">Card fee for this person</p>
                   <p className="text-xs text-muted mb-2">Leave blank to use the company fee. A number here replaces the company fee for this person only. It comes off before the commission when Card fees is on.</p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 items-end gap-2">
-                    {methods.map(m => (
+                    {methods.filter(m => m.fee_allowed !== false).map(m => (
                       <label key={m.key} className="block">
                         <span className="text-xs text-muted">{m.label || m.key} % (company {Number(m.fee_pct || 0)}%)</span>
                         <input type="number" inputMode="decimal" min="0" max="20" step="0.01"

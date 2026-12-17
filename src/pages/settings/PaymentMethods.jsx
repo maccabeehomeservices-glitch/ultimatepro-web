@@ -122,10 +122,12 @@ export default function PaymentMethods() {
                   <p className="text-sm font-medium text-ink truncate">{m.label}</p>
                   {!m.builtin && <p className="text-xs text-muted">Custom</p>}
                 </div>
-                <div className="w-24">
-                  <Input type="number" value={String(m.fee_pct ?? 0)} disabled={!canEdit} onChange={e => set(m.key, { fee_pct: e.target.value })} placeholder="0" />
-                </div>
-                <span className="text-xs text-muted">% fee</span>
+                {m.fee_allowed !== false && (<>
+                  <div className="w-24">
+                    <Input type="number" value={String(m.fee_pct ?? 0)} disabled={!canEdit} onChange={e => set(m.key, { fee_pct: e.target.value })} placeholder="0" />
+                  </div>
+                  <span className="text-xs text-muted">% fee</span>
+                </>)}
                 <Toggle checked={!!m.enabled} disabled={!canEdit} onChange={() => set(m.key, { enabled: !m.enabled })} />
                 {!m.builtin && canEdit && (
                   <Button variant="outlined" onClick={() => setMethods(ms => ms.filter(x => x.key !== m.key))}>Remove</Button>

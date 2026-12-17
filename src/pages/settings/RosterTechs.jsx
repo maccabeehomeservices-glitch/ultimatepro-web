@@ -147,7 +147,7 @@ export default function RosterTechs() {
             <div>
               <p className="text-[12px] font-medium text-muted mb-1">Card fee for this tech (blank uses the company fee, or the CC Fee % on cards when the company fee is 0)</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 items-end gap-2">
-                {methods.map(m => (
+                {methods.filter(m => m.fee_allowed !== false).map(m => (
                   <Input key={m.key} label={`${m.label || m.key} % (${fallbackLabel(m, form.cc_fee_pct)})`} type="number"
                     placeholder="Company fee" value={form.fee_overrides?.[m.key] ?? ''}
                     onChange={e => { const v = e.target.value; setForm(f => ({ ...f, fee_overrides: { ...(f.fee_overrides || {}), [m.key]: v } })); }} />
