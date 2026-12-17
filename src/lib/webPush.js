@@ -11,10 +11,11 @@ const cfg = {
   projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || 'ultimatecrm-a9e32',
   messagingSenderId: import.meta.env.VITE_FIREBASE_SENDER_ID || '371541583417',
 };
+// Optional: without our own web push key, Firebase uses its built-in default key.
 const VAPID = import.meta.env.VITE_FIREBASE_VAPID_KEY;
 const ON_KEY = 'up_web_push_token';
 
-export const pushConfigured = !!(cfg.apiKey && cfg.appId && VAPID);
+export const pushConfigured = !!(cfg.apiKey && cfg.appId);
 
 export function isIos() {
   const ua = navigator.userAgent || '';
@@ -46,7 +47,7 @@ async function swRegistration() {
 
 async function fetchToken() {
   const reg = await swRegistration();
-  return getToken(messaging(), { vapidKey: VAPID, serviceWorkerRegistration: reg });
+  return getToken(messaging(), VAPID ? { vapidKey: VAPID, serviceWorkerRegistration: reg } : { serviceWorkerRegistration: reg });
 }
 
 async function saveToken(token) {
