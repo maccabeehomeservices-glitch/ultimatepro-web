@@ -276,7 +276,7 @@ export default function CustomerDetail() {
           {customer.customer_type && (
             <Badge status={customer.customer_type} label={customer.customer_type} />
           )}
-          {customer.type === 'commercial' && <Badge status="sent" label="Business account" />}
+          {customer.type === 'commercial' && <Badge status="sent" label="Business" />}
           {customer.type === 'commercial' && customer.contact_name && (
             <p className="text-sm text-ink"><span className="text-muted">Contact:</span> {customer.contact_name}</p>
           )}

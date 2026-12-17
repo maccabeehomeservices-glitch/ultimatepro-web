@@ -65,7 +65,7 @@ export default function QuickCreateCustomerModal({ isOpen, onClose, onCreated, p
       <div className="absolute inset-0 bg-black/40" onClick={onClose} />
       <div className="relative bg-card rounded-t-2xl sm:rounded-2xl w-full sm:max-w-md max-h-[90vh] overflow-y-auto shadow-xl">
         <div className="flex items-center justify-between px-4 pt-4 pb-2">
-          <h2 className="text-lg font-bold text-ink">{company ? 'New Company' : 'New Customer'}</h2>
+          <h2 className="text-lg font-bold text-ink">{company ? 'New Business' : 'New Customer'}</h2>
           <button onClick={onClose} className="p-2 rounded-xl hover:bg-background text-muted min-h-[44px] min-w-[44px] flex items-center justify-center">
             <X size={20} />
           </button>

@@ -98,7 +98,7 @@ export default function Customers() {
       {/* Type filter */}
       <div className="flex gap-2 mb-3">
         {/* David's 112: companies get their own Business accounts section */}
-        {[['', 'All'], ['residential', 'Private'], ['commercial', 'Business accounts']].map(([t, label]) => (
+        {[['', 'All'], ['residential', 'Personal'], ['commercial', 'Business']].map(([t, label]) => (
           <button
             key={t}
             onClick={() => setTypeFilter(t)}

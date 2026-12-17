@@ -986,7 +986,7 @@ export default function JobForm() {
           <SectionLabel>Customer</SectionLabel>
           {!isEdit && (
             <div className="mb-3">
-              <ModeToggle ariaLabel="Customer kind" options={[['private', 'Private'], ['company', 'Company']]} value={custMode} onChange={switchMode} />
+              <ModeToggle ariaLabel="Customer kind" options={[['private', 'Personal'], ['company', 'Business']]} value={custMode} onChange={switchMode} />
             </div>
           )}
 

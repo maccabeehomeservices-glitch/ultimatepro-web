@@ -8,8 +8,8 @@ import { useGet } from '../hooks/useApi';
 import { Button, Input, Card, LoadingSpinner } from '../components/ui';
 import { useSnackbar } from '../components/ui/Snackbar';
 
-// David's 112: shown as Private / Company; stored as type residential / commercial.
-const CUSTOMER_TYPES = [['Residential', 'Private'], ['Commercial', 'Company']];
+// David's 112: shown as Personal / Business (David 2026-12-17); stored as type residential / commercial.
+const CUSTOMER_TYPES = [['Residential', 'Personal'], ['Commercial', 'Business']];
 
 export default function CustomerForm() {
   const { id } = useParams();
@@ -166,7 +166,7 @@ export default function CustomerForm() {
         <button onClick={() => navigate(-1)} className="p-2 rounded-xl hover:bg-background min-h-[44px] min-w-[44px] flex items-center justify-center text-ink">
           <UpBack size={20} />
         </button>
-        <h1 className="text-xl font-bold text-ink">{isEdit ? (isCo ? 'Edit Company' : 'Edit Customer') : (isCo ? 'New Company' : 'New Customer')}</h1>
+        <h1 className="text-xl font-bold text-ink">{isEdit ? (isCo ? 'Edit Business' : 'Edit Customer') : (isCo ? 'New Business' : 'New Customer')}</h1>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">
