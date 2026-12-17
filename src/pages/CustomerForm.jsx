@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import ModeToggle from '../components/ModeToggle';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { X } from 'lucide-react';
 import { UpBack, UpPlus } from '../components/ui/icons';
@@ -172,22 +173,8 @@ export default function CustomerForm() {
         {/* Customer Type chips */}
         <Card>
           <p className="text-xs text-muted font-medium uppercase mb-2">Customer Type</p>
-          <div className="flex gap-2 flex-wrap">
-            {CUSTOMER_TYPES.map(([type, label]) => (
-              <button
-                key={type}
-                type="button"
-                onClick={() => setForm(p => ({ ...p, customer_type: type }))}
-                className={`px-4 py-2 rounded-full text-sm font-medium border transition-colors min-h-[44px] ${
-                  form.customer_type === type
-                    ? 'bg-blue text-white border-blue'
-                    : 'bg-card text-ink border-hairline hover:border-blue'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <ModeToggle ariaLabel="Customer type" options={CUSTOMER_TYPES} value={form.customer_type}
+            onChange={(type) => setForm(p => ({ ...p, customer_type: type }))} />
         </Card>
 
         {/* Name + Contact */}

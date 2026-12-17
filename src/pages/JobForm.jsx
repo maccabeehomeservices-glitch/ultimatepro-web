@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import ModeToggle from '../components/ModeToggle';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { X, UserCheck, Mic, Check } from 'lucide-react';
 import { UpBack, UpPlus, UpPasteTicket } from '../components/ui/icons';
@@ -984,12 +985,8 @@ export default function JobForm() {
         <Card>
           <SectionLabel>Customer</SectionLabel>
           {!isEdit && (
-            <div className="flex gap-2 mb-3" role="tablist">
-              {[['private', 'Private'], ['company', 'Company']].map(([k, label]) => (
-                <button key={k} type="button" role="tab" aria-selected={custMode === k} onClick={() => switchMode(k)}
-                  className={`flex-1 px-3 py-2 rounded-full text-sm font-medium border transition-colors min-h-[44px] ${
-                    custMode === k ? 'bg-blue text-white border-blue' : 'bg-card text-ink border-hairline hover:bg-background'}`}>{label}</button>
-              ))}
+            <div className="mb-3">
+              <ModeToggle ariaLabel="Customer kind" options={[['private', 'Private'], ['company', 'Company']]} value={custMode} onChange={switchMode} />
             </div>
           )}
 
