@@ -316,3 +316,9 @@
 - Team members (W-2 employees) only: "Before the commission is worked out, take off: Parts / Card fees" in pay settings (web TechPaySettingsModal, Android TechPaySettingsScreen), shown for commission pay types, set per tech by the owner (accounting_earnings full + adjust_pay) to match that tech's agreement. On = parts / fees come off before the tech's %; off = the tech's % is from the total sale.
 - Roster techs, subcontractors and partners: no switch, parts and fees always come off the top. Subcontractors: the switches sit inside the employee-only section on both apps, and split.js runs subs as 'roster', which ignores deduct_*. Partners: partnerSplit has no such input.
 - Edge case, switch off and the tech bought parts or paid a fee himself: he gets back exactly what he paid, and his % is from the total sale. So he keeps the same as when the company buys the parts, never more. Checked offline with utils/split.js ($1,000 job, 30%, $100 parts, $30 card fee, both switches off): company buys -> tech $300; tech buys -> $300 pay + $130 back = $430, keeps $300 after his own spend; company $570 both ways. Switches on: $261 both ways, company $609. No double pay. No code change.
+
+## 2026-12-17 Company Operations Report matches Uleadz (backend dd82c32 5b3bbf6 4004f17)
+- Lists source jobs too (was own jobs only); partner jobs stay in the partner settlement. Jobs with no source type are no longer dropped.
+- New columns: Source and Source Total (CSV, HTML, PDF). Fees and parts come from the job's split, the same numbers as the tech, roster and source reports (was $0 fees).
+- PDF: empty payment and source columns are left out; long names wrap.
+- By Ad Channel still groups source jobs under "Direct" when they have no ad channel.
