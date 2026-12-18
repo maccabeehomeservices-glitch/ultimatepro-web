@@ -7,6 +7,7 @@ import { useSnackbar } from '../components/ui/Snackbar';
 import SendReportModal from '../components/SendReportModal';
 import ExportReportMenu from '../components/ExportReportMenu';
 import TechBalanceSheet from '../components/TechBalanceSheet';
+import { RosterLinkButton, PendingZelleCard } from '../components/RosterPayPanel';
 import api from '../lib/api';
 import { useAuth } from '../hooks/useAuth';
 import { buildPeriods, PERIOD_CHIPS } from '../lib/reportPeriods';
@@ -58,8 +59,9 @@ export default function RosterReport() {
   // David's 92: paid / unpaid per job (Approve and pay out).
   const { can: canP, canDo: canDoP } = useAuth();
   const canPayOut = canP('accounting_earnings', 'full') && canDoP('approve_payout');
+  const reload = () => reportsApi.getRosterReport(rosterId, period).then(setReport).catch(() => {});
   async function togglePaid(j, paid) {
-    try { await api.post(`/payroll/earnings/job/${j.job_id}/paid`, { paid }); reportsApi.getRosterReport(rosterId, period).then(setReport).catch(() => {}); }
+    try { await api.post(`/payroll/earnings/job/${j.job_id}/paid`, { paid }); reload(); }
     catch (e) { alert(e?.response?.data?.error || 'Could not update'); }
   }
   const { rosterId } = useParams();
@@ -124,6 +126,8 @@ export default function RosterReport() {
         </div>
         <div className="flex gap-2 flex-wrap">
           <ExportReportMenu actorType="roster" actorId={rosterId} period={period} />
+          {/* David 2026-12-18: the tech's own report link, in addition to Export / Send. */}
+          <RosterLinkButton rosterId={rosterId} name={actor.name} />
           <Button onClick={() => setSendOpen(true)}>
             <UpSend size={16} />
             Send Report
@@ -165,6 +169,8 @@ export default function RosterReport() {
         />
       ) : (
         <>
+          {/* David 2026-12-18: "I paid with Zelle" from the tech's link waits here for Confirm / Reject. */}
+          <PendingZelleCard claims={report.payment_claims} canDecide={canPayOut} onChanged={reload} />
           {/* P2.27 Tech Balance Sheet (same shared component as TeamReport + the PDF). */}
           <TechBalanceSheet jobs={jobs} summary={summary} onTogglePaid={canPayOut ? togglePaid : null} />
         </>

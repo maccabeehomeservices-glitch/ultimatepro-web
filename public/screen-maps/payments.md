@@ -193,3 +193,6 @@ Android PaymentScreen `vm.loadInv(id)`, prefills the amount with `balance_due`. 
 
 ## 2026-12-15 refund rule (David: refunds count on the day they happen)
 - `GET /payments/summary` (the totals on the Payments screen, both apps) now uses `utils/money-ledger.js`: each payment at full amount on its day, each refund as a minus on its refund day. Before, it summed completed payments and ignored refunds entirely. `total_count` counts payments only. Backend ba1862b. The payments LIST is unchanged.
+
+## 2026-12-18 Zelle details (David, roster tech report link)
+- Settings, Payment Methods has a **Zelle (roster tech report link)** card (web + Android): Name on Zelle, Zelle email or phone, and the Zelle QR from the company's bank app (upload a screenshot; Replace / Remove). GET/PUT /company/zelle, POST/DELETE /company/zelle/qr (edit needs Team settings full + Company payment settings). Stored in companies.zelle_details (not in the method list). Shown on each roster tech's report link; see roster-techs.md.

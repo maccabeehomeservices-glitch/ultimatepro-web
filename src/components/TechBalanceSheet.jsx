@@ -96,7 +96,10 @@ export default function TechBalanceSheet({ jobs = [], summary = {}, onTogglePaid
                     <td className="px-3 py-2.5 text-ink text-xs"><Stacked lines={techProfitLines(j)} /></td>
                     <td className="px-3 py-2.5 text-right font-semibold whitespace-nowrap" style={{ color: bal < 0 ? '#059669' : '#EA580C' }}>{signed(bal)}</td>
                     <td className="px-3 py-2.5 text-center whitespace-nowrap">
-                      {onTogglePaid
+                      {j.pending_payment
+                        // David 2026-12-18: the tech says the Zelle payment was sent; confirm or reject it in the Zelle card above.
+                        ? <span className="inline-block px-2 py-1 rounded-full text-xs font-semibold bg-yellow-100 text-yellow-800" data-testid="tbs-pending">Pending (Zelle)</span>
+                        : onTogglePaid
                         ? <button type="button" onClick={() => onTogglePaid(j, !j.paid)}
                             className={`min-h-[44px] px-3 rounded-lg border text-xs font-semibold ${j.paid ? 'border-green-600 text-green-700' : 'border-hairline text-muted'}`}>
                             {j.paid ? (Number(j.net_payout) !== Number(j.paid_amount ?? j.net_payout) ? 'Paid, more owed' : '✓ Paid') : 'Unpaid'}

@@ -112,6 +112,7 @@ export default function PaymentMethods() {
           </div>
         )}
       </Card>
+      <ZelleSetupCard canEdit={canEdit && can('team_settings', 'full')} />
       <p className="text-sm text-muted mb-3">Only the methods switched on show when someone takes a payment. A card fee comes off the job before the tech split.</p>
       {!methods ? <LoadingSpinner /> : (
         <Card>
@@ -144,5 +145,62 @@ export default function PaymentMethods() {
         </Card>
       )}
     </div>
+  )
+}
+
+// David 2026-12-18: the company's own Zelle, shown on each roster tech's report link so the
+// tech can pay the company. The QR is the one from the company's bank app (upload a photo or
+// screenshot of it). Same card on Android (PaymentMethodsScreen ZelleSetupCard).
+function ZelleSetupCard({ canEdit }) {
+  const { showSnack } = useSnackbar()
+  const [z, setZ] = useState(null)
+  const [form, setForm] = useState({ name: '', handle: '' })
+  const [busy, setBusy] = useState(false)
+  useEffect(() => { api.get('/company/zelle').then(r => { setZ(r.data); setForm({ name: r.data?.name || '', handle: r.data?.handle || '' }) }).catch(() => setZ({})) }, [])
+  async function save() {
+    setBusy(true)
+    try { const r = await api.put('/company/zelle', form); setZ(r.data); showSnack('Zelle details saved', 'success') }
+    catch (e) { showSnack(e?.response?.data?.error || 'Could not save', 'error') }
+    finally { setBusy(false) }
+  }
+  async function upload(file) {
+    if (!file) return
+    setBusy(true)
+    try { const fd = new FormData(); fd.append('qr', file); const r = await api.post('/company/zelle/qr', fd, { headers: { 'Content-Type': 'multipart/form-data' } }); setZ(r.data); showSnack('QR code saved', 'success') }
+    catch (e) { showSnack(e?.response?.data?.error || 'Could not upload', 'error') }
+    finally { setBusy(false) }
+  }
+  async function removeQr() {
+    setBusy(true)
+    try { const r = await api.delete('/company/zelle/qr'); setZ(r.data) } catch (e) { showSnack(e?.response?.data?.error || 'Could not remove', 'error') }
+    finally { setBusy(false) }
+  }
+  return (
+    <Card className="mb-4">
+      <p className="font-bold text-ink">Zelle (roster tech report link)</p>
+      <p className="text-sm text-muted mt-1">Roster techs see these on their report link and pay you with Zelle. Their payment stays Pending until you confirm it on their report.</p>
+      {!z ? <LoadingSpinner /> : (
+        <div className="mt-3 space-y-2">
+          <Input label="Name on Zelle" value={form.name} disabled={!canEdit} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="Your business name" />
+          <Input label="Zelle email or phone" value={form.handle} disabled={!canEdit} onChange={e => setForm(f => ({ ...f, handle: e.target.value }))} placeholder="pay@yourcompany.com" />
+          {canEdit && <Button className="w-full" loading={busy} onClick={save}>Save Zelle details</Button>}
+          <div className="pt-2">
+            <p className="text-sm font-medium text-ink">Zelle QR code</p>
+            {z.qr_url ? (
+              <div className="flex items-center gap-3 mt-2">
+                <img src={z.qr_url} alt="Zelle QR code" className="w-24 h-24 object-contain rounded-xl border border-hairline bg-white" data-testid="zelle-qr-img" />
+                {canEdit && <Button variant="outlined" onClick={removeQr} disabled={busy}>Remove</Button>}
+              </div>
+            ) : <p className="text-xs text-muted mt-1">No QR code yet. In your bank app open Zelle, show your QR code, take a screenshot and add it here.</p>}
+            {canEdit && (
+              <label className="inline-flex items-center mt-2 min-h-[44px] px-4 rounded-xl border border-hairline text-sm font-medium text-ink cursor-pointer">
+                {z.qr_url ? 'Replace QR code' : 'Add QR code'}
+                <input type="file" accept="image/*" className="hidden" onChange={e => upload(e.target.files?.[0])} />
+              </label>
+            )}
+          </div>
+        </div>
+      )}
+    </Card>
   )
 }

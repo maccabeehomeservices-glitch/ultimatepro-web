@@ -155,3 +155,10 @@ Both: `GET /roster-techs` → `SELECT * FROM roster_techs WHERE company_id = $1 
 
 ## 2026-12-16 David: deduct parts / card fees switches, who has them
 - Roster techs have no deduct switch: parts and card fees always come off before their % (split.js 'roster' ignores deduct_parts / deduct_fees). See payroll.md.
+
+## 2026-12-18 roster tech report link + "I paid with Zelle" (David)
+- Each roster tech has one standing link, `/rr/<64 hex>` (web RosterPayPage.jsx, no login). The office gets it on the roster pay statement: **Report link** (web RosterReport, Android By Tech > roster > Report link): Copy, Share, or **Make a new link** (the old one stops). Kept in addition to Export and Send Report. Needs Reports view + Financial reports (same as the statement).
+- The tech's page: period chips This Week (default, Monday to Sunday), Last Week, Today, Yesterday, This Month, Last Month, Custom (Monday-first date picker). Shows jobs with Paid / Unpaid / Pending, Jobs, Sales, Your pay, and "You owe <company>" / "<company> owes you" for unpaid jobs of the period. No job source, address, pay breakdown or company share (fields are whitelisted in utils/roster-pay.js publicReport).
+- When the tech owes money and the company set up Zelle (Payment Methods): the company's Zelle QR, name and email or phone, the amount, and **I paid with Zelle** (confirm dialog, optional note). It files a PENDING claim for that period's unpaid jobs (amount and jobs snapshotted). Tapping again gives the same claim. Jobs show Pending on the page and "Pending (Zelle)" on the office statement (no paid switch while pending).
+- The office sees "Zelle payment pending: $X" on the statement, with **Confirm** (marks those jobs paid, same paid mark as the per-job switch) and **Reject** (optional reason the tech sees; jobs stay unpaid). Both need Accounting earnings full + Approve payout. The alert (type roster_payment, push by default) is only a heads-up.
+- The link stops for an inactive roster tech (410). Backend routes/roster-pay.js, utils/roster-pay.js, migration 0078. Tests: backend roster_pay_link_1218 (7), web e2e roster-pay-link.spec.js (4), Maestro roster_pay_office.yaml.

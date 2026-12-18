@@ -7,6 +7,7 @@ import Layout from './components/Layout';
 import ProtectedRoute from './components/ProtectedRoute';
 import JobLink from './pages/JobLink';
 import OfferAnswer from './pages/OfferAnswer';
+import RosterPayPage from './pages/RosterPayPage';
 import RequirePermission from './components/RequirePermission';
 import ErrorBoundary from './components/ErrorBoundary';
 
@@ -98,6 +99,8 @@ export default function App() {
               {/* Permissions build: a roster tech's private one-job link (no login). */}
               <Route path="/j/:token" element={<JobLink />} />
               <Route path="/o/:token" element={<OfferAnswer />} />
+              {/* David 2026-12-18: a roster tech's own report + Zelle pay page (no login). */}
+              <Route path="/rr/:token" element={<RosterPayPage />} />
               <Route path="/privacy" element={<Privacy />} />
               <Route path="/terms" element={<Terms />} />
               <Route path="/book" element={<Book />} />

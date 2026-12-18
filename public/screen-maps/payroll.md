@@ -328,3 +328,6 @@
 - Every switch is per person, set by the owner on the profile (Team Members, permission package). Defaults: team technician = own data only (Can create new jobs, Inventory: see/change own truck ON; everything else OFF). Dispatcher and Billing get the company-wide switches that fit them; owner/admin/manager get all. The server enforces every one; screens hide what it refuses.
 - Own-only (accounting Own): no Company Overview card, no balances card; the list is titled "My Pay". Reimbursements: his own.
 - Export is now a PDF or CSV choice, shown only with "Export (PDF / CSV)".
+
+## 2026-12-18 roster pay statement: Report link + Zelle claims (David)
+- Roster pay statement (web /reports/roster/:id, Android By Tech > roster): **Report link** button, and a "Zelle payment pending" card with Confirm / Reject for the tech's "I paid with Zelle". Pending jobs show "Pending (Zelle)" instead of the Paid switch. GET /reports/roster/:id now returns payment_claims and jobs[].pending_payment. Details in roster-techs.md.
