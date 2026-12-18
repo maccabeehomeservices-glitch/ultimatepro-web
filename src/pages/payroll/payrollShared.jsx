@@ -23,13 +23,7 @@ export function fmtReportDate(raw) {
   return `${m} ${parseInt(p[2], 10) || p[2]}, ${p[0]}`;
 }
 
-export const PERIODS = [
-  { value: 'today', label: 'Today' },
-  { value: 'week', label: 'This Week' },
-  { value: 'month', label: 'This Month' },
-  { value: 'custom', label: 'Custom Range' },
-];
-export const periodLabel = (p) => (PERIODS.find((x) => x.value === p) || {}).label || 'Custom';
+// The period chips live in lib/reportPeriods.js (one list for every report screen).
 
 // Summary actor -> Android actorType -> existing web per-actor report route.
 export const actorType = (t) => (t?.is_source ? 'source' : t?.is_roster ? 'roster' : 'tech');

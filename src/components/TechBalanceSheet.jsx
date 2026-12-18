@@ -53,7 +53,7 @@ const Stacked = ({ lines }) => (
 // David's 92: per-job Paid / Unpaid (shown when onTogglePaid is given: people with Approve and pay out).
 export default function TechBalanceSheet({ jobs = [], summary = {}, onTogglePaid = null }) {
   const reportBalance = Number(summary.total_balance || 0);
-  const owed = reportBalance < 0;
+  const owed = reportBalance < -0.004;
   return (
     <div className="bg-card rounded-2xl shadow overflow-hidden mb-4">
       <div className="px-4 py-3 border-b border-hairline font-semibold text-ink">
@@ -125,9 +125,10 @@ export default function TechBalanceSheet({ jobs = [], summary = {}, onTogglePaid
       <div className="px-4 py-4 border-t border-hairline flex items-center justify-between">
         <div>
           <div className="text-sm font-bold text-ink">REPORT BALANCE</div>
-          <div className="text-xs text-muted">{owed ? 'Company owes tech' : 'Tech owes company'}</div>
+          {/* David 2026-12-18 (2): say which way the money goes (+ = tech owes, - = company owes). */}
+          <div className="text-xs text-muted" data-testid="tbs-direction">{reportBalance > 0.004 ? `Tech owes the company ${formatMoney(reportBalance)}` : owed ? `Company owes the tech ${formatMoney(Math.abs(reportBalance))}` : 'All settled'}</div>
         </div>
-        <div className="text-2xl font-bold" style={{ color: owed ? '#059669' : '#EA580C' }}>{signed(reportBalance)}</div>
+        <div className="text-2xl font-bold" style={{ color: owed ? '#059669' : reportBalance > 0.004 ? '#EA580C' : undefined }}>{signed(reportBalance)}</div>
       </div>
     </div>
   );

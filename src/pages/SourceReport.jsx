@@ -3,12 +3,13 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { Briefcase } from 'lucide-react';
 import { UpBack, UpSend } from '../components/ui/icons';
 import { reportsApi, formatMoney } from '../lib/api';
-import { Card, LoadingSpinner, EmptyState, Avatar, Button, Input } from '../components/ui';
+import { Card, LoadingSpinner, EmptyState, Avatar, Button } from '../components/ui';
 import { useSnackbar } from '../components/ui/Snackbar';
 import SendReportModal from '../components/SendReportModal';
 import { useAuth } from '../hooks/useAuth';
 import ExportReportMenu from '../components/ExportReportMenu';
-import { buildPeriods, PERIOD_CHIPS } from '../lib/reportPeriods';
+import { buildPeriods } from '../lib/reportPeriods';
+import PeriodChips from '../components/PeriodChips';
 
 // Source Settlement Statement (David's 102, group B).
 // Per job: their ticket, payments and who collected each (Us / Source), card fees, the
@@ -122,26 +123,7 @@ export default function SourceReport() {
       </div>
 
       <Card className="mb-4">
-        <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
-          {[...PERIOD_CHIPS, { id: 'custom', label: 'Custom' }].map(({ id, label }) => (
-            <button
-              key={id}
-              onClick={() => setChip(id)}
-              className={`px-3 py-1.5 rounded-full text-sm font-medium whitespace-nowrap transition-colors min-h-[36px] flex-shrink-0 ${
-                chip === id ? 'bg-blue text-white' : 'bg-card text-ink border border-hairline'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        {chip === 'custom' && (
-          <div className="grid grid-cols-2 gap-2 mt-2">
-            <Input label="From" type="date" value={custom.from} onChange={e => setCustom(c => ({ ...c, from: e.target.value }))} />
-            <Input label="To" type="date" value={custom.to} onChange={e => setCustom(c => ({ ...c, to: e.target.value }))} />
-          </div>
-        )}
-        <p className="text-xs text-muted mt-2">{period.from} to {period.to}</p>
+        <PeriodChips value={chip} onChange={setChip} custom={custom} onCustomChange={setCustom} range={period} />
       </Card>
 
       {loading ? (

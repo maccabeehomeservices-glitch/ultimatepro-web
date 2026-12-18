@@ -4,33 +4,32 @@
 // unpaid, and pays the company with Zelle (QR code + Zelle email or phone). "I paid with Zelle"
 // stays Pending here and on the company's roster report until the office confirms it against the
 // bank; only then are the jobs marked paid. Rejected = back to unpaid.
+// David 2026-12-18 (2): the same page for 1099 team members (tech.kind 'team'); the balance says
+// which way the money goes; jobs that changed after they were paid (a refund) show in Changes
+// after paid and are added to this pay; Download PDF for the picked dates; YTD chip.
 // Backend: routes/roster-pay.js (public router) + utils/roster-pay.js.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import axios from 'axios'
-import { format, subMonths, startOfMonth, endOfMonth } from 'date-fns'
+import { format } from 'date-fns'
 import { Card, Button, LoadingSpinner, Modal } from '../components/ui'
 import DateField from '../components/ui/DateField'
-import { dateBoundsFor } from '../lib/dateRanges'
+import { buildPeriods } from '../lib/reportPeriods'
 import { formatMoney } from '../lib/api'
 
+// The shared chip list (lib/reportPeriods.js) plus Yesterday, which this page keeps.
 const CHIPS = [
-  { id: 'this_week',  label: 'This Week' },
-  { id: 'last_week',  label: 'Last Week' },
   { id: 'today',      label: 'Today' },
   { id: 'yesterday',  label: 'Yesterday' },
+  { id: 'this_week',  label: 'This Week' },
+  { id: 'last_week',  label: 'Last Week' },
   { id: 'this_month', label: 'This Month' },
   { id: 'last_month', label: 'Last Month' },
+  { id: 'ytd',        label: 'YTD' },
   { id: 'custom',     label: 'Custom' },
 ]
-function boundsFor(id) {
-  if (id === 'last_month') {
-    const m = subMonths(new Date(), 1)
-    return { from: format(startOfMonth(m), 'yyyy-MM-dd'), to: format(endOfMonth(m), 'yyyy-MM-dd') }
-  }
-  const [a, b] = dateBoundsFor(id)
-  return { from: String(a).slice(0, 10), to: String(b).slice(0, 10) }
-}
+// This Week here is the whole billing week, Monday to Sunday (same as the server default).
+const boundsFor = (id) => buildPeriods(new Date(), { fullWeek: true })[id]
 const niceDay = (d) => { try { return format(new Date(`${d}T12:00:00`), 'MMM d, yyyy') } catch { return d } }
 const STATUS = {
   paid:    ['Paid', 'bg-green-100 text-green-800'],
@@ -86,10 +85,16 @@ export default function RosterPayPage() {
   if (bad) return <Shell><Card><h1 className="text-lg font-semibold text-ink mb-2">Report not found</h1><p className="text-sm text-muted">{bad}</p></Card></Shell>
   if (!data) return <Shell>{err ? <Card><p className="text-sm text-red-700">{err}</p></Card> : <LoadingSpinner />}</Shell>
 
-  const { company, tech, summary, jobs = [], zelle, claims = [] } = data
+  const { company, tech, summary, jobs = [], zelle, claims = [], carried = [] } = data
   const owed = Number(summary?.unpaid_balance || 0)
   const pendingAmt = Number(summary?.pending_amount || 0)
+  const periodUnpaid = Number(summary?.period_unpaid || 0)
+  const carriedAmt = Number(summary?.carried || 0)
+  const dir = summary?.direction || (owed > 0.004 ? 'tech_owes' : owed < -0.004 ? 'company_owes' : 'even')
   const coName = company?.name || 'the company'
+  const apiBase = (import.meta.env.VITE_API_URL || 'http://localhost:3000') + '/api'
+  const pdfUrl = `${apiBase}/public/roster-pay/${token}/pdf?from=${encodeURIComponent(data.period.from)}&to=${encodeURIComponent(data.period.to)}`
+  const signed = (v) => { const n = Number(v) || 0; return (n > 0 ? '+' : n < 0 ? '-' : '') + formatMoney(Math.abs(n)) }
 
   return (
     <Shell company={company}>
@@ -102,12 +107,18 @@ export default function RosterPayPage() {
         <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1" data-testid="rr-chips">
           {CHIPS.map(({ id, label }) => (
             <button key={id} onClick={() => pick(id)}
-              className={`px-3 py-1.5 rounded-full text-sm font-medium whitespace-nowrap min-h-[36px] flex-shrink-0 ${chip === id ? 'bg-blue text-white' : 'bg-card text-ink border border-hairline'}`}>
+              className={`px-3 py-1.5 rounded-full text-sm font-medium whitespace-nowrap min-h-[44px] flex-shrink-0 ${chip === id ? 'bg-blue text-white' : 'bg-card text-ink border border-hairline'}`}>
               {label}
             </button>
           ))}
         </div>
-        <p className="text-xs text-muted mt-2" data-testid="rr-period">{niceDay(data.period.from)} to {niceDay(data.period.to)}</p>
+        <div className="flex items-center justify-between gap-2 mt-2">
+          <p className="text-xs text-muted" data-testid="rr-period">{niceDay(data.period.from)} to {niceDay(data.period.to)}</p>
+          <a href={pdfUrl} download target="_blank" rel="noopener noreferrer" data-testid="rr-pdf"
+            className="inline-flex items-center justify-center px-3 min-h-[44px] rounded-xl border border-hairline text-sm font-medium text-ink bg-card whitespace-nowrap">
+            Download PDF
+          </a>
+        </div>
       </Card>
 
       {loading ? <LoadingSpinner /> : (
@@ -120,12 +131,34 @@ export default function RosterPayPage() {
             </div>
             <div className="border-t border-hairline mt-3 pt-3 flex items-center justify-between" data-testid="rr-balance">
               <span className="text-sm font-semibold text-ink">
-                {owed > 0 ? `You owe ${coName}` : owed < 0 ? `${coName} owes you` : pendingAmt > 0 ? 'Waiting for confirmation' : 'All settled'}
+                {dir === 'tech_owes' ? 'You owe' : dir === 'company_owes' ? 'The company owes you' : pendingAmt > 0 ? 'Waiting for confirmation' : 'All settled'}
               </span>
-              <span className="text-2xl font-bold" style={{ color: owed > 0 ? '#EA580C' : '#059669' }}>{formatMoney(Math.abs(owed))}</span>
+              <span className="text-2xl font-bold" style={{ color: dir === 'tech_owes' ? '#EA580C' : '#059669' }}>{formatMoney(Math.abs(owed))}</span>
             </div>
-            <p className="text-xs text-muted mt-1">Unpaid jobs in this period only.</p>
+            {/* Amount to pay = unpaid jobs of these dates + changes on jobs already paid. */}
+            <div className="text-xs text-muted mt-1 space-y-0.5">
+              <div className="flex justify-between"><span>Unpaid jobs in these dates</span><span>{signed(periodUnpaid)}</span></div>
+              {Math.abs(carriedAmt) >= 0.005 && <div className="flex justify-between"><span>Changes after paid</span><span>{signed(carriedAmt)}</span></div>}
+            </div>
           </Card>
+
+          {(carried || []).length > 0 && (
+            <div data-testid="rr-carried"><Card className="border-l-4 border-orange-400">
+              <h2 className="font-semibold text-ink">Changes after paid</h2>
+              <p className="text-xs text-muted mb-2">These jobs changed after they were paid (for example a refund). The change is added to this pay.</p>
+              <ul className="divide-y divide-hairline">
+                {(carried || []).map((c, i) => (
+                  <li key={`${c.ticket}-${i}`} className="py-2 flex items-start justify-between gap-3 text-sm">
+                    <div className="min-w-0">
+                      <p className="text-ink font-medium">{c.ticket}{c.customer_name ? `, ${c.customer_name}` : ''}</p>
+                      <p className="text-xs text-muted">{c.reason}{c.paid_on ? `, paid ${niceDay(c.paid_on)}` : ''}{c.status === 'pending' ? ' (Zelle pending)' : ''}</p>
+                    </div>
+                    <span className="font-semibold whitespace-nowrap" style={{ color: Number(c.change) > 0 ? '#EA580C' : '#059669' }}>{signed(c.change)}</span>
+                  </li>
+                ))}
+              </ul>
+            </Card></div>
+          )}
 
           {pendingAmt > 0 && (
             <div data-testid="rr-pending"><Card className="border-l-4 border-yellow-400">

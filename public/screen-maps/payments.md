@@ -196,3 +196,6 @@ Android PaymentScreen `vm.loadInv(id)`, prefills the amount with `balance_due`. 
 
 ## 2026-12-18 Zelle details (David, roster tech report link)
 - Settings, Payment Methods has a **Zelle (roster tech report link)** card (web + Android): Name on Zelle, Zelle email or phone, and the Zelle QR from the company's bank app (upload a screenshot; Replace / Remove). GET/PUT /company/zelle, POST/DELETE /company/zelle/qr (edit needs Team settings full + Company payment settings). Stored in companies.zelle_details (not in the method list). Shown on each roster tech's report link; see roster-techs.md.
+
+## 2026-12-18 batch 2: Close job by hand (David) - staging
+- A payment can now also come from **Close job by hand** on the job card (POST /jobs/:id/manual-close): one completed payment with the method picked from the company's method list, collected_by tech or company, notes "Closed by hand" / "Collected by the technician (closed by hand)". When the job has no invoice the server makes a one-line draft invoice "Job total" (notes "Closed by hand (manual close)"), marked paid by that payment. No invoice or receipt is sent. See job-detail.md.

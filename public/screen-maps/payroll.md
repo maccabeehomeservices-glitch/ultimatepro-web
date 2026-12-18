@@ -331,3 +331,10 @@
 
 ## 2026-12-18 roster pay statement: Report link + Zelle claims (David)
 - Roster pay statement (web /reports/roster/:id, Android By Tech > roster): **Report link** button, and a "Zelle payment pending" card with Confirm / Reject for the tech's "I paid with Zelle". Pending jobs show "Pending (Zelle)" instead of the Paid switch. GET /reports/roster/:id now returns payment_claims and jobs[].pending_payment. Details in roster-techs.md.
+
+## 2026-12-18 batch 2 (David) - staging
+- **Period:** the Period dropdown (Today / This Week / This Month / Custom Range) is replaced by the shared chips Today, This Week, Last Week, This Month (default), Last Month, YTD, Custom (`payroll-period-chips`). Every chip sends its own from/to to GET /payroll/summary and /payroll/job-report (the server only knows a few period names). Mark Paid uses the range shown. Android PayrollScreens uses the same REPORT_CHIPS list.
+- **Team pay statement** (web /reports/team/:id, Android By Tech > team member): **Report link** (same button as the roster statement, team-link routes `GET /roster-pay/team-link/:userId`, `POST .../new`) only when `actor.worker_type === 'subcontractor'` (1099); pending Zelle cards from `payment_claims` with Confirm / Reject (`/roster-pay/claims/:id/confirm|reject`); per-job Paid switch shows the server's 409 ("This job is in a Zelle payment waiting for you...") as a message.
+- **Changes after paid** card (`carried-card`) on both statements when GET /reports/roster/:id or /reports/tech/:userId returns `carried`: each line ticket, customer, reason, +/- amount (+ = the tech owes more, - = the company owes the tech), total "Carried to the next pay".
+- **Balance direction:** the statement's REPORT BALANCE says "Tech owes the company $X" / "Company owes the tech $X" / "All settled" (`tbs-direction`).
+- Reports > Technician reports lists the same people as By Tech (see reports.md).

@@ -7,10 +7,11 @@ import { useSnackbar } from '../components/ui/Snackbar';
 import SendReportModal from '../components/SendReportModal';
 import ExportReportMenu from '../components/ExportReportMenu';
 import TechBalanceSheet from '../components/TechBalanceSheet';
-import { RosterLinkButton, PendingZelleCard } from '../components/RosterPayPanel';
+import { RosterLinkButton, PendingZelleCard, CarriedCard } from '../components/RosterPayPanel';
 import api from '../lib/api';
 import { useAuth } from '../hooks/useAuth';
-import { buildPeriods, PERIOD_CHIPS } from '../lib/reportPeriods';
+import { buildPeriods } from '../lib/reportPeriods';
+import PeriodChips from '../components/PeriodChips';
 
 // Same layout as TeamReport — different actorType, no bonuses/deductions
 // detail tables (roster_techs has no bonuses/deductions tables backend-side,
@@ -62,7 +63,8 @@ export default function RosterReport() {
   const reload = () => reportsApi.getRosterReport(rosterId, period).then(setReport).catch(() => {});
   async function togglePaid(j, paid) {
     try { await api.post(`/payroll/earnings/job/${j.job_id}/paid`, { paid }); reload(); }
-    catch (e) { alert(e?.response?.data?.error || 'Could not update'); }
+    // 409 while the job is in a Zelle payment waiting for the office: show the server's words.
+    catch (e) { showSnack(e?.response?.data?.error || 'Could not update', 'error'); reload(); }
   }
   const { rosterId } = useParams();
   const navigate = useNavigate();
@@ -70,13 +72,15 @@ export default function RosterReport() {
 
   const periods = useMemo(() => buildPeriods(), []);
   const [chip, setChip] = useState('this_month');
-  const period = periods[chip] || periods.this_month;
+  const [custom, setCustom] = useState({ from: periods.this_month.from, to: periods.this_month.to });
+  const period = chip === 'custom' ? custom : (periods[chip] || periods.this_month);
 
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(true);
   const [sendOpen, setSendOpen] = useState(false);
 
   useEffect(() => {
+    if (!period.from || !period.to) return undefined;
     let cancelled = false;
     setLoading(true);
     reportsApi
@@ -136,27 +140,7 @@ export default function RosterReport() {
       </div>
 
       <Card className="mb-4">
-        <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
-          {PERIOD_CHIPS.map(({ id, label }) => {
-            const selected = chip === id;
-            return (
-              <button
-                key={id}
-                onClick={() => setChip(id)}
-                className={`px-3 py-1.5 rounded-full text-sm font-medium whitespace-nowrap transition-colors min-h-[36px] flex-shrink-0 ${
-                  selected
-                    ? 'bg-blue text-white'
-                    : 'bg-card text-ink border border-hairline'
-                }`}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
-        <p className="text-xs text-muted mt-2">
-          {period.from} to {period.to}
-        </p>
+        <PeriodChips value={chip} onChange={setChip} custom={custom} onCustomChange={setCustom} range={period} />
       </Card>
 
       {loading ? (
@@ -171,6 +155,8 @@ export default function RosterReport() {
         <>
           {/* David 2026-12-18: "I paid with Zelle" from the tech's link waits here for Confirm / Reject. */}
           <PendingZelleCard claims={report.payment_claims} canDecide={canPayOut} onChanged={reload} />
+          {/* David 2026-12-18 (2): jobs that changed after they were paid carry to the next pay. */}
+          <CarriedCard carried={report.carried} />
           {/* P2.27 Tech Balance Sheet (same shared component as TeamReport + the PDF). */}
           <TechBalanceSheet jobs={jobs} summary={summary} onTogglePaid={canPayOut ? togglePaid : null} />
         </>

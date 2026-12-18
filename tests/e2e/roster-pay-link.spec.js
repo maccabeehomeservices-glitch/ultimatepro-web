@@ -21,12 +21,15 @@ test('tech page: this billing week, unpaid jobs, Zelle details; other periods; I
   await expect(page.getByRole('button', { name: 'This Week' })).toHaveClass(/bg-blue/);
   await expect(page.getByTestId('rr-period')).toHaveText(/^\w{3} \d+, \d{4} to \w{3} \d+, \d{4}$/);
   await expect(page.getByTestId('rr-job-status')).toHaveText(['Unpaid', 'Unpaid']);
-  await expect(page.getByTestId('rr-balance')).toContainText('You owe Demo Door Co');
+  await expect(page.getByTestId('rr-balance')).toContainText('You owe');
+  await expect(page.getByTestId('rr-pdf')).toHaveAttribute('href', new RegExp('/public/roster-pay/' + STATE.token + '/pdf[?]from=[0-9]{4}-[0-9]{2}-[0-9]{2}&to='));
   await expect(page.getByTestId('rr-balance')).toContainText('$90.00');
   await expect(page.getByTestId('rr-zelle')).toContainText('pay@demo.local');
 
   await page.getByRole('button', { name: 'Last Week' }).click();
   await expect(page.getByText('No jobs in this period.')).toBeVisible();
+  await page.getByRole('button', { name: 'YTD' }).click();
+  await expect(page.getByTestId('rr-period')).toContainText('Jan 1,');
   await page.getByRole('button', { name: 'Today' }).click();
   await expect(page.getByTestId('rr-job-status')).toHaveCount(2);
   await page.getByRole('button', { name: 'Custom' }).click();

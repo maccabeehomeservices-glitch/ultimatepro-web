@@ -9,7 +9,9 @@ import { useSnackbar } from '../components/ui/Snackbar';
 import SendReportModal from '../components/SendReportModal';
 import ExportReportMenu from '../components/ExportReportMenu';
 import TechBalanceSheet from '../components/TechBalanceSheet';
-import { buildPeriods, PERIOD_CHIPS } from '../lib/reportPeriods';
+import { buildPeriods } from '../lib/reportPeriods';
+import PeriodChips from '../components/PeriodChips';
+import { RosterLinkButton, PendingZelleCard, CarriedCard } from '../components/RosterPayPanel';
 
 function CompRow({ label, value, bold = false }) {
   return (
@@ -62,8 +64,9 @@ export default function TeamReport() {
   const { can: canP, canDo: canDoP } = useAuth();
   const canPayOut = canP('accounting_earnings', 'full') && canDoP('approve_payout');
   async function togglePaid(j, paid) {
-    try { await api.post(`/payroll/earnings/job/${j.job_id}/paid`, { paid }); reportsApi.getTechReport(userId, period).then(setReport).catch(() => {}); }
-    catch (e) { alert(e?.response?.data?.error || 'Could not update'); }
+    try { await api.post(`/payroll/earnings/job/${j.job_id}/paid`, { paid }); setReloadKey(k => k + 1); }
+    // 409 while the job is in a Zelle payment waiting for the office: show the server's words.
+    catch (e) { showSnack(e?.response?.data?.error || 'Could not update', 'error'); setReloadKey(k => k + 1); }
   }
   const { userId } = useParams();
   const navigate = useNavigate();
@@ -71,7 +74,8 @@ export default function TeamReport() {
 
   const periods = useMemo(() => buildPeriods(), []);
   const [chip, setChip] = useState('this_month');
-  const period = periods[chip] || periods.this_month;
+  const [custom, setCustom] = useState({ from: periods.this_month.from, to: periods.this_month.to });
+  const period = chip === 'custom' ? custom : (periods[chip] || periods.this_month);
 
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -90,6 +94,7 @@ export default function TeamReport() {
   }
 
   useEffect(() => {
+    if (!period.from || !period.to) return undefined;
     let cancelled = false;
     setLoading(true);
     reportsApi
@@ -146,6 +151,8 @@ export default function TeamReport() {
         </div>
         <div className="flex gap-2 flex-wrap">
           <ExportReportMenu actorType="tech" actorId={userId} period={period} />
+          {/* David 2026-12-18 (2): 1099 team members get the same report link as roster techs. */}
+          {actor.worker_type === 'subcontractor' && <RosterLinkButton kind="team" rosterId={userId} name={actor.name} />}
           <Button onClick={() => setSendOpen(true)}>
             <UpSend size={16} />
             Send Report
@@ -153,29 +160,9 @@ export default function TeamReport() {
         </div>
       </div>
 
-      {/* Period chips */}
+      {/* Period chips (the one shared list) */}
       <Card className="mb-4">
-        <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
-          {PERIOD_CHIPS.map(({ id, label }) => {
-            const selected = chip === id;
-            return (
-              <button
-                key={id}
-                onClick={() => setChip(id)}
-                className={`px-3 py-1.5 rounded-full text-sm font-medium whitespace-nowrap transition-colors min-h-[36px] flex-shrink-0 ${
-                  selected
-                    ? 'bg-blue text-white'
-                    : 'bg-card text-ink border border-hairline'
-                }`}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
-        <p className="text-xs text-muted mt-2">
-          {period.from} to {period.to}
-        </p>
+        <PeriodChips value={chip} onChange={setChip} custom={custom} onCustomChange={setCustom} range={period} />
       </Card>
 
       {loading ? (
@@ -191,6 +178,9 @@ export default function TeamReport() {
           {/* P2.27 Tech Balance Sheet — per-job settlement (Payment/Parts&Fees/Balance) +
               bottom TOTAL + REPORT BALANCE. Replaces the old all-time headline + 7-col table
               + Compensation Summary per David's spec (no top headline, no all-time line). */}
+          {/* "I paid with Zelle" from a 1099 member's link waits here for Confirm / Reject. */}
+          <PendingZelleCard claims={report.payment_claims} canDecide={canPayOut} onChanged={() => setReloadKey(k => k + 1)} />
+          <CarriedCard carried={report.carried} />
           <TechBalanceSheet jobs={jobs} summary={summary} onTogglePaid={canPayOut ? togglePaid : null} />
 
           {/* David's 102 D (item 12): salaried members' base salary for these dates (same as Payroll). */}

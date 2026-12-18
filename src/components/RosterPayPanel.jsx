@@ -3,6 +3,9 @@
 // A claim stays Pending until someone who can approve payouts matches it to the bank and taps
 // Confirm (that period's jobs are then marked paid) or Reject (they stay unpaid).
 // Same on Android (PayrollScreens.kt RosterPayCard). Backend: routes/roster-pay.js.
+// David 2026-12-18 (2): 1099 team members get the same link and Zelle cards on their pay
+// statement (kind="team" uses the /roster-pay/team-link routes), and both statements show the
+// changes on jobs already paid (CarriedCard) that carry to the next pay.
 import { useState } from 'react'
 import api, { formatMoney } from '../lib/api'
 import { Card, Button, Modal } from './ui'
@@ -11,7 +14,9 @@ import { useSnackbar } from './ui/Snackbar'
 const niceDay = (d) => { try { return new Date(`${String(d).slice(0, 10)}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) } catch { return d } }
 const when = (t) => { try { return new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) } catch { return '' } }
 
-export function RosterLinkButton({ rosterId, name }) {
+// kind: 'roster' (roster tech, /roster-pay/link/:id) or 'team' (1099 team member, /roster-pay/team-link/:id).
+export function RosterLinkButton({ rosterId, name, kind = 'roster' }) {
+  const base = kind === 'team' ? '/roster-pay/team-link' : '/roster-pay/link'
   const { showSnack } = useSnackbar()
   const [open, setOpen] = useState(false)
   const [url, setUrl] = useState(null)
@@ -20,13 +25,13 @@ export function RosterLinkButton({ rosterId, name }) {
 
   async function show() {
     setOpen(true); setBusy(true)
-    try { setUrl((await api.get(`/roster-pay/link/${rosterId}`)).data.url) }
+    try { setUrl((await api.get(`${base}/${rosterId}`)).data.url) }
     catch (e) { showSnack(e?.response?.data?.error || 'Could not get the link', 'error'); setOpen(false) }
     finally { setBusy(false) }
   }
   async function renew() {
     setBusy(true)
-    try { setUrl((await api.post(`/roster-pay/link/${rosterId}/new`)).data.url); setAskNew(false); showSnack('New link made. The old link no longer works.', 'success') }
+    try { setUrl((await api.post(`${base}/${rosterId}/new`)).data.url); setAskNew(false); showSnack('New link made. The old link no longer works.', 'success') }
     catch (e) { showSnack(e?.response?.data?.error || 'Could not make a new link', 'error') }
     finally { setBusy(false) }
   }
@@ -107,6 +112,46 @@ export function PendingZelleCard({ claims = [], canDecide, onChanged }) {
             className="mt-1 w-full rounded-xl border border-hairline bg-card px-3 py-2.5 text-base min-h-[44px]" />
         </label>
       </Modal>
+    </div>
+  )
+}
+
+// + = the tech owes the company, - = the company owes the tech (same sign as the report balance).
+export function balanceDirection(v) {
+  const n = Number(v) || 0
+  if (n > 0.004) return { text: `Tech owes the company ${formatMoney(n)}`, color: '#EA580C' }
+  if (n < -0.004) return { text: `Company owes the tech ${formatMoney(Math.abs(n))}`, color: '#059669' }
+  return { text: 'All settled', color: '#64748B' }
+}
+const signedMoney = (v) => { const n = Number(v) || 0; return (n > 0 ? '+' : n < 0 ? '-' : '') + formatMoney(Math.abs(n)) }
+
+// Jobs that changed after they were paid (a refund, an edit): the change carries to the next pay.
+export function CarriedCard({ carried = [] }) {
+  const rows = carried || []
+  if (!rows.length) return null
+  const total = rows.reduce((s, c) => s + (Number(c.change) || 0), 0)
+  return (
+    <div className="mb-4" data-testid="carried-card">
+      <Card className="border-l-4 border-orange-400">
+        <p className="font-semibold text-ink">Changes after paid</p>
+        <p className="text-xs text-muted mb-2">These jobs changed after they were paid (for example a refund). The change is added to the next pay.</p>
+        <ul className="divide-y divide-hairline">
+          {rows.map((c, i) => (
+            <li key={c.job_id || `${c.ticket}-${i}`} className="py-2 flex items-start justify-between gap-3 text-sm">
+              <div className="min-w-0">
+                <p className="text-ink font-medium">{c.ticket || 'Job'}{c.customer_name ? `, ${c.customer_name}` : ''}</p>
+                <p className="text-xs text-muted">{c.reason}{c.pending_payment ? ' (in a Zelle payment waiting for you)' : ''}</p>
+              </div>
+              <span className="font-semibold whitespace-nowrap" style={{ color: Number(c.change) > 0 ? '#EA580C' : '#059669' }}>{signedMoney(c.change)}</span>
+            </li>
+          ))}
+        </ul>
+        <div className="border-t border-hairline mt-1 pt-2 flex items-center justify-between text-sm font-bold text-ink">
+          <span>Carried to the next pay</span>
+          <span data-testid="carried-total">{signedMoney(total)}</span>
+        </div>
+        <p className="text-xs text-muted mt-1">{balanceDirection(total).text}</p>
+      </Card>
     </div>
   )
 }

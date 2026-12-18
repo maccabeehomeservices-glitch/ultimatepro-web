@@ -19,6 +19,7 @@ import CollectedBy from '../components/CollectedBy';
 import PartnerClosingCard from '../components/PartnerClosingCard';
 import SourceNoticeCard from '../components/SourceNoticeCard';   // David's 102
 import AutoSaveField from '../components/AutoSaveField';
+import ManualCloseModal from '../components/ManualCloseModal';   // David 2026-12-18 (2)
 
 const JOB_STATUSES = [
   { value: 'unscheduled', label: 'Unscheduled' },
@@ -177,6 +178,10 @@ export default function JobDetail() {
   // David's 102 items 21/22: the server says which "supplied by" choices this person may pick.
   const [partChoices, setPartChoices] = useState(['company', 'tech']);
   const [savingPart, setSavingPart] = useState(false);
+  // David 2026-12-18 (2): Close job by hand + the posted split on a closed job.
+  const [manualClose, setManualClose] = useState(false);
+  const [split, setSplit] = useState(null);
+  const [splitKey, setSplitKey] = useState(0);
 
   // Invoice
   const [jobInvoice, setJobInvoice]         = useState(null);
@@ -290,6 +295,22 @@ export default function JobDetail() {
     if (!id) return;
     jobsApi.getParts(id).then(r => setParts(r.data || [])).catch(() => {});
   }, [id]);
+
+  // ── closed job: the posted profit allocation (GET /jobs/:id/split; 403 = hide) ──
+  const jobStatusForSplit = (job?.job || job)?.status;
+  useEffect(() => {
+    if (!id || jobStatusForSplit !== 'completed' || !can('accounting_earnings', 'view')) { setSplit(null); return; }
+    api.get(`/jobs/${id}/split`).then(r => setSplit(r.data?.posted ? r.data : null)).catch(() => setSplit(null));
+  }, [id, jobStatusForSplit, splitKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function afterManualClose(msg) {
+    setManualClose(false);
+    showSnack(msg || 'Job closed', 'success');
+    refetch();
+    await loadInvoice();
+    jobsApi.getParts(id).then(r => setParts(r.data || [])).catch(() => {});
+    setSplitKey(k => k + 1);
+  }
 
   // ── load job invoice ───────────────────────────────────────────────────────
   async function loadInvoice() {
@@ -804,6 +825,7 @@ export default function JobDetail() {
       showSnack('Profit allocation saved', 'success');
       setShowProfitModal(false);
       refetch();
+      setSplitKey(k => k + 1);
     } catch (err) {
       showSnack(err?.response?.data?.error || 'Failed to save profit allocation', 'error');
     } finally {
@@ -815,6 +837,12 @@ export default function JobDetail() {
   const isOverrideConflict = profitOverrideEnabled && ovr.srcMode === 'pct' && ovr.techMode === 'pct' && overrideSum > 100;
 
   const isDeletedOrCancelled = ['deleted','cancelled'].includes(jobData.status);
+  // David 2026-12-18 (2): Close job by hand (POST /jobs/:id/manual-close) needs full Jobs, full
+  // Payments and the Mark completed switch; open, non-partner jobs only (the server refuses the rest).
+  const isOpenJob = !isDeletedOrCancelled && jobData.status !== 'completed';
+  const canManualClose = isOpenJob && !jobData.sent_to_company_id
+    && can('jobs', 'full') && can('payments_refunds', 'full') && canDo('mark_completed');
+  const hasUnpaidInvoice = !!jobInvoice && jobInvoice.status !== 'paid';
   // QA#40: partner roles (see the banner comment below).
   const myCompanyId = user?.company_id;
   const isPartnerReceiver = !!jobData.sent_to_company_id && jobData.sent_to_company_id === myCompanyId;
@@ -1373,6 +1401,31 @@ export default function JobDetail() {
                   </div>
                   <Button variant="outlined" onClick={openProfitModal}>Edit</Button>
                 </div>
+                {/* David 2026-12-18 (2): the split this closed job posted to the tech's report. */}
+                {split && (
+                  <div data-testid="job-split" className="border-t border-hairline mt-3 pt-3 space-y-1 text-sm">
+                    {[
+                      ['Collected', formatCurrency(split.gross_job_total)],
+                      ['- Parts', formatCurrency(split.material_cost)],
+                      ['- Card fee', formatCurrency(split.fees)],
+                      Number(split.custom_fee) > 0 ? ['- Other fee', formatCurrency(split.custom_fee)] : null,
+                    ].filter(Boolean).map(([l, v]) => (
+                      <div key={l} className="flex justify-between"><span className="text-muted">{l}</span><span className="text-ink">{v}</span></div>
+                    ))}
+                    <div className="flex justify-between font-semibold border-t border-hairline pt-1"><span className="text-ink">Net</span><span className="text-ink">{formatCurrency(split.net_profit)}</span></div>
+                    {split.source_cost != null && Number(split.source_cost) !== 0 && (
+                      <div className="flex justify-between"><span className="text-muted">Source{split.source_pct_used != null ? ` (${Number(split.source_pct_used)}%)` : ''}</span><span className="text-ink">{formatCurrency(split.source_cost)}</span></div>
+                    )}
+                    <div className="flex justify-between">
+                      <span className="text-muted">Tech: {split.tech_name || 'Tech'}{split.is_roster ? ' (roster)' : ''}{split.tech_pct_used != null ? `, ${Number(split.tech_pct_used)}%` : ''}</span>
+                      <span className="text-ink">{formatCurrency(split.tech_profit)}</span>
+                    </div>
+                    <div className="flex justify-between"><span className="text-muted">Company</span><span className="text-ink">{formatCurrency(split.company_profit)}</span></div>
+                    <p className={`text-xs font-semibold ${split.paid ? 'text-green-700' : 'text-orange-700'}`} data-testid="job-split-paid">
+                      {split.paid ? 'Paid' : 'Not paid yet'}{split.overridden ? ' (custom split)' : ''}
+                    </p>
+                  </div>
+                )}
               </Card>
             </div>}
 
@@ -1482,14 +1535,25 @@ export default function JobDetail() {
                   className="flex-1">
                   🔩 Add Parts
                 </Button>
-                {jobInvoice && jobInvoice.status !== 'paid' && can('payments_refunds','edit_self') && (
+                {/* David 2026-12-18 (2): Charge Payment always shows on an open job. An unpaid invoice
+                    takes the normal payment; no invoice (or a paid one) opens Close job by hand. */}
+                {hasUnpaidInvoice && can('payments_refunds','edit_self') ? (
                   <Button
                     variant="ghost"
                     onClick={() => setDepositModal(true)}
+                    data-testid="charge-payment-btn"
                     className="flex-1">
                     💳 Charge Payment
                   </Button>
-                )}
+                ) : canManualClose && !invoiceLoading ? (
+                  <Button
+                    variant="ghost"
+                    onClick={() => setManualClose(true)}
+                    data-testid="charge-payment-btn"
+                    className="flex-1">
+                    💳 Charge Payment
+                  </Button>
+                ) : null}
               </div>
               )}
             </div>
@@ -1498,7 +1562,7 @@ export default function JobDetail() {
                 QA#43: Send Receipt / Cancel / Completed only while the job is still open, same as
                 Android (hidden for completed, cancelled, deleted). Re-completing a finished job re-ran
                 earnings + the job_completed automation; Cancel could revive nothing useful. */}
-            <div className="flex gap-2">
+            <div className="flex gap-2 flex-wrap">
               {!isDeletedOrCancelled && jobData.status !== 'completed' && (
                 <>
                   <Button variant="outlined" onClick={handleSendReceipt} className="flex-1 text-sm min-h-[48px]">
@@ -1511,6 +1575,12 @@ export default function JobDetail() {
                     className="flex-1 text-sm min-h-[48px]">
                     ✅ Completed
                   </Button>
+                  {canManualClose && (
+                    <Button variant="outlined" onClick={() => setManualClose(true)} data-testid="manual-close-btn"
+                      className="basis-full text-sm min-h-[48px]">
+                      Close by hand
+                    </Button>
+                  )}
                 </>
               )}
               {jobData.status === 'deleted' && (
@@ -2112,6 +2182,8 @@ export default function JobDetail() {
           )}
         </div>
       </Modal>
+
+      <ManualCloseModal isOpen={manualClose} onClose={() => setManualClose(false)} jobId={id} onDone={afterManualClose} />
 
       {/* Collect Deposit */}
       <Modal isOpen={depositModal} onClose={() => setDepositModal(false)} title="Collect Payment"

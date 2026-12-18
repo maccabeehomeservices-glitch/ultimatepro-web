@@ -1,0 +1,136 @@
+// David 2026-12-18 (2): Close job by hand. The office closes a job whose closing came in outside
+// the app (a roster tech texted it): the amount charged, who collected it, how it was paid,
+// parts and fees, then the normal Completed. No invoice is sent. Same dialog on Android
+// (JobScreens.kt). Backend: POST /api/jobs/:id/manual-close (routes/jobs.js).
+import { useEffect, useState } from 'react';
+import { X } from 'lucide-react';
+import api, { jobsApi } from '../lib/api';
+import { Button, Modal } from './ui';
+import usePaymentMethods from '../hooks/usePaymentMethods';
+
+const PROVIDER_LABEL = { company: 'Company', tech: 'Tech', source: 'Job source' };
+const inputCls = 'w-full rounded-[11px] border border-hairline bg-card px-3 py-2.5 min-h-[44px] text-base text-ink';
+
+function Chip({ selected, onClick, children, testId }) {
+  return (
+    <button type="button" onClick={onClick} data-testid={testId}
+      className={`px-3 min-h-[44px] rounded-full text-sm font-medium border whitespace-nowrap ${selected ? 'bg-blue text-white border-blue' : 'bg-card text-ink border-hairline'}`}>
+      {children}
+    </button>
+  );
+}
+
+const blank = () => ({ amount: '', collected_by: 'tech', method: '', parts: [], fees: '', notes: '' });
+
+export default function ManualCloseModal({ isOpen, onClose, jobId, onDone }) {
+  const { options: methods } = usePaymentMethods();
+  const [form, setForm] = useState(blank);
+  const [providers, setProviders] = useState(['company', 'tech']);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    if (!isOpen || !jobId) return;
+    setForm(blank()); setError(null);
+    jobsApi.partOptions(jobId).then(r => { if (r.data?.providers?.length) setProviders(r.data.providers); }).catch(() => {});
+  }, [isOpen, jobId]);
+
+  const method = form.method || methods[0]?.value || 'cash';
+  const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
+  const setPart = (i, k, v) => setForm(f => ({ ...f, parts: f.parts.map((p, j) => (j === i ? { ...p, [k]: v } : p)) }));
+
+  async function save() {
+    setError(null);
+    if (form.amount === '' || !(Number(form.amount) >= 0)) { setError('Type the amount charged'); return; }
+    setSaving(true);
+    try {
+      const parts = (form.parts || []).filter(p => String(p.name || '').trim())
+        .map(p => ({ name: p.name.trim(), cost: Number(p.cost) || 0, provider: p.provider || providers[0] }));
+      const res = await api.post(`/jobs/${jobId}/manual-close`, {
+        amount: Number(form.amount),
+        collected_by: form.collected_by,
+        method,
+        parts,
+        fees: form.fees === '' ? null : Number(form.fees),
+        notes: form.notes.trim() || undefined,
+      });
+      onDone?.(res.data?.message || 'Job closed');
+    } catch (err) {
+      setError(err?.response?.data?.error || 'Could not close the job');
+    } finally { setSaving(false); }
+  }
+
+  return (
+    <Modal isOpen={isOpen} onClose={() => !saving && onClose()} title="Close job by hand"
+      footer={<>
+        <Button variant="outlined" onClick={onClose} disabled={saving}>Cancel</Button>
+        <Button variant="success" onClick={save} loading={saving} data-testid="manual-close-save">Save and complete</Button>
+      </>}>
+      <div className="space-y-4">
+        <p className="text-sm text-muted">No invoice is sent. The amounts go to the tech's report like a normal close.</p>
+
+        <label className="block">
+          <span className="block text-[12px] font-medium text-muted mb-1">Amount charged ($)</span>
+          <input type="number" inputMode="decimal" min="0" step="0.01" value={form.amount} placeholder="0.00"
+            onChange={e => set('amount', e.target.value)} className={inputCls} data-testid="manual-close-amount" />
+        </label>
+
+        <div>
+          <p className="text-[12px] font-medium text-muted mb-1">Who collected it</p>
+          <div className="flex gap-2">
+            <Chip selected={form.collected_by === 'tech'} onClick={() => set('collected_by', 'tech')} testId="manual-close-by-tech">Tech</Chip>
+            <Chip selected={form.collected_by === 'company'} onClick={() => set('collected_by', 'company')} testId="manual-close-by-company">Company</Chip>
+          </div>
+        </div>
+
+        <div>
+          <p className="text-[12px] font-medium text-muted mb-1">How it was paid</p>
+          <div className="flex gap-2 flex-wrap">
+            {(methods || []).map(m => (
+              <Chip key={m.value} selected={method === m.value} onClick={() => set('method', m.value)}>{m.label}</Chip>
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <p className="text-[12px] font-medium text-muted mb-1">Parts</p>
+          <div className="space-y-3">
+            {(form.parts || []).map((p, i) => (
+              <div key={i} className="rounded-xl border border-hairline p-2 space-y-2" data-testid="manual-close-part">
+                <div className="flex gap-2">
+                  <input value={p.name} placeholder="Part name" onChange={e => setPart(i, 'name', e.target.value)} className={inputCls} />
+                  <input type="number" inputMode="decimal" min="0" step="0.01" value={p.cost} placeholder="Cost"
+                    onChange={e => setPart(i, 'cost', e.target.value)} className={`${inputCls} !w-28`} />
+                  <button type="button" aria-label="Remove part" onClick={() => setForm(f => ({ ...f, parts: f.parts.filter((_, j) => j !== i) }))}
+                    className="min-w-[44px] min-h-[44px] flex items-center justify-center text-muted"><X size={16} /></button>
+                </div>
+                <div className="flex gap-2 flex-wrap items-center">
+                  <span className="text-xs text-muted">Who supplied it</span>
+                  {(providers || []).map(v => (
+                    <Chip key={v} selected={(p.provider || providers[0]) === v} onClick={() => setPart(i, 'provider', v)}>{PROVIDER_LABEL[v] || v}</Chip>
+                  ))}
+                </div>
+              </div>
+            ))}
+            <Button variant="outlined" onClick={() => setForm(f => ({ ...f, parts: [...f.parts, { name: '', cost: '', provider: providers[0] }] }))}>
+              Add a part
+            </Button>
+          </div>
+        </div>
+
+        <label className="block">
+          <span className="block text-[12px] font-medium text-muted mb-1">Fees ($, optional)</span>
+          <input type="number" inputMode="decimal" min="0" step="0.01" value={form.fees} placeholder="Card or processing fee"
+            onChange={e => set('fees', e.target.value)} className={inputCls} data-testid="manual-close-fees" />
+        </label>
+
+        <label className="block">
+          <span className="block text-[12px] font-medium text-muted mb-1">Notes</span>
+          <textarea value={form.notes} rows={2} onChange={e => set('notes', e.target.value)} className={inputCls} />
+        </label>
+
+        {error && <p className="text-sm text-red-700" data-testid="manual-close-error">{error}</p>}
+      </div>
+    </Modal>
+  );
+}

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { format } from 'date-fns';
 import { CheckCircle, Receipt, Calculator } from 'lucide-react';
 import { UpRefresh } from '../components/ui/icons';
-import { Card, LoadingSpinner, Button, Modal, Select, Tabs, Input } from '../components/ui';
+import { Card, LoadingSpinner, Button, Modal, Tabs } from '../components/ui';
 import { reportsApi, payrollApi } from '../lib/api';
-import { payrollExtraApi, buildPeriodParams } from '../lib/api-payroll-extra';
+import { payrollExtraApi } from '../lib/api-payroll-extra';
+import { buildPeriods, periodChipLabel } from '../lib/reportPeriods';
+import PeriodChips from '../components/PeriodChips';
 import { useSnackbar } from '../components/ui/Snackbar';
 import { useAuth } from '../hooks/useAuth';
 import ExportChoice from '../components/ExportChoice';
@@ -13,10 +14,11 @@ import TechPaySettingsModal from '../components/TechPaySettingsModal';
 import PayrollOverviewTab from './payroll/PayrollOverviewTab';
 import PayrollJobReportTab from './payroll/PayrollJobReportTab';
 import PayrollByTechTab from './payroll/PayrollByTechTab';
-import { AddAmountModal, PERIODS, periodLabel, actorName } from './payroll/payrollShared';
+import { AddAmountModal, actorName } from './payroll/payrollShared';
 
 // Payroll & Reports hub. Mirrors Android PayrollScreens.kt PayrollScreen:
-// period picker (Today / This Week / This Month / Custom), Mark range paid, Refresh,
+// period chips (the one shared list: Today, This Week, Last Week, This Month, Last Month, YTD,
+// Custom; David 2026-12-18), Mark range paid, Refresh,
 // Simulator + Reimburse quick-access, and Overview / Job Report / By Tech tabs, all
 // driven by GET /payroll/summary and GET /payroll/job-report (same routes as Android).
 // Export CSV is web-only and kept from the previous web page.
@@ -44,10 +46,8 @@ export default function Payroll() {
   const navigate = useNavigate();
   const canWrite = can('accounting_earnings', 'full');
 
-  const today = new Date();
-  const [period, setPeriod] = useState('month'); // P2.20: month-to-date default, same as Android
-  const [customFrom, setCustomFrom] = useState(format(new Date(today.getFullYear(), today.getMonth(), 1), 'yyyy-MM-dd'));
-  const [customTo, setCustomTo] = useState(format(today, 'yyyy-MM-dd'));
+  const [period, setPeriod] = useState('this_month'); // P2.20: month-to-date default, same as Android
+  const [custom, setCustom] = useState(() => buildPeriods().this_month);
   const [tab, setTab] = useState('overview');
 
   const [summary, setSummary] = useState(null);
@@ -62,8 +62,10 @@ export default function Payroll() {
   const [bonusFor, setBonusFor] = useState(null);
   const [deductFor, setDeductFor] = useState(null);
 
-  const customReady = period !== 'custom' || (customFrom && customTo);
-  const params = buildPeriodParams(period, customFrom, customTo);
+  // Every chip sends its own from / to (the server only knows a few period names).
+  const bounds = period === 'custom' ? custom : (buildPeriods()[period] || buildPeriods().this_month);
+  const customReady = !!(bounds?.from && bounds?.to);
+  const params = customReady ? { from: bounds.from, to: bounds.to } : {};
   const paramsKey = JSON.stringify(params);
 
   const loadSummary = useCallback(async () => {
@@ -170,22 +172,9 @@ export default function Payroll() {
 
       {/* Period (Android: period picker sheet in the top bar) */}
       <Card className="mb-3">
-        <div className="[&_select]:text-[16px] [&_input]:text-[16px]">
-          <Select
-            label="Period"
-            value={period}
-            onChange={(e) => setPeriod(e.target.value)}
-            options={PERIODS}
-          />
-          {period === 'custom' && (
-            <div className="flex gap-3 mt-3">
-              <Input label="From" type="date" value={customFrom} onChange={(e) => setCustomFrom(e.target.value)} />
-              <Input label="To" type="date" value={customTo} onChange={(e) => setCustomTo(e.target.value)} />
-            </div>
-          )}
-        </div>
+        <PeriodChips value={period} onChange={setPeriod} custom={custom} onCustomChange={setCustom} testId="payroll-period-chips" />
         {rangeFrom && rangeTo && (
-          <p className="text-[12px] text-muted mt-2">{periodLabel(period)}: {rangeFrom} to {rangeTo}</p>
+          <p className="text-[12px] text-muted mt-2">{periodChipLabel(period)}: {rangeFrom} to {rangeTo}</p>
         )}
       </Card>
 
@@ -256,7 +245,7 @@ export default function Payroll() {
         )}
       >
         <p className="text-ink">
-          Mark all earnings in <strong>{periodLabel(period)}</strong> ({rangeFrom} to {rangeTo}) as paid? This records that the team was paid for this range and lowers balance owed. Earnings can still recompute if a payment or refund lands later.
+          Mark all earnings in <strong>{periodChipLabel(period)}</strong> ({rangeFrom} to {rangeTo}) as paid? This records that the team was paid for this range and lowers balance owed. Earnings can still recompute if a payment or refund lands later.
         </p>
       </Modal>
     </div>

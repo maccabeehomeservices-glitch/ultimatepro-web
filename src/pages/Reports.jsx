@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { format } from 'date-fns';
-import { BarChart2 } from 'lucide-react';
+import { BarChart2, ChevronRight } from 'lucide-react';
 import { useGet } from '../hooks/useApi';
 import { Card, LoadingSpinner, EmptyState, Tabs, Select, Button, Modal, Input } from '../components/ui';
 import { useSnackbar } from '../components/ui/Snackbar';
@@ -8,6 +9,9 @@ import { useAuth } from '../hooks/useAuth';
 import api, { networkApi, reportsApi, sourcesApi, timesheetsApi } from '../lib/api';
 import ExportChoice from '../components/ExportChoice';
 import DateField from '../components/ui/DateField';
+import { buildPeriods, PERIOD_CHIPS } from '../lib/reportPeriods';
+import { payrollExtraApi } from '../lib/api-payroll-extra';
+import { actorReportPath } from './payroll/payrollShared';
 
 function downloadBlob(blob, filename) {
   const url = window.URL.createObjectURL(blob);
@@ -27,30 +31,21 @@ function csvCell(v) {
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
-// Build the five date-range presets used by the chip row. Each preset returns
-// 'yyyy-MM-dd' strings via date-fns format(). 'custom' carries no preset
-// values; the user manipulates the date inputs directly.
+// The one shared chip list (lib/reportPeriods.js, David 2026-12-18): Today, This Week, Last
+// Week, This Month, Last Month, YTD, Custom. 'custom' carries no preset values; the user
+// changes the date inputs directly.
 function buildDatePresets() {
-  const today = new Date();
-  const fmt = (d) => format(d, 'yyyy-MM-dd');
-  // Monday-anchored week start (Sunday treated as end of prior week).
-  const dayIdx = (today.getDay() + 6) % 7;
-  const weekStart = new Date(today.getFullYear(), today.getMonth(), today.getDate() - dayIdx);
-  const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
-  const lastMonthStart = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-  const lastMonthEnd = new Date(today.getFullYear(), today.getMonth(), 0);
-  const yearStart = new Date(today.getFullYear(), 0, 1);
-  return [
-    { id: 'week',       label: 'This Week',  from: fmt(weekStart),      to: fmt(today) },
-    { id: 'month',      label: 'This Month', from: fmt(monthStart),     to: fmt(today) },
-    { id: 'last-month', label: 'Last Month', from: fmt(lastMonthStart), to: fmt(lastMonthEnd) },
-    { id: 'ytd',        label: 'YTD',        from: fmt(yearStart),      to: fmt(today) },
-    { id: 'custom',     label: 'Custom' },
-  ];
+  const p = buildPeriods();
+  return PERIOD_CHIPS.map(c => ({ ...c, ...(p[c.id] || {}) }));
 }
 
+// David 2026-12-18 (2): web and Android Reports have the same parts. Overview = Android's Jobs,
+// Calls and Top Technicians cards (GET /reports/dashboard); Technicians = every tech's own
+// statement (same list as Payroll > By Tech).
 const tabList = [
   { id: 'revenue', label: 'Revenue' },
+  { id: 'overview', label: 'Jobs and Calls' },
+  { id: 'techs', label: 'Technician reports' },
   { id: 'sources', label: 'Job Sources' },
   { id: 'timesheets', label: 'Timesheets' },
   { id: 'partners', label: 'Partners' },
@@ -71,10 +66,11 @@ function formatDuration(minutes) {
 export default function Reports() {
   const { showSnack } = useSnackbar();
   const datePresets = buildDatePresets();
-  const monthPreset = datePresets.find(p => p.id === 'month');
+  const monthPreset = datePresets.find(p => p.id === 'this_month');
+  const navigate = useNavigate();
 
   const [activeTab, setActiveTab] = useState('revenue');
-  const [dateRange, setDateRange] = useState('month');
+  const [dateRange, setDateRange] = useState('this_month');
   const [from, setFrom] = useState(monthPreset.from);
   const [to, setTo] = useState(monthPreset.to);
   const [techFilter, setTechFilter] = useState('');
@@ -89,9 +85,12 @@ export default function Reports() {
   // Send Partner Report modal
   const [showSendModal, setShowSendModal] = useState(false);
   const [sendRecipient, setSendRecipient] = useState('');
-  const { user, canDo } = useAuth();
-  // Revenue needs "Financial reports" (the server refuses /reports/revenue without it).
-  const tabs = tabList.filter(t => (t.id !== 'sources' || canDo('see_source_rates')) && (t.id !== 'revenue' || canDo('financial_reports')));
+  const { user, can, canDo } = useAuth();
+  // Revenue needs "Financial reports" (the server refuses /reports/revenue without it);
+  // Technician reports need accounting View (the server refuses /payroll/summary without it).
+  const canTechReports = can('accounting_earnings', 'view');
+  const tabs = tabList.filter(t => (t.id !== 'sources' || canDo('see_source_rates')) && (t.id !== 'revenue' || canDo('financial_reports'))
+    && (t.id !== 'techs' || canTechReports));
   useEffect(() => { if (tabs.length && !tabs.some(t => t.id === activeTab)) setActiveTab(tabs[0].id); }, [tabs.map(t => t.id).join(), activeTab]);
   const [sending, setSending] = useState(false);
 
@@ -149,6 +148,9 @@ export default function Reports() {
   const { data: revenueData, loading: revenueLoading } = useGet(
     activeTab === 'revenue' && canDo('financial_reports') ? `/reports/revenue?from=${from}&to=${to}` : null, [activeTab, from, to]
   );
+  const { data: dashData, loading: dashLoading } = useGet(
+    activeTab === 'overview' ? `/reports/dashboard?from=${from}&to=${to}` : null, [activeTab, from, to]
+  );
   const { data: sourcesData, loading: sourcesLoading } = useGet(
     activeTab === 'sources' ? `/sources/report?date_from=${from}&date_to=${to}` : null, [activeTab, from, to]
   );
@@ -164,6 +166,28 @@ export default function Reports() {
   );
 
   const [exporting, setExporting] = useState(false);
+  // Technician reports: the same summary Payroll > By Tech uses, for the picked dates.
+  const [techSummary, setTechSummary] = useState(null);
+  const [techSummaryLoading, setTechSummaryLoading] = useState(false);
+  useEffect(() => {
+    if (activeTab !== 'techs' || !canTechReports || !from || !to) return undefined;
+    let alive = true;
+    setTechSummaryLoading(true);
+    payrollExtraApi.getSummary({ from, to })
+      .then(r => { if (alive) setTechSummary(r.data || null); })
+      .catch(() => { if (alive) setTechSummary(null); })
+      .finally(() => { if (alive) setTechSummaryLoading(false); });
+    return () => { alive = false; };
+  }, [activeTab, from, to, canTechReports]);
+  async function runExport(fetcher, base, fmt) {
+    try {
+      setExporting(true);
+      const res = await fetcher();
+      downloadBlob(res.data, `${base}-${from}-to-${to}.${fmt}`);
+      showSnack('Report downloaded!', 'success');
+    } catch { showSnack('Export failed', 'error'); }
+    finally { setExporting(false); }
+  }
   const [partnerReport, setPartnerReport] = useState(null);
   const [partnerReportLoading, setPartnerReportLoading] = useState(false);
   const [selectedConnection, setSelectedConnection] = useState(null);
@@ -336,6 +360,100 @@ export default function Reports() {
           )
         )}
 
+        {/* Jobs and Calls tab: Android's Jobs, Calls and Top Technicians cards (GET /reports/dashboard). */}
+        {activeTab === 'overview' && (
+          dashLoading ? <LoadingSpinner /> : (
+            <div className="space-y-4">
+              {dashData?.jobs && (
+                <div data-testid="report-jobs"><Card>
+                  <div className="flex items-center justify-between mb-3">
+                    <p className="font-semibold text-ink">Jobs</p>
+                    <ExportChoice busy={exporting} onExport={(fmt) => runExport(() => reportsApi.exportJobs(from, to, undefined, fmt), 'jobs-report', fmt)} />
+                  </div>
+                  <div className="grid grid-cols-4 gap-2 text-center">
+                    {[
+                      ['Total', Number(dashData.jobs.total || 0)],
+                      ['Completed', Number(dashData.jobs.completed || 0)],
+                      ['Cancelled', Number(dashData.jobs.cancelled || 0)],
+                      ['Rate', dashData.jobs.completion_rate_pct != null ? `${Math.round(Number(dashData.jobs.completion_rate_pct))}%` : '-'],
+                    ].map(([l, v]) => (
+                      <div key={l}><p className="text-lg font-bold text-ink">{v}</p><p className="text-xs text-muted">{l}</p></div>
+                    ))}
+                  </div>
+                </Card></div>
+              )}
+              {dashData?.calls && (
+                <div data-testid="report-calls"><Card>
+                  <p className="font-semibold text-ink mb-3">Calls</p>
+                  <div className="grid grid-cols-2 gap-2 text-center">
+                    {[['Total', Number(dashData.calls.total_calls || 0)], ['Missed', Number(dashData.calls.missed || 0)]].map(([l, v]) => (
+                      <div key={l}><p className="text-lg font-bold text-ink">{v}</p><p className="text-xs text-muted">{l}</p></div>
+                    ))}
+                  </div>
+                </Card></div>
+              )}
+              {(dashData?.top_techs || []).length > 0 && (
+                <div data-testid="report-top-techs"><Card>
+                  <div className="flex items-center justify-between mb-2">
+                    <p className="font-semibold text-ink">Top Technicians</p>
+                    {can('accounting_earnings', 'view') && (
+                      <ExportChoice busy={exporting} onExport={(fmt) => runExport(() => reportsApi.exportEarnings(from, to, undefined, fmt), 'earnings-report', fmt)} />
+                    )}
+                  </div>
+                  {(dashData.top_techs || []).map((t, i) => (
+                    <div key={`${t.first_name}-${i}`} className="flex items-center gap-3 py-2 border-b border-hairline last:border-0">
+                      <span className="text-xs text-muted w-5">{i + 1}.</span>
+                      <span className="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-bold flex-shrink-0" style={{ background: t.color || '#2D6FC2' }}>
+                        {`${(t.first_name || '?')[0] || ''}${(t.last_name || '')[0] || ''}`.toUpperCase()}
+                      </span>
+                      <span className="flex-1 text-sm font-medium text-ink truncate">{`${t.first_name || ''} ${t.last_name || ''}`.trim()}</span>
+                      <span className="text-xs text-muted">{Number(t.jobs_completed || 0)} done</span>
+                    </div>
+                  ))}
+                </Card></div>
+              )}
+              {!dashData && <EmptyState icon={BarChart2} title="No data" description="Jobs and calls for these dates will appear here." />}
+            </div>
+          )
+        )}
+
+        {/* Technician reports tab (David 2026-12-18 (2): "Every technician should have his own report
+            there"): every team member and roster tech for these dates, each opening their own
+            statement. Same list as Payroll > By Tech (GET /payroll/summary), job sources left out. */}
+        {activeTab === 'techs' && (
+          techSummaryLoading ? <LoadingSpinner /> : (() => {
+            const people = (techSummary?.techs || []).filter(t => !t.is_source);
+            if (!people.length) return <EmptyState icon={BarChart2} title="No technicians" description="Your team members and roster techs show here." />;
+            return (
+              <div className="space-y-2" data-testid="tech-reports">
+                {people.map((t, i) => {
+                  const name = t.is_roster ? (t.first_name || 'Roster tech') : (`${t.first_name || ''} ${t.last_name || ''}`.trim() || 'Technician');
+                  const bal = Number(t.balance_owed || 0);
+                  const path = actorReportPath(t);
+                  return (
+                    <button key={`${t.is_roster ? 'r' : 't'}-${t.id || i}`} type="button" disabled={!path}
+                      onClick={() => path && navigate(path)} data-testid="tech-report-row"
+                      className="w-full text-left bg-card border-[0.5px] border-hairline rounded-[11px] p-3 min-h-[44px] flex items-center gap-3">
+                      <span className="w-9 h-9 rounded-full flex items-center justify-center text-white text-xs font-bold flex-shrink-0" style={{ background: t.color || '#2D6FC2' }}>
+                        {name.split(' ').map(x => x[0]).join('').slice(0, 2).toUpperCase()}
+                      </span>
+                      <span className="flex-1 min-w-0">
+                        <span className="block font-semibold text-ink truncate">{name}</span>
+                        <span className="block text-xs text-muted">{t.is_roster ? 'Roster' : 'Team'} · {Number(t.jobs_count || 0)} jobs</span>
+                      </span>
+                      <span className="text-right flex-shrink-0">
+                        <span className="block font-bold text-ink">{formatCurrency(bal)}</span>
+                        <span className="block text-[11px] text-muted">owed to the tech</span>
+                      </span>
+                      <ChevronRight size={18} className="text-muted flex-shrink-0" />
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })()
+        )}
+
         {/* Sources tab */}
         {activeTab === 'sources' && (
           sourcesLoading ? <LoadingSpinner /> :
@@ -357,22 +475,35 @@ export default function Reports() {
                   }}
                 />
               </div>
-              {allSources.map((s, i) => (
-                <Card key={i}>
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="font-medium text-ink">{s.source_name || 'Unknown'}</p>
-                      <p className="text-xs text-muted">{s._category}</p>
-                      <p className="text-sm text-muted">{s.job_count || 0} jobs</p>
-                    </div>
-                    <div className="text-right">
-                      <p className="font-bold text-blue">{formatCurrency(s.total_revenue || 0)}</p>
-                      {s.profit_allocation_pct != null && (
-                        <p className="text-xs text-muted">Allocation: {s.profit_allocation_pct}%</p>
-                      )}
-                    </div>
-                  </div>
-                </Card>
+              {/* Grouped like Android: Network Partners, Source Contacts, Ad Channels. */}
+              {[
+                ['Network Partners', sourceNetwork, 'text-green-700'],
+                ['Source Contacts', sourceExternal, 'text-blue'],
+                ['Ad Channels', sourceOwn, 'text-orange-700'],
+              ].filter(([, rows]) => (rows || []).length > 0).map(([title, rows, cls]) => (
+                <div key={title} className="space-y-2" data-testid="source-group">
+                  <p className={`text-xs font-semibold uppercase ${cls}`}>{title}</p>
+                  {(rows || []).map((s, i) => {
+                    const jobs = Number(s.job_count || 0);
+                    const avg = s.avg_ticket != null ? Number(s.avg_ticket) : (jobs > 0 ? Number(s.total_revenue || 0) / jobs : 0);
+                    return (
+                      <Card key={`${title}-${s.source_id || s.id || i}`}>
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="font-medium text-ink truncate">{s.source_name || 'Unknown'}</p>
+                            {Number(s.profit_allocation_pct) > 0 && (
+                              <p className="text-xs text-muted">{Number(s.profit_allocation_pct)}% allocation</p>
+                            )}
+                          </div>
+                          <div className="text-right flex-shrink-0">
+                            <p className="font-bold text-blue">{formatCurrency(s.total_revenue || 0)}</p>
+                            <p className="text-xs text-muted">{jobs} jobs · avg {formatCurrency(avg)}</p>
+                          </div>
+                        </div>
+                      </Card>
+                    );
+                  })}
+                </div>
               ))}
             </div>
           )
