@@ -283,7 +283,7 @@ Both surfaces: `GET /company` → the full `companies` row; map into the form. W
 - **fields:** legal name, business type (pick), EIN, industry (pick), website, street, suite, city, state, ZIP, contact first, last, job title, position (pick), email, phone.
 - **Save:** `PUT /texting-registration` `{ path:'standard', details }`; 400 names the bad field; 409 once it is with the carriers.
 - **Send for approval / Send again:** PUT then `POST /texting-registration/submit`. Sets status `ready` and shows the server's message. **Calls no Twilio.** Filing happens off-app (David's per-company OK + server switch). Both apps reload from the server after every action.
-- **side effect for texting:** once a company has a registration, its texts wait until status is `active` (server answers TEXTING_ACTIVATING); calls are unaffected. Companies with no registration behave as before.
+- **side effect for texting:** none while it is a draft or sent but not yet filed. Once UltimatePro has filed it with Twilio, the company's texts wait until status is `active` (server answers TEXTING_ACTIVATING); calls are unaffected.
 
 ### `company-profile.back`
 - **label:** Back
