@@ -46,7 +46,8 @@ test.describe('permissions build', () => {
     const job = jobs[0];
     const detail = await (await request.get(`${API_BASE}/jobs/${job.id}`, { headers: H })).json();
     await gotoApp(page, `/jobs/${job.id}`);
-    await expect(page.getByText(/Accepted by TEST Roster Offer|Offer sent to TEST Roster Offer|Rejected by TEST Roster Offer/)).toBeVisible();
+    // Any real offer state for that tech (the newest offer on this staging job can change between runs).
+    await expect(page.getByText(/(Accepted by|Offer sent to|Rejected by|Could not reach|No answer from|Offer to) TEST Roster Offer/)).toBeVisible();
     await page.screenshot({ path: `${SHOTS}/job-offer-line.png`, fullPage: true });
     const url = detail.job_link?.url;
     test.skip(!url, 'no active job link');
