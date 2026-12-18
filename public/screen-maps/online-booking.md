@@ -155,6 +155,7 @@ Both: `GET /settings/booking` → `SELECT * FROM booking_settings WHERE company_
 - **status:** OK _(FIXED 2026-06-07: web aligned to backend flat keys; re-checked 2026-12-04, OnlineBooking.jsx:49-51)_
 
 ### `online-booking.tech-reminder`
+- **MOVED 2026-12-18 (3, David: "It should be... on the technician profile or in notification"):** the "Remind the tech" line is gone from Online Booking; it lives on Settings > Notifications (see notifications.md). Online Booking Save no longer sends tech_reminder_minutes. History below:
 - **label:** Remind the tech (inside the Appointment Reminders card, shown whether customer reminders are on or off)
 - **choices:** Off (default), 15 min, 30 min, 1 hour, 2 hours before. Web = select (data-testid tech-reminder); Android = FilterChips.
 - **route_chain:** Save Settings -> `PUT /settings/booking` `{tech_reminder_minutes}`; 400 for any other value. Saving other settings keeps it.

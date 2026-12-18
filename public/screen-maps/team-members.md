@@ -89,6 +89,7 @@ Single source of truth: `backend/utils/permissions.js`. **9 sections** (`jobs, c
 - **status_note:** Phase 1 (2026-06-07): edit form seeds the grid from existing overrides ?? role template; saves the delta. Stored only; nothing enforces it yet.
 
 ### `team-members.reminder-channels`
+- **CURRENT 2026-12-18 (3):** the line reads "Reminder before each job: 30 min before, by Push, Email" (or "Off"), read-only, time from `GET /settings/tech-reminder`, with "Change the time in Settings > Notifications. Each person picks Push, Email or Text in their own Notifications." Same on Android. History below:
 - **label:** "Job reminders: Push, Email" line in the edit form (existing members only), read-only, with "Each person picks these in their own Notifications settings."
 - **source:** GET /api/users `reminder_channels` (the person's job_reminder channels). Web data-testid reminder-channels; Android TeamMemberFormDialog.
 - **parity:** MATCH (2026-12-18, staging).

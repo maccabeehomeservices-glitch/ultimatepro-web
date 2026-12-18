@@ -6,6 +6,8 @@ import { useGet, useMutation } from '../../hooks/useApi';
 import { Card, LoadingSpinner, EmptyState, Button, Modal, Input, Toggle } from '../../components/ui';
 import { useAuth } from '../../hooks/useAuth';
 import { useSnackbar } from '../../components/ui/Snackbar';
+import api from '../../lib/api';
+import { reminderLine } from '../../lib/techReminder';
 
 // Permissions build (David, 2026-12-13): a roster technician has no login. His screen sets how jobs
 // reach him (text, email, both), whether jobs need Accept/Reject first or go straight out
@@ -34,6 +36,8 @@ export default function RosterTechs() {
   const { showSnack } = useSnackbar();
   const { data, loading, refetch } = useGet('/roster-techs');
   const { mutate, loading: saving } = useMutation();
+  const [techMin, setTechMin] = useState(0);
+  useEffect(() => { api.get('/settings/tech-reminder').then(r => setTechMin(Number(r.data?.tech_reminder_minutes || 0))).catch(() => {}); }, []);
   const [modal, setModal] = useState(false);
   const [editItem, setEditItem] = useState(null);
   const [form, setForm] = useState(emptyForm());
@@ -174,6 +178,9 @@ export default function RosterTechs() {
                 <Button key={v} variant={form.notify_method === v ? 'primary' : 'outlined'} onClick={() => setForm(p => ({ ...p, notify_method: v }))}>{form.notify_method === v ? '✓ ' : ''}{l}</Button>
               ))}
             </div>
+            <p className="text-xs text-muted mt-1" data-testid="roster-reminder-line">
+              Reminder before each job: {reminderLine(techMin, ({ sms: 'Text', email: 'Email', both: 'Text and Email' })[form.notify_method || 'sms'])}. Change the time in Settings &gt; Notifications.
+            </p>
           </div>
           <div>
             <p className="text-[12px] font-medium text-muted mb-1">New jobs</p>

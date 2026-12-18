@@ -5,6 +5,8 @@ import { UpBack } from '../../components/ui/icons';
 import { Card } from '../../components/ui';
 import { useSnackbar } from '../../components/ui/Snackbar';
 import PushOnThisDevice from '../../components/PushOnThisDevice';
+import { useAuth } from '../../hooks/useAuth';
+import { TECH_REMINDER_OPTIONS } from '../../lib/techReminder';
 
 const CACHE_KEY = 'up_notification_channels';
 const CHANNELS = [
@@ -25,6 +27,10 @@ export default function Notifications() {
   const { showSnack } = useSnackbar();
   const [data, setData] = useState(loadCache);
   const [saving, setSaving] = useState('');
+  const { can } = useAuth();
+  const canCompany = can('team_settings', 'full');
+  const [techMin, setTechMin] = useState(null);       // null = not loaded (or no access)
+  const [techSaving, setTechSaving] = useState(false);
 
   function keep(d) {
     setData(d);
@@ -33,7 +39,23 @@ export default function Notifications() {
 
   useEffect(() => {
     api.get('/settings/notifications').then(r => { if (r.data?.channels) keep(r.data); }).catch(() => {});
-  }, []);
+    if (canCompany) {
+      api.get('/settings/tech-reminder').then(r => setTechMin(Number(r.data?.tech_reminder_minutes || 0))).catch(() => {});
+    }
+  }, [canCompany]);
+
+  async function setTechReminder(m) {
+    setTechSaving(true);
+    try {
+      const r = await api.put('/settings/tech-reminder', { tech_reminder_minutes: m });
+      setTechMin(Number(r.data?.tech_reminder_minutes || 0));
+      showSnack('Saved', 'success');
+    } catch (err) {
+      showSnack(err?.response?.data?.error || 'Failed to save', 'error');
+    } finally {
+      setTechSaving(false);
+    }
+  }
 
   async function setChannel(type, channel, value) {
     if (!data) return;
@@ -70,6 +92,23 @@ export default function Notifications() {
       </div>
 
       <PushOnThisDevice />
+
+      {canCompany && techMin !== null && (
+        <div data-testid="tech-reminder-card"><Card className="mb-4">
+          <p className="font-semibold text-ink">Remind the tech before each job</p>
+          <div className="flex flex-wrap gap-2 mt-3">
+            {TECH_REMINDER_OPTIONS.map(o => (
+              <button key={o.value} type="button" disabled={techSaving}
+                aria-pressed={techMin === o.value}
+                onClick={() => techMin !== o.value && setTechReminder(o.value)}
+                className={`min-h-[44px] px-4 rounded-full border text-sm font-medium ${techMin === o.value ? 'bg-blue text-white border-blue' : 'bg-card text-ink border-hairline'}`}>
+                {o.label}
+              </button>
+            ))}
+          </div>
+          <p className="text-xs text-muted mt-2">One time for the whole company. Techs with the app get it the way they get new jobs (Push, Email, Text below). Roster techs get it by their Send jobs by setting.</p>
+        </Card></div>
+      )}
 
       {!data ? (
         <p className="text-sm text-muted">Loading...</p>

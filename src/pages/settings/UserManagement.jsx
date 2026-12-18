@@ -7,6 +7,7 @@ import { useAuth } from '../../hooks/useAuth'
 import PermissionPackage, { resolvePackage, diffPackage } from '../../components/PermissionPackage'
 import { PayFields, payFormFrom, payPayload } from '../../components/TechPaySettingsModal'
 import { payrollApi } from '../../lib/api'
+import { reminderLine } from '../../lib/techReminder'
 
 // Permissions build (David, 2026-12-13): Add opens a role list; picking a role opens that role's
 // setup screen with its package pre-filled (summary per section, tap to adjust), pay, map color,
@@ -32,6 +33,7 @@ export default function UserManagement() {
   const [showForm, setShowForm] = useState(false)
   const [mode, setMode] = useState('person')          // person | newrole
   const [editingUser, setEditingUser] = useState(null)
+  const [techMin, setTechMin] = useState(0)
   const [showDelete, setShowDelete] = useState(null)
   const [saving, setSaving] = useState(false)
   const [snack, setSnack] = useState(null)
@@ -54,7 +56,7 @@ export default function UserManagement() {
   async function fetchSchema() {
     try { setSchema((await usersApi.getPermissionSchema()).data) } catch { }
   }
-  useEffect(() => { fetchUsers(); fetchSchema() }, [])
+  useEffect(() => { fetchUsers(); fetchSchema(); api.get('/settings/tech-reminder').then(r => setTechMin(Number(r.data?.tech_reminder_minutes || 0))).catch(() => {}) }, [])
 
   function roleLabel(u) {
     if (u.role === 'owner') return labels.owner
@@ -468,9 +470,9 @@ export default function UserManagement() {
               </div>}
               {editingUser && editingUser.reminder_channels && (
                 <div data-testid="reminder-channels" className="text-sm text-ink">
-                  <span className="font-semibold">Job reminders: </span>
-                  {['push', 'email', 'text'].filter(k => editingUser.reminder_channels[k]).map(k => k === 'push' ? 'Push' : k === 'email' ? 'Email' : 'Text').join(', ') || 'Off'}
-                  <p className="text-xs text-muted mt-0.5">Each person picks these in their own Notifications settings.</p>
+                  <span className="font-semibold">Reminder before each job: </span>
+                  {reminderLine(techMin, ['push', 'email', 'text'].filter(k => editingUser.reminder_channels[k]).map(k => k === 'push' ? 'Push' : k === 'email' ? 'Email' : 'Text').join(', '))}
+                  <p className="text-xs text-muted mt-0.5">Change the time in Settings &gt; Notifications. Each person picks Push, Email or Text in their own Notifications.</p>
                 </div>
               )}
               <div>
