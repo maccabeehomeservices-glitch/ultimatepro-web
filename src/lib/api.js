@@ -1049,6 +1049,13 @@ export const companyApi = {
     api.delete('/provisioning/phone/select'),
   getPhoneUsage: () =>
     api.get('/provisioning/phone/usage'),
+  // Texting registration (David 2026-12-18): saves + sends details only; UltimatePro files with Twilio.
+  getTextingRegistration: () =>
+    api.get('/texting-registration'),
+  saveTextingRegistration: (details) =>
+    api.put('/texting-registration', { path: 'standard', details }),
+  submitTextingRegistration: () =>
+    api.post('/texting-registration/submit'),
 };
 
 // ─── NOTIFICATIONS ───────────────────────────────────────────────────────────

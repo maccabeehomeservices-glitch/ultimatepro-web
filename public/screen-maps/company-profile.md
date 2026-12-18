@@ -277,6 +277,14 @@ Both surfaces: `GET /company` → the full `companies` row; map into the form. W
 - **parity:** MATCH (P3.5, Android added 2026-07-14). Android: `loadPhone()` chains `loadPhoneUsage()` (`GET /provisioning/phone/usage`) when `status==='active'`; the usage line is best-effort (silently omitted on error).
 - **status:** OK
 - **status_note:** n/a
+### `company-profile.texting-registration`
+- **visibility:** web + android, a "TEXTING REGISTRATION" block right after PHONE NUMBER (web component `TextingRegistration.jsx`; Android `TextingRegistrationSection.kt` with its own `TextingRegistrationViewModel`). Status line "Texting: {status_text}" for everyone; the form and buttons only for `team_settings:full` and only while `editable` (draft / ready / needs_attention).
+- **load:** `GET /texting-registration` returns `{ status, status_text, path, details, last_error, editable, options: { business_types, industries, positions } }`. EIN comes back masked `XX-XXX1234`; sending the masked value back keeps the stored one.
+- **fields:** legal name, business type (pick), EIN, industry (pick), website, street, suite, city, state, ZIP, contact first, last, job title, position (pick), email, phone.
+- **Save:** `PUT /texting-registration` `{ path:'standard', details }`; 400 names the bad field; 409 once it is with the carriers.
+- **Send for approval / Send again:** PUT then `POST /texting-registration/submit`. Sets status `ready` and shows the server's message. **Calls no Twilio.** Filing happens off-app (David's per-company OK + server switch). Both apps reload from the server after every action.
+- **side effect for texting:** once a company has a registration, its texts wait until status is `active` (server answers TEXTING_ACTIVATING); calls are unaffected. Companies with no registration behave as before.
+
 ### `company-profile.back`
 - **label:** Back
 - **section:** nav

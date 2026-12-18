@@ -3,6 +3,7 @@ import { companyApi } from '../../lib/api'
 import { useNavigate } from 'react-router-dom'
 import { Button } from '../../components/ui'
 import { useAuth } from '../../hooks/useAuth'
+import TextingRegistration from './TextingRegistration'
 
 // P3.10 — friendly text for each availability-check `reason` the API can return.
 const ALIAS_REASON_TEXT = {
@@ -724,6 +725,9 @@ export default function CompanyProfile() {
             </div>
           )}
         </div>
+
+        {/* Texting registration (David 2026-12-18) */}
+        <TextingRegistration />
 
         <div>
           <label className="block text-xs font-semibold text-blue uppercase tracking-wider mb-1">WEBSITE</label>
