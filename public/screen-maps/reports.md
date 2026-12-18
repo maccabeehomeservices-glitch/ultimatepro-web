@@ -255,3 +255,4 @@
 - Revenue tab (and its export) shows only with "Financial reports" (`/reports/revenue` refuses without it); the screen opens on the first tab the person can see. Android: Revenue card hidden the same way.
 - Timesheets report (`GET /timesheets/report`, its PDF/CSV) now follows reports View per person; it was owner/admin/manager role only, so a dispatcher saw the tab and got "Access denied". Backend 43d13fd.
 - Android parity for every item above: android 915bb4f (ExportChoiceButton: Download PDF / Download CSV, saved to Downloads with the right type). VERIFIED on emulator: TEST tech (own Home, My Truck only, Call Log + Messages only, My Pay, no exports, no Leads) and TEST dispatcher (Leads, CSR Stats/Numbers/Live Queue, Jobs export PDF = real %PDF file).
+- Android f60c976: Top Technicians export shows only with accounting View, Job Sources export only with See source rates (server rules).
