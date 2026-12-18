@@ -29,7 +29,10 @@ export default function Inventory() {
   const { showSnack } = useSnackbar();
   const { user, can, canDo } = useAuth();
   const tabs = tabList.filter(t => canDo(t.toggle));
-  const manager = can('pricebook', 'full');
+  // David 2026-12-18: turning inventory on = "change warehouse"; managing trucks = "change other techs' trucks"
+  // (both were price book Full, which a tech with "Can edit price book" also has).
+  const manager = canDo('inv_warehouse_edit');
+  const fleetManager = canDo('inv_trucks_edit');
   const [activeTab, setActiveTab] = useState(tabs[0]?.id || 'my_truck');
 
   const [settings, setSettings] = useState(null);
@@ -134,7 +137,7 @@ export default function Inventory() {
               />
             )}
             {activeTab === 'trucks' && (
-              <TrucksTab trucks={trucks} loading={trucksLoading} reload={loadTrucks} canManage={manager} />
+              <TrucksTab trucks={trucks} loading={trucksLoading} reload={loadTrucks} canManage={fleetManager} />
             )}
             {activeTab === 'my_truck' && <MyTruckTab userId={user?.id} enabled={enabled} />}
           </div>

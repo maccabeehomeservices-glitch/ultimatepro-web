@@ -5,6 +5,7 @@ import { Button, Card, LoadingSpinner, StepperInput } from '../../components/ui'
 import { useSnackbar } from '../../components/ui/Snackbar';
 import { inventoryExtraApi, invErrorMessage, asArray, num } from '../../lib/api-inventory-extra';
 import { RestockStatusBadge } from './RestockRequests';
+import { useAuth } from '../../hooks/useAuth';
 
 // Mirrors Android RestockRequestDetailScreen (Route.RESTOCK_DETAIL = inventory/restock-requests/{requestId}).
 // There is no GET-by-id route, so (like Android) the full list is loaded and the request is found by id.
@@ -19,6 +20,8 @@ export default function RestockRequestDetail() {
   const [loading, setLoading] = useState(true);
   const [qtys, setQtys] = useState({});
   const [fulfilling, setFulfilling] = useState(false);
+  const { canDo } = useAuth();
+  const canFulfill = canDo('inv_warehouse_edit');
 
   useEffect(() => {
     let alive = true;
@@ -117,7 +120,8 @@ export default function RestockRequestDetail() {
             )}
           </Card>
 
-          {pending && (
+          {/* David 2026-12-18: fulfilling takes warehouse stock = "change warehouse" (server enforced). */}
+          {pending && canFulfill && (
             <Button className="w-full" loading={fulfilling} onClick={fulfill}>Fulfill Request</Button>
           )}
         </div>
