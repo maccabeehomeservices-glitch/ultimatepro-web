@@ -286,7 +286,8 @@ Both surfaces: `GET /company` → the full `companies` row; map into the form. W
 - **Send the YES text again:** sole owner only, after the brand is approved: `POST /texting-registration/resend-otp`.
 - **On your bill:** charges recorded when Twilio bills (brand, carrier review, monthly line fee). Ledger only; nothing collects them yet.
 - **side effect for texting:** none until filed. Once filed, the company's texts wait until `active` (TEXTING_ACTIVATING); calls unaffected.
-- **tests:** contract `texting_registration_1218` (15, Twilio faked).
+- **cost follows the toggle:** the load also returns `cost_by_path { standard, sole_prop }`; the screen shows the price for the toggle's current position before Save.
+- **tests:** contract `texting_registration_1218` (17, Twilio faked; includes one filing run at a time).
 
 ### `company-profile.back`
 - **label:** Back

@@ -291,4 +291,4 @@
 - **visibility:** web `components/SmsConsentCard.jsx` (after the Billing Agreement card); Android `ui/customers/SmsConsentRow.kt` (after BillingAgreementCard). Shown only when `GET /customers/:id/sms-consent` returns `available:true`.
 - **shows:** per phone the newest record: "Agreed to texts" / "Opted out", how (Verbal, Written, Online booking form, Text reply, Other), by whom, date, note. "Not recorded yet" when none.
 - **Record consent / Record opt-out:** dialog (web Modal, Android AlertDialog) with How + optional note, `POST /customers/:id/sms-consent { status, method, note }` (201; 404 while the switch is off; text_reply refused, those come from inbound STOP/START by themselves).
-- **automatic:** inbound STOP words record revoked; START/YES record granted only after a STOP. Online booking records online_booking when the customer ticks the texting box.
+- **automatic (only while switched on):** inbound STOP words record revoked; START/YES record granted only after a STOP. Online booking records online_booking when the customer ticks the texting box.
