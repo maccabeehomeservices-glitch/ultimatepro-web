@@ -74,7 +74,7 @@ export default function TextingRegistration() {
     }
   }
 
-  if (!reg) return null
+  if (!reg || !reg.available) return null   // on hold until UltimatePro's Twilio ISV approval (server switch)
   const status = reg.status || 'draft'
   const editable = reg.editable !== false
   const opts = reg.options || {}

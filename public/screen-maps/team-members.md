@@ -88,6 +88,11 @@ Single source of truth: `backend/utils/permissions.js`. **9 sections** (`jobs, c
 - **qa:** QA#95 (OPEN, 2026-12-04): Android sends `permissions: null` to reset (TeamMembersScreen.kt:137,157) but Gson drops nulls (NetworkClient.kt:47), so COALESCE keeps old overrides (users.js:129). Web's null is stored as JSON null and resets. Std: web.
 - **status_note:** Phase 1 (2026-06-07): edit form seeds the grid from existing overrides ?? role template; saves the delta. Stored only; nothing enforces it yet.
 
+### `team-members.reminder-channels`
+- **label:** "Job reminders: Push, Email" line in the edit form (existing members only), read-only, with "Each person picks these in their own Notifications settings."
+- **source:** GET /api/users `reminder_channels` (the person's job_reminder channels). Web data-testid reminder-channels; Android TeamMemberFormDialog.
+- **parity:** MATCH (2026-12-18, staging).
+
 ### `team-members.permissions-grid`
 - **label:** Permission grid (9 sections × None/View/Edit-self/Full)
 - **section:** write

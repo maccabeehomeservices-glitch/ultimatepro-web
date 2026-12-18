@@ -9,6 +9,11 @@ test.use({ storageState: ownerState });
 test('texting registration: status, fields and pickers render; Save stores and reloads', async ({ page }) => {
   await gotoApp(page, '/settings/company');
   const box = page.getByTestId('texting-registration');
+  // Hidden until the server switch TEXTING_REGISTRATION=on (David 2026-12-18: build on hold).
+  if (!(await box.count())) {
+    await page.waitForTimeout(1500);
+    test.skip(!(await box.count()), 'texting registration is switched off on this server');
+  }
   await box.scrollIntoViewIfNeeded();
   await expect(box.getByText('TEXTING REGISTRATION')).toBeVisible();
   await expect(box.getByText(/^Texting: /)).toBeVisible();

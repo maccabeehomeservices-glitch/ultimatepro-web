@@ -466,6 +466,13 @@ export default function UserManagement() {
                     value={form.hourly_rate} onChange={e => setForm(p => ({ ...p, hourly_rate: e.target.value }))} placeholder="0" />
                 </div>
               </div>}
+              {editingUser && editingUser.reminder_channels && (
+                <div data-testid="reminder-channels" className="text-sm text-ink">
+                  <span className="font-semibold">Job reminders: </span>
+                  {['push', 'email', 'text'].filter(k => editingUser.reminder_channels[k]).map(k => k === 'push' ? 'Push' : k === 'email' ? 'Email' : 'Text').join(', ') || 'Off'}
+                  <p className="text-xs text-muted mt-0.5">Each person picks these in their own Notifications settings.</p>
+                </div>
+              )}
               <div>
                 <label className="block text-xs font-semibold text-ink mb-1">Map color</label>
                 <div className="flex flex-wrap gap-2">

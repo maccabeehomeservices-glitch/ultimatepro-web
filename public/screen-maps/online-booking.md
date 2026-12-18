@@ -153,6 +153,14 @@ Both: `GET /settings/booking` → `SELECT * FROM booking_settings WHERE company_
 - **failure_modes:** **web sends a nested `appointment_reminders` object; backend reads flat `reminder_enabled`/`reminder_hours_before`/`reminder_method`** → all three ignored.
 - **parity:** DIVERGENT, Android sends flat keys; web's nested object is a no-op.
 - **status:** OK _(FIXED 2026-06-07: web aligned to backend flat keys; re-checked 2026-12-04, OnlineBooking.jsx:49-51)_
+
+### `online-booking.tech-reminder`
+- **label:** Remind the tech (inside the Appointment Reminders card, shown whether customer reminders are on or off)
+- **choices:** Off (default), 15 min, 30 min, 1 hour, 2 hours before. Web = select (data-testid tech-reminder); Android = FilterChips.
+- **route_chain:** Save Settings -> `PUT /settings/booking` `{tech_reminder_minutes}`; 400 for any other value. Saving other settings keeps it.
+- **side_effects:** cron every 5 min (utils/tech-reminders.js) sends one reminder per job start time + tech: app tech by their job_reminder channels (default = their job_assigned choice), roster tech by Send jobs by with the job link.
+- **parity:** MATCH (2026-12-18, staging).
+- **status:** BUILT 2026-12-18 staging, waits for the push.
 - **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#1 fixed in code 2026-12-04 (not yet deployed): joby.js skips negative-delay rules at the trigger, so only the cron sends the reminder; not tested: needs deploy. _Pre-fix note:_ Nested-vs-flat shape mismatch; web reminder config never saved. **Cross-ref QA#1 (2026-12-04, OPEN):** these settings drive the cron job reminder (cron.js:142-238). With the default Ailot 24h rule firing at assignment, customers get two reminders per job. Tracked on the automation page.
 
 ### `online-booking.followup-reminders`

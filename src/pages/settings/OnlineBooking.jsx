@@ -6,6 +6,15 @@ import api from '../../lib/api';
 import { Card, LoadingSpinner, Button, Input, Toggle, Select } from '../../components/ui';
 import { useSnackbar } from '../../components/ui/Snackbar';
 
+// David 2026-12-18: "Remind the tech" (0 = Off). Mirrors Android OnlineBookingSettingsScreen.
+const TECH_REMINDER_OPTIONS = [
+  { value: 0, label: 'Off' },
+  { value: 15, label: '15 min before' },
+  { value: 30, label: '30 min before' },
+  { value: 60, label: '1 hour before' },
+  { value: 120, label: '2 hours before' },
+];
+
 const METHOD_OPTIONS = [
   { value: 'email', label: 'Email' },
   { value: 'sms', label: 'SMS' },
@@ -54,6 +63,7 @@ export default function OnlineBooking() {
     followup_repeat_every: 3,
     followup_max_reminders: 3,
     followup_method: 'email',
+    tech_reminder_minutes: 0,
   });
   const [newZip, setNewZip] = useState('');
   const [newRadius, setNewRadius] = useState(25);
@@ -318,6 +328,15 @@ export default function OnlineBooking() {
               <Select label="Method" value={settings.reminder_method || 'both'} onChange={e => set('reminder_method', e.target.value)} options={METHOD_OPTIONS} />
             </div>
           )}
+          {/* Separate from the customer reminder: works with it on or off. */}
+          <div className="mt-4 pt-4 border-t border-hairline" data-testid="tech-reminder">
+            <Select label="Remind the tech" value={String(settings.tech_reminder_minutes ?? 0)}
+              onChange={e => set('tech_reminder_minutes', Number(e.target.value))}
+              options={TECH_REMINDER_OPTIONS.map(o => ({ value: String(o.value), label: o.label }))} />
+            <p className="text-xs text-muted mt-1">
+              Techs with the app get it the way they get new jobs (their Push, Email, Text choice). Roster techs get it by their "Send jobs by" setting.
+            </p>
+          </div>
         </Card>
 
         {/* Follow-up Reminders */}
