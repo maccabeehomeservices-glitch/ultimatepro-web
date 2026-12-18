@@ -61,7 +61,7 @@ export default function TextingRegistration() {
   // Save; when send, also hand it to UltimatePro. Always reloads from the server after.
   async function save(send) {
     setBusy(true); setNote(null)
-    const body = Object.fromEntries(FIELDS.map(f => [f.key, (fields[f.key] || '').trim()]).filter(([, v]) => v))
+    const body = Object.fromEntries(FIELDS.map(f => [f.key, (fields[f.key] || '').trim()]))   // blanks sent too, so a field can be cleared
     try {
       await companyApi.saveTextingRegistration(body)
       if (!send) { await load({ msg: 'Saved' }); return }
