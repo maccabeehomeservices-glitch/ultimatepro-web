@@ -171,7 +171,7 @@ export default function PayrollOverviewTab({ summary, canWrite, onBonus, onDeduc
 
   return (
     <div className="space-y-3">
-      <Card metric>
+      {!summary?.own_only && (<Card metric>
         <p className="font-bold text-ink mb-3">Company Overview</p>
         <div className="grid grid-cols-3 gap-2">
           <FinStat label="Total Sales" value={money(totals.total_sales)} color={COLORS.blue} />
@@ -185,11 +185,11 @@ export default function PayrollOverviewTab({ summary, canWrite, onBonus, onDeduc
           <FinStat label="Company Profit" value={money(totals.total_company_profit)} color={COLORS.green} />
           <FinStat label="Jobs" value={String(num(totals.total_jobs))} color={COLORS.slate} />
         </div>
-      </Card>
+      </Card>)}
 
-      {balances && <BalancesCard data={balances} />}
+      {balances && !summary?.own_only && <BalancesCard data={balances} />}
 
-      <p className="font-bold text-ink pt-1">Technician Payroll</p>
+      <p className="font-bold text-ink pt-1">{summary?.own_only ? 'My Pay' : 'Technician Payroll'}</p>
 
       {techs.length === 0 ? (
         <EmptyState icon={Briefcase} title="No completed jobs in this period" />

@@ -136,3 +136,7 @@
 ## 2026-12-11 batch (G7)
 - **QA#118 FIXED:** preferences stored per user on the server (users.notification_prefs, migration 0049); GET/PUT /settings/notifications are real (missing keys = on; PUT changes only keys sent). Web loads/saves there (localStorage only a cache); Android pulls them into its local store on Settings open (the push service filters with it) and saves each switch to the server. VERIFIED: Partner Jobs off by API showed off on Android; switching it on from Android saved true on the server.
 - **QA#114 FIXED:** Android feed has a delete per item (DELETE /notifications/:id, VERIFIED: top item JOB-00028 removed) and every card is tappable so no-link items can be marked read; web opens customer links; web Dashboard clock-out asks "Clock out now?" like Android.
+
+## 2026-12-17 technician permissions (David: "what he can SEE, what he can EDIT, what he can EXPORT, each on or off")
+- Every switch is per person, set by the owner on the profile (Team Members, permission package). Defaults: team technician = own data only (Can create new jobs, Inventory: see/change own truck ON; everything else OFF). Dispatcher and Billing get the company-wide switches that fit them; owner/admin/manager get all. The server enforces every one; screens hide what it refuses.
+- Without "All job alerts" a person gets company alerts (new job, status, estimate signed, booking, partner job) only for jobs assigned to him. Applied when the alert is created (`notifyCompany`) and when the list / unread count is read (older rows too). Delete removes only his own rows.

@@ -2,12 +2,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { format } from 'date-fns';
 import { CheckCircle, Receipt, Calculator } from 'lucide-react';
-import { UpRefresh, UpExport } from '../components/ui/icons';
+import { UpRefresh } from '../components/ui/icons';
 import { Card, LoadingSpinner, Button, Modal, Select, Tabs, Input } from '../components/ui';
 import { reportsApi, payrollApi } from '../lib/api';
 import { payrollExtraApi, buildPeriodParams } from '../lib/api-payroll-extra';
 import { useSnackbar } from '../components/ui/Snackbar';
 import { useAuth } from '../hooks/useAuth';
+import ExportChoice from '../components/ExportChoice';
 import TechPaySettingsModal from '../components/TechPaySettingsModal';
 import PayrollOverviewTab from './payroll/PayrollOverviewTab';
 import PayrollJobReportTab from './payroll/PayrollJobReportTab';
@@ -117,12 +118,12 @@ export default function Payroll() {
     } finally { setMarking(false); }
   }
 
-  async function handleExport() {
+  async function handleExport(fmt = 'csv') {
     if (!rangeFrom || !rangeTo) return;
     try {
       setExporting(true);
-      const res = await reportsApi.exportEarnings(rangeFrom, rangeTo);
-      downloadBlob(res.data, `payroll-${rangeFrom}-to-${rangeTo}.csv`);
+      const res = await reportsApi.exportEarnings(rangeFrom, rangeTo, undefined, fmt);
+      downloadBlob(res.data, `payroll-${rangeFrom}-to-${rangeTo}.${fmt}`);
       showSnack('Report downloaded!', 'success');
     } catch { showSnack('Export failed', 'error'); }
     finally { setExporting(false); }
@@ -163,9 +164,7 @@ export default function Payroll() {
           <Button variant="outlined" onClick={refresh} aria-label="Refresh">
             <UpRefresh size={16} /> Refresh
           </Button>
-          <Button variant="outlined" onClick={handleExport} loading={exporting} disabled={!rangeFrom || !rangeTo}>
-            {!exporting && <UpExport size={16} />} {exporting ? 'Exporting...' : 'Export CSV'}
-          </Button>
+          {rangeFrom && rangeTo && <ExportChoice onExport={handleExport} busy={exporting} />}
         </div>
       </div>
 

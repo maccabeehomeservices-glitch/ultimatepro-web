@@ -194,3 +194,7 @@ Both surfaces: `GET /sms/conversations/:id/messages` with the `conversation_id` 
 - One inbound handler (backend utils/sms-inbound.js) for both Twilio URLs (/api/phone/sms-inbound, used by production, and /api/sms/incoming): company by the number texted; customer by the last 10 digits of phone or phone2; the reply is linked to the customer's latest job (any status but deleted); saved to the thread; socket new_sms; office alert "customer_text" (in-app row + each person's push / email / text choice); lead intake for job-source leads.
 - Reply send (`POST /sms/conversations/:id/send`): from the company's own number; optional job_id tags the text to a job. Android thread: a failed send now shows the reason (toast) instead of doing nothing.
 - tested: mocked contract tests (sms_inbound_one_handler, 4). No live inbound posted (rule: no fake webhooks).
+
+## 2026-12-17 technician permissions (David: "what he can SEE, what he can EDIT, what he can EXPORT, each on or off")
+- Every switch is per person, set by the owner on the profile (Team Members, permission package). Defaults: team technician = own data only (Can create new jobs, Inventory: see/change own truck ON; everything else OFF). Dispatcher and Billing get the company-wide switches that fit them; owner/admin/manager get all. The server enforces every one; screens hide what it refuses.
+- A thread opens only if it has messages on one of his jobs (404 otherwise) unless he has "All messages".

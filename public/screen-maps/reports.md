@@ -247,3 +247,8 @@
 ## 2026-12-16 David's split rule (staging: backend 455bb3b, web ab313c5, Android c6aacd4)
 - Source statement: "Your Parts/Fees" (source_parts = parts_source + fees_source) on screen, HTML and PDF; closing message "Your parts and card fees (we pay you back)". Web SourceReport: "their parts / card fees back".
 - Tech / roster balance: parts and card fees they paid are paid back (reimbursement_amount).
+
+## 2026-12-17 technician permissions (David: "what he can SEE, what he can EDIT, what he can EXPORT, each on or off")
+- Every switch is per person, set by the owner on the profile (Team Members, permission package). Defaults: team technician = own data only (Can create new jobs, Inventory: see/change own truck ON; everything else OFF). Dispatcher and Billing get the company-wide switches that fit them; owner/admin/manager get all. The server enforces every one; screens hide what it refuses.
+- Every export (Revenue, Sources, Partner, Timesheets, and the tech / roster / source / self report menus) offers Download PDF or Download CSV and shows only with "Export (PDF / CSV)". Server: the export routes and `format=pdf|csv|html` return 403 without it; PDFs are built from the same rows as the CSV (`utils/table-export.js`).
+- Leads nav item shows only for people who see all jobs (`GET /leads` and `/bookings` return empty otherwise).

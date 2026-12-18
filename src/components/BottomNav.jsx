@@ -30,7 +30,7 @@ const mainItems = [
 // section-gated items mirror the Sidebar (P2.1h): hide from users the backend would 403.
 const moreItems = [
   { to: '/phone', icon: UpPhone, label: 'Phone' },
-  { to: '/leads', icon: ClipboardList, label: 'Leads' },
+  { to: '/leads', icon: ClipboardList, label: 'Leads', allJobs: true },
   { to: '/calendar', icon: UpCalendar, label: 'Calendar' },
   { to: '/estimates', icon: UpEstimate, label: 'Estimates' },
   { to: '/invoices', icon: Receipt, label: 'Invoices' },
@@ -45,12 +45,12 @@ const moreItems = [
 ];
 
 export default function BottomNav() {
-  const { can, canPartners, logout } = useAuth();
+  const { can, canPartners, seesAllJobs, logout } = useAuth();
   const [showMore, setShowMore] = useState(false);
   // David 2026-12-14: phones had no way to sign out (only the desktop sidebar had it). Same as
   // Android: More, Sign Out (red), then "Sign Out?" to confirm.
   const [askSignOut, setAskSignOut] = useState(false);
-  const visibleMoreItems = moreItems.filter(item => (item.partners ? canPartners() : (!item.section || can(item.section, 'view'))));
+  const visibleMoreItems = moreItems.filter(item => (item.partners ? canPartners() : item.allJobs ? seesAllJobs() : (!item.section || can(item.section, 'view'))));
   const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
@@ -68,7 +68,7 @@ export default function BottomNav() {
       {showMore && (
         <div className="fixed inset-0 z-40">
           <div className="absolute inset-0 bg-black/40" onClick={() => setShowMore(false)} />
-          <div className="absolute bottom-[56px] left-0 right-0 bg-card rounded-t-2xl shadow-xl p-4 pb-6 z-50">
+          <div style={{ bottom: 'calc(56px + env(safe-area-inset-bottom, 0px))' }} className="absolute left-0 right-0 bg-card rounded-t-2xl shadow-xl p-4 pb-6 z-50">
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-semibold text-ink">More</h3>
               <button
@@ -117,7 +117,10 @@ export default function BottomNav() {
       )}
 
       {/* Bottom nav bar */}
-      <div className="fixed bottom-0 left-0 right-0 h-[56px] bg-card border-t border-hairline flex items-center z-30 md:hidden" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+      {/* David 2026-12-17 (Fold7, DuckDuckGo): labels were cut off. The bar was a fixed 56px with the
+          gesture-bar inset as padding INSIDE it, so the inset ate the label row. The bar now grows by
+          the inset and the 56px row stays whole. */}
+      <div className="fixed bottom-0 left-0 right-0 bg-card border-t border-hairline flex items-stretch z-30 md:hidden" style={{ height: 'calc(56px + env(safe-area-inset-bottom, 0px))', paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}>
         {mainItems.map(({ to, icon: Icon, label }) => (
           <NavLink
             key={to}
@@ -129,7 +132,7 @@ export default function BottomNav() {
             }
           >
             <Icon size={22} />
-            <span className="text-[10px] font-medium">{label}</span>
+            <span className="text-[10px] leading-[14px] font-medium whitespace-nowrap">{label}</span>
           </NavLink>
         ))}
         <NavLink
@@ -148,14 +151,14 @@ export default function BottomNav() {
               </span>
             )}
           </div>
-          <span className="text-[10px] font-medium">Alerts</span>
+          <span className="text-[10px] leading-[14px] font-medium whitespace-nowrap">Alerts</span>
         </NavLink>
         <button
           onClick={() => setShowMore(!showMore)}
           className={`flex-1 flex flex-col items-center justify-center gap-0.5 h-full text-center transition-colors ${showMore ? 'text-blue' : 'text-muted'}`}
         >
           <UpMore size={22} />
-          <span className="text-[10px] font-medium">More</span>
+          <span className="text-[10px] leading-[14px] font-medium whitespace-nowrap">More</span>
         </button>
       </div>
     </>

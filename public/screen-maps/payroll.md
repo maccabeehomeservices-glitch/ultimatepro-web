@@ -323,3 +323,8 @@
 - PDF: empty payment and source columns are left out; long names wrap.
 - By Ad Channel is now "By Ad Channel / Job Source" (backend 7b478c1): a job with no ad channel that came from a job source counts under the source name, not "Direct". Staging Nov-Dec: TEST Lead Source 8, TEST Markup Source 1, TEST Source (Claude compare) 6, Direct 59 (74 jobs, same total).
 - Tech and roster statements: the Fees column falls back to the closing's card fee for jobs closed before the money batch (showed $0).
+
+## 2026-12-17 technician permissions (David: "what he can SEE, what he can EDIT, what he can EXPORT, each on or off")
+- Every switch is per person, set by the owner on the profile (Team Members, permission package). Defaults: team technician = own data only (Can create new jobs, Inventory: see/change own truck ON; everything else OFF). Dispatcher and Billing get the company-wide switches that fit them; owner/admin/manager get all. The server enforces every one; screens hide what it refuses.
+- Own-only (accounting Own): no Company Overview card, no balances card; the list is titled "My Pay". Reimbursements: his own.
+- Export is now a PDF or CSV choice, shown only with "Export (PDF / CSV)".

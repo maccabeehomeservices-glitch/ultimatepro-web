@@ -175,3 +175,7 @@ Both surfaces load two feeds: **jobs** `GET /jobs?status=scheduled,en_route,in_p
 
 ## 2026-12-11 batch (G3)
 - **QA#115 FIXED (web):** job pin shows the customer name; Techs (N) counts only techs with a ping in the last 5 minutes; refresh every 15 s like Android. VERIFIED: Techs (0) with no tech online. Tech pin now has View Job when the tech has a current job (Open tech from pin).
+
+## 2026-12-17 technician permissions (David: "what he can SEE, what he can EDIT, what he can EXPORT, each on or off")
+- Every switch is per person, set by the owner on the profile (Team Members, permission package). Defaults: team technician = own data only (Can create new jobs, Inventory: see/change own truck ON; everything else OFF). Dispatcher and Billing get the company-wide switches that fit them; owner/admin/manager get all. The server enforces every one; screens hide what it refuses.
+- `GET /gps/live` and `/gps/history/:id` return only himself without "See all jobs"; the socket joins the company room only for people who see all jobs.

@@ -217,3 +217,7 @@ Single source of truth: `backend/utils/permissions.js`. **9 sections** (`jobs, c
 - **roster techs:** already one screen (Roster Technicians edit: commission, CC fee, tax in the split, how jobs reach him, auto-accept, link extras, color). No change.
 - **tested 2026-12-15 staging:** untouched Save changes nothing (user + pay compared before/after, web and Android); pay type change saves on both apps; admin sees Pay setup, technician does not.
 - Owner's own profile also shows Pay setup (2026-12-15 follow-up).
+
+## 2026-12-17 technician permissions (David: "what he can SEE, what he can EDIT, what he can EXPORT, each on or off")
+- Every switch is per person, set by the owner on the profile (Team Members, permission package). Defaults: team technician = own data only (Can create new jobs, Inventory: see/change own truck ON; everything else OFF). Dispatcher and Billing get the company-wide switches that fit them; owner/admin/manager get all. The server enforces every one; screens hide what it refuses.
+- New switches in the permission package (schema driven, both platforms): Jobs: Can create new jobs, See all jobs, All job alerts. Customers: All messages. Price book: Inventory see/change own truck, warehouse, other techs' trucks. Reports: Company numbers on Home, Export (PDF / CSV). `GET /users/technicians` no longer sends pay rates unless accounting Full or team settings.

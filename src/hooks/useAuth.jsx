@@ -112,6 +112,12 @@ export function AuthProvider({ children }) {
     // The switches travel in their own field (released Android apps read permissions_resolved as a flat map).
     return (user?.toggles_resolved ?? user?.permissions_resolved?.toggles)?.[key] === true;
   }
+  // All jobs (calendar, map, alerts): a full jobs level, or an own-only person with "See all jobs" on.
+  function seesAllJobs() {
+    const lvl = user?.permissions_resolved?.jobs;
+    if (!lvl || lvl === 'none') return false;
+    return lvl !== 'edit_self' || canDo('see_all_jobs');
+  }
   // Partners section: any of its three switches opens the Network screen.
   function canPartners() {
     return ['partners_send', 'partners_manage', 'partners_settle'].some(canDo);
@@ -134,7 +140,7 @@ export function AuthProvider({ children }) {
   const isAuthenticated = !!user && !!getToken();
 
   return (
-    <AuthContext.Provider value={{ user, company, loading, login, logout, isAuthenticated, can, canDo, canPartners }}>
+    <AuthContext.Provider value={{ user, company, loading, login, logout, isAuthenticated, can, canDo, canPartners, seesAllJobs }}>
       {children}
     </AuthContext.Provider>
   );

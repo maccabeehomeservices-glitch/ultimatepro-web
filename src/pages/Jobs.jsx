@@ -13,7 +13,7 @@ const LIMIT = 20;
 
 export default function Jobs() {
   // QA#40: "received from a partner" = sent_to is MY company (sent_by is the sender itself).
-  const { user } = useAuth();
+  const { user, canDo } = useAuth();
   const myCompanyId = user?.company_id;
   const navigate = useNavigate();
   const { showSnack } = useSnackbar();
@@ -311,13 +311,13 @@ export default function Jobs() {
         </>
       )}
 
-      {/* FAB */}
-      <button
+      {/* FAB: only with "Can create new jobs" */}
+      {canDo('create_jobs') && <button
         onClick={() => navigate('/jobs/new')}
         className="fixed bottom-20 md:bottom-6 right-4 md:right-6 w-14 h-14 bg-[#A9812E] text-pearl rounded-full shadow-lg flex items-center justify-center hover:bg-[#8A6A3B] transition-colors z-10"
       >
         <UpNewJob size={24} />
-      </button>
+      </button>}
 
       {/* Custom date dialog */}
       {showCustomDialog && (

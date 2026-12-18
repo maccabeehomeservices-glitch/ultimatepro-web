@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { UpExport, UpChevronDown } from './ui/icons';
 import { useSnackbar } from './ui/Snackbar';
 import { Button } from './ui';
+import { useAuth } from '../hooks/useAuth';
 
 // P2.10: fall back to localhost (matches src/lib/api.js), not a hardcoded prod URL,
 // so staging/self-host builds never leak to prod for report-export downloads.
@@ -22,6 +23,7 @@ const BACKEND_URL =
  */
 export default function ExportReportMenu({ actorType, actorId, period }) {
   const { showSnack } = useSnackbar();
+  const { canDo } = useAuth();
   const [open, setOpen] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const menuRef = useRef(null);
@@ -92,6 +94,8 @@ export default function ExportReportMenu({ actorType, actorId, period }) {
     }
   }
 
+  // Hidden without the "Export (PDF / CSV)" switch; the server refuses it too.
+  if (!canDo('export_data')) return null;
   return (
     <div className="relative" ref={menuRef}>
       <Button

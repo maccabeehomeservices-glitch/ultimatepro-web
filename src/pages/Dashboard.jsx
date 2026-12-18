@@ -170,7 +170,7 @@ function JobMap({ jobs, techs }) {
 }
 
 export default function Dashboard() {
-  const { user } = useAuth();
+  const { user, canDo } = useAuth();
   const navigate = useNavigate();
   const { showSnack } = useSnackbar();
   const [pasteModal, setPasteModal] = useState(false);
@@ -318,7 +318,7 @@ export default function Dashboard() {
           <h2 className="text-xl font-bold text-ink">
             Hello, {user?.first_name || 'there'} 👋
           </h2>
-          <p className="text-muted text-sm">Here's what's happening today.</p>
+          <p className="text-muted text-sm">{raw?.scope === 'own' ? 'Your numbers and your jobs.' : "Here's what's happening today."}</p>
         </div>
         <div className="flex items-center gap-2">
           <button
@@ -527,8 +527,8 @@ export default function Dashboard() {
         )}
       </div>
 
-      {/* Paste Ticket FAB */}
-      <div className="fixed bottom-20 md:bottom-6 right-4 md:right-6 z-10 flex gap-2">
+      {/* Paste Ticket FAB: only with "Can create new jobs" (the server refuses it too) */}
+      {canDo('create_jobs') && <div className="fixed bottom-20 md:bottom-6 right-4 md:right-6 z-10 flex gap-2">
         {speechSupported && (
           <Button onClick={handleVoiceJob} className="shadow-lg" aria-label="Speak a job">
             <Mic size={20} /><span className="hidden sm:inline">Speak Job</span>
@@ -537,7 +537,7 @@ export default function Dashboard() {
         <Button onClick={handlePasteTicket} className="shadow-lg">
           <UpPasteTicket size={20} /><span className="hidden sm:inline">Paste Ticket</span>
         </Button>
-      </div>
+      </div>}
 
       {/* Paste Ticket Modal */}
       <Modal isOpen={confirmClockOut} onClose={() => setConfirmClockOut(false)} title="Clock Out">

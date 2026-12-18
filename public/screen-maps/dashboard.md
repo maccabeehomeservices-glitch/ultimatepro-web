@@ -224,3 +224,10 @@
 
 ## 2026-12-15 refund rule (David: refunds count on the day they happen)
 - Revenue tiles (`GET /reports/dashboard` revenue block: total, today, this month, last month) count a refund on its refund day (`utils/money-ledger.js`), not by rewriting the day the money came in. Backend ba1862b. Example on staging: 12/15 shows $40 = a $200 payment minus $160 of refunds dated 12/15.
+
+## 2026-12-17 technician permissions (David: "what he can SEE, what he can EDIT, what he can EXPORT, each on or off")
+- Every switch is per person, set by the owner on the profile (Team Members, permission package). Defaults: team technician = own data only (Can create new jobs, Inventory: see/change own truck ON; everything else OFF). Dispatcher and Billing get the company-wide switches that fit them; owner/admin/manager get all. The server enforces every one; screens hide what it refuses.
+- `GET /reports/dashboard` no longer needs Reports. With "Company numbers on Home" (reports view + company_stats) it is the company; without it every tile is his own (jobs assigned to him, money from invoices on his jobs only with payments Own+, his calls, 2nd Chance 0) and the reply says `scope: "own"`, `top_techs: []`.
+- Subtitle reads "Your numbers and your jobs." when scope is own. Paste Ticket / Speak Job FABs only with "Can create new jobs".
+- Job Map shows the active jobs he can see (his own; all with "See all jobs"). Active Techs strip uses `GET /gps/live`, which returns only himself without "See all jobs".
+- **Phone web bottom nav (David's 10, Fold7 DuckDuckGo):** labels were cut off because the bar was a fixed 56px with the gesture-bar inset as padding inside it. The bar is now 56px plus the inset, labels never wrap, and page content pads by the same amount (web only; Android uses its own nav bar).

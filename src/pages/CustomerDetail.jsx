@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { useAuth } from '../hooks/useAuth';
 import { Edit, Briefcase, FileText, Receipt, Phone, Mail, Copy, X } from 'lucide-react';
 import { UpBack, UpPin, UpMessage, UpSend, UpCheck, UpPlus } from '../components/ui/icons';
 import { useGet } from '../hooks/useApi';
@@ -24,6 +25,7 @@ function formatCurrency(v) {
 export default function CustomerDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { canDo } = useAuth();
   const { showSnack } = useSnackbar();
   const { data, loading, refetch } = useGet(`/customers/${id}`);
   const [activeTab, setActiveTab] = useState('jobs');
@@ -235,13 +237,13 @@ export default function CustomerDetail() {
           <UpBack size={20} />
         </button>
         <h1 className="font-bold text-ink text-lg flex-1 truncate">{name}</h1>
-        <button
+        {canDo('create_jobs') && <button
           onClick={() => navigate('/jobs/new', { state: { customer: { id, name } } })}
           className="p-2 rounded-xl hover:bg-blue-50 min-h-[44px] min-w-[44px] flex items-center justify-center text-blue"
           title="Add Job"
         >
           <UpPlus size={20} />
-        </button>
+        </button>}
         <button onClick={() => navigate(`/customers/${id}/edit`)} className="p-2 rounded-xl hover:bg-background min-h-[44px] min-w-[44px] flex items-center justify-center text-ink">
           <Edit size={20} />
         </button>
@@ -515,7 +517,7 @@ export default function CustomerDetail() {
               icon={Briefcase}
               title="No jobs"
               description="No jobs found for this customer."
-              action={
+              action={canDo('create_jobs') &&
                 <Button onClick={() => navigate('/jobs/new', { state: { customer: { id, name } } })} size="sm">
                   Add Job
                 </Button>

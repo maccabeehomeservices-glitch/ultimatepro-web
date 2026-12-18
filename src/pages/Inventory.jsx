@@ -16,17 +16,21 @@ import RequestRestockModal from './inventory/RequestRestockModal';
 //  - Trucks tab: truck cards (View Stock -> /inventory/trucks/:id, Remove), Add Truck.
 // Web-only, kept from the earlier web page: "My Truck" tab (tech's own truck + Request Restock,
 // which Android offers from the Pricebook screen) and the warehouse "Truck" transfer button.
+// David 2026-12-17: each tab follows its own switch on the person's profile (view / edit for
+// own truck, warehouse, other techs' trucks). The server enforces the same switches.
 const tabList = [
-  { id: 'warehouse', label: 'Warehouse' },
-  { id: 'trucks', label: 'Trucks' },
-  { id: 'my_truck', label: 'My Truck' },
+  { id: 'warehouse', label: 'Warehouse', toggle: 'inv_warehouse_view' },
+  { id: 'trucks', label: 'Trucks', toggle: 'inv_trucks_view' },
+  { id: 'my_truck', label: 'My Truck', toggle: 'inv_own_view' },
 ];
 
 export default function Inventory() {
   const navigate = useNavigate();
   const { showSnack } = useSnackbar();
-  const { user } = useAuth();
-  const [activeTab, setActiveTab] = useState('warehouse');
+  const { user, can, canDo } = useAuth();
+  const tabs = tabList.filter(t => canDo(t.toggle));
+  const manager = can('pricebook', 'full');
+  const [activeTab, setActiveTab] = useState(tabs[0]?.id || 'my_truck');
 
   const [settings, setSettings] = useState(null);
   const [settingsLoading, setSettingsLoading] = useState(true);
@@ -107,12 +111,16 @@ export default function Inventory() {
             <Boxes size={56} className="text-blue" />
             <h2 className="text-lg font-bold text-ink">Inventory Management</h2>
             <p className="text-sm text-muted">Track parts across your warehouse and trucks</p>
-            <Button className="w-full" loading={enabling} onClick={enableInventory}>Enable Inventory</Button>
+            {manager
+              ? <Button className="w-full" loading={enabling} onClick={enableInventory}>Enable Inventory</Button>
+              : <p className="text-sm text-muted">Inventory is not turned on for your company.</p>}
           </div>
         </Card>
+      ) : tabs.length === 0 ? (
+        <EmptyState icon={Boxes} title="No inventory access" description="Ask the company owner to turn on inventory for your profile." />
       ) : (
         <>
-          <Tabs tabs={tabList} active={activeTab} onChange={setActiveTab} />
+          <Tabs tabs={tabs} active={activeTab} onChange={setActiveTab} />
           <div className="mt-4">
             {activeTab === 'warehouse' && (
               <WarehouseTab
@@ -121,10 +129,12 @@ export default function Inventory() {
                 trucks={trucks}
                 reload={loadWarehouse}
                 reloadTrucks={loadTrucks}
+                canEdit={canDo('inv_warehouse_edit')}
+                canSend={canDo('inv_warehouse_edit') && canDo('inv_trucks_edit')}
               />
             )}
             {activeTab === 'trucks' && (
-              <TrucksTab trucks={trucks} loading={trucksLoading} reload={loadTrucks} />
+              <TrucksTab trucks={trucks} loading={trucksLoading} reload={loadTrucks} canManage={manager} />
             )}
             {activeTab === 'my_truck' && <MyTruckTab userId={user?.id} enabled={enabled} />}
           </div>
@@ -136,7 +146,7 @@ export default function Inventory() {
 
 // ─── Warehouse ────────────────────────────────────────────────────────────────
 
-function WarehouseTab({ items, loading, trucks, reload, reloadTrucks }) {
+function WarehouseTab({ items, loading, trucks, reload, reloadTrucks, canEdit, canSend }) {
   const { showSnack } = useSnackbar();
   const [search, setSearch] = useState('');
   const [showAdd, setShowAdd] = useState(false);
@@ -154,9 +164,9 @@ function WarehouseTab({ items, loading, trucks, reload, reloadTrucks }) {
     <div>
       <div className="flex items-end gap-2 mb-3">
         <Input className="flex-1" placeholder="Search items..." value={search} onChange={(e) => setSearch(e.target.value)} />
-        <Button variant="outlined" onClick={() => setShowAdd(true)} aria-label="Add Item">
+        {canEdit && <Button variant="outlined" onClick={() => setShowAdd(true)} aria-label="Add Item">
           <UpPlus size={16} /> Add
-        </Button>
+        </Button>}
       </div>
 
       {loading && (items || []).length === 0 ? (
@@ -165,7 +175,7 @@ function WarehouseTab({ items, loading, trucks, reload, reloadTrucks }) {
         <EmptyState
           icon={Package}
           title="No warehouse items"
-          action={!search.trim() ? <Button variant="outlined" onClick={() => setShowAdd(true)}>Add first item</Button> : null}
+          action={!search.trim() && canEdit ? <Button variant="outlined" onClick={() => setShowAdd(true)}>Add first item</Button> : null}
         />
       ) : (
         <div className="space-y-2">
@@ -177,6 +187,8 @@ function WarehouseTab({ items, loading, trucks, reload, reloadTrucks }) {
               onTransfer={() => setTransferItem(item)}
               onSaved={reload}
               showSnack={showSnack}
+              canEdit={canEdit}
+              canSend={canSend}
             />
           ))}
         </div>
@@ -194,7 +206,7 @@ function WarehouseTab({ items, loading, trucks, reload, reloadTrucks }) {
   );
 }
 
-function WarehouseItemCard({ item, onEdit, onTransfer, onSaved, showSnack }) {
+function WarehouseItemCard({ item, onEdit, onTransfer, onSaved, showSnack, canEdit, canSend }) {
   const serverQty = num(item.qty_on_hand);
   const [localQty, setLocalQty] = useState(serverQty);
   const [saving, setSaving] = useState(false);
@@ -225,12 +237,12 @@ function WarehouseItemCard({ item, onEdit, onTransfer, onSaved, showSnack }) {
           <p className="text-xs text-muted">Min: {num(item.min_qty)}</p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          <StepperInput value={localQty} onChange={setLocalQty} min={0} />
-          {dirty && <Button variant="success" loading={saving} onClick={save}>Save</Button>}
-          <Button variant="outlined" onClick={onEdit}>Edit</Button>
-          <Button variant="outlined" onClick={onTransfer}>
+          {canEdit ? <StepperInput value={localQty} onChange={setLocalQty} min={0} /> : <p className="font-semibold text-ink">Qty {serverQty}</p>}
+          {canEdit && dirty && <Button variant="success" loading={saving} onClick={save}>Save</Button>}
+          {canEdit && <Button variant="outlined" onClick={onEdit}>Edit</Button>}
+          {canSend && <Button variant="outlined" onClick={onTransfer}>
             <ArrowRight size={14} /> Truck
-          </Button>
+          </Button>}
         </div>
       </div>
     </Card>
@@ -447,7 +459,7 @@ function TransferModal({ item, trucks, onClose, onDone }) {
 
 // ─── Trucks ───────────────────────────────────────────────────────────────────
 
-function TrucksTab({ trucks, loading, reload }) {
+function TrucksTab({ trucks, loading, reload, canManage }) {
   const navigate = useNavigate();
   const { showSnack } = useSnackbar();
   const [showAdd, setShowAdd] = useState(false);
@@ -470,9 +482,9 @@ function TrucksTab({ trucks, loading, reload }) {
 
   return (
     <div>
-      <div className="flex justify-end mb-3">
+      {canManage && <div className="flex justify-end mb-3">
         <Button onClick={() => setShowAdd(true)}><UpPlus size={16} /> Add Truck</Button>
-      </div>
+      </div>}
 
       {loading && (trucks || []).length === 0 ? (
         <LoadingSpinner />
@@ -480,7 +492,7 @@ function TrucksTab({ trucks, loading, reload }) {
         <EmptyState
           icon={Truck}
           title="No trucks configured"
-          action={<Button variant="outlined" onClick={() => setShowAdd(true)}>Add first truck</Button>}
+          action={canManage ? <Button variant="outlined" onClick={() => setShowAdd(true)}>Add first truck</Button> : null}
         />
       ) : (
         <div className="space-y-2">
@@ -498,8 +510,8 @@ function TrucksTab({ trucks, loading, reload }) {
                 </div>
                 <div className="flex items-center gap-2">
                   <Button variant="outlined" onClick={() => navigate(`/inventory/trucks/${t.id}`)}>View Stock</Button>
-                  <Button variant="outlined" onClick={() => setEditing(t)}>Edit</Button>
-                  <Button variant="danger" onClick={() => setConfirmDelete(t)}>Remove</Button>
+                  {canManage && <Button variant="outlined" onClick={() => setEditing(t)}>Edit</Button>}
+                  {canManage && <Button variant="danger" onClick={() => setConfirmDelete(t)}>Remove</Button>}
                 </div>
               </div>
             </Card>

@@ -24,7 +24,7 @@ const navItems = [
   { to: '/dashboard', icon: UpDashboard, label: 'Dashboard' },
   { to: '/jobs', icon: UpJobs, label: 'Jobs' },
   { to: '/customers', icon: UpCustomers, label: 'Customers' },
-  { to: '/leads', icon: ClipboardList, label: 'Leads' },
+  { to: '/leads', icon: ClipboardList, label: 'Leads', allJobs: true },
   { to: '/calendar', icon: UpCalendar, label: 'Calendar' },
   { to: '/estimates', icon: UpEstimate, label: 'Estimates' },
   { to: '/invoices', icon: Receipt, label: 'Invoices' },
@@ -39,7 +39,7 @@ const navItems = [
 ];
 
 export default function Sidebar({ collapsed = false, onToggle }) {
-  const { user, company, logout, can, canPartners } = useAuth();
+  const { user, company, logout, can, canPartners, seesAllJobs } = useAuth();
   const navigate = useNavigate();
   const [unreadCount, setUnreadCount] = useState(0);
 
@@ -112,7 +112,7 @@ export default function Sidebar({ collapsed = false, onToggle }) {
 
       {/* Nav links */}
       <nav className="flex-1 overflow-y-auto py-3">
-        {navItems.filter(item => (item.partners ? canPartners() : (!item.section || can(item.section, 'view')))).map(({ to, icon: Icon, label }) => (
+        {navItems.filter(item => (item.partners ? canPartners() : item.allJobs ? seesAllJobs() : (!item.section || can(item.section, 'view')))).map(({ to, icon: Icon, label }) => (
           <NavLink
             key={to}
             to={to}

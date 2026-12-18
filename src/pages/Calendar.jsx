@@ -1,5 +1,6 @@
 import { useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../hooks/useAuth';
 import { format, startOfMonth, endOfMonth, startOfWeek, endOfWeek, addDays, addMonths, subMonths, isSameMonth, isSameDay, parseISO } from 'date-fns';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { UpCalendar } from '../components/ui/icons';
@@ -25,6 +26,7 @@ function buildCalendarDays(currentMonth) {
 
 export default function Calendar() {
   const navigate = useNavigate();
+  const { canDo } = useAuth();
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectedDay, setSelectedDay] = useState(null);
   const touchStart = useRef(null);
@@ -164,7 +166,7 @@ export default function Calendar() {
               </div>
             ))
           )}
-          <button
+          {canDo('create_jobs') && <button
             onClick={() => {
               const dateStr = selectedDay ? format(selectedDay, 'yyyy-MM-dd') : '';
               setSelectedDay(null);
@@ -173,7 +175,7 @@ export default function Calendar() {
             className="w-full py-3 bg-blue text-white rounded-xl text-sm font-medium min-h-[44px] mt-2"
           >
             + New Job on This Day
-          </button>
+          </button>}
         </div>
       </Modal>
     </div>

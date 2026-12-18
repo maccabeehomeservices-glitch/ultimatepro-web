@@ -1,11 +1,12 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { format } from 'date-fns';
 import { BarChart2 } from 'lucide-react';
 import { useGet } from '../hooks/useApi';
 import { Card, LoadingSpinner, EmptyState, Tabs, Select, Button, Modal, Input } from '../components/ui';
 import { useSnackbar } from '../components/ui/Snackbar';
 import { useAuth } from '../hooks/useAuth';
-import { networkApi, reportsApi, sourcesApi, timesheetsApi } from '../lib/api';
+import api, { networkApi, reportsApi, sourcesApi, timesheetsApi } from '../lib/api';
+import ExportChoice from '../components/ExportChoice';
 import DateField from '../components/ui/DateField';
 
 function downloadBlob(blob, filename) {
@@ -89,15 +90,28 @@ export default function Reports() {
   const [showSendModal, setShowSendModal] = useState(false);
   const [sendRecipient, setSendRecipient] = useState('');
   const { user, canDo } = useAuth();
-  const tabs = tabList.filter(t => t.id !== 'sources' || canDo('see_source_rates'));
+  // Revenue needs "Financial reports" (the server refuses /reports/revenue without it).
+  const tabs = tabList.filter(t => (t.id !== 'sources' || canDo('see_source_rates')) && (t.id !== 'revenue' || canDo('financial_reports')));
+  useEffect(() => { if (tabs.length && !tabs.some(t => t.id === activeTab)) setActiveTab(tabs[0].id); }, [tabs.map(t => t.id).join(), activeTab]);
   const [sending, setSending] = useState(false);
 
   // Build the per-job CSV from in-memory partnerReport data + summary totals
   // and trigger download. Named function (rather than inline arrow) so the
   // symbol survives minification with a stable shape.
-  function handleExportPartner() {
+  async function handleExportPartner(fmt = 'csv') {
     if (!partnerReport || !selectedConnection) {
       showSnack('Load a partner report first', 'error');
+      return;
+    }
+    if (fmt === 'pdf') {
+      // The settlement PDF the server builds (same as "Send Report").
+      try {
+        setExporting(true);
+        const res = await api.get(`/reports/partner/${selectedConnection.id || selectedConnection._id}`, { params: { from, to, format: 'pdf' }, responseType: 'blob' });
+        downloadBlob(res.data, `partner-report-${from}-to-${to}.pdf`);
+        showSnack('Report downloaded!', 'success');
+      } catch { showSnack('Export failed', 'error'); }
+      finally { setExporting(false); }
       return;
     }
     const partnerName = selectedConnection.company_name || selectedConnection.partner_name || 'partner';
@@ -133,7 +147,7 @@ export default function Reports() {
   }
 
   const { data: revenueData, loading: revenueLoading } = useGet(
-    activeTab === 'revenue' ? `/reports/revenue?from=${from}&to=${to}` : null, [activeTab, from, to]
+    activeTab === 'revenue' && canDo('financial_reports') ? `/reports/revenue?from=${from}&to=${to}` : null, [activeTab, from, to]
   );
   const { data: sourcesData, loading: sourcesLoading } = useGet(
     activeTab === 'sources' ? `/sources/report?date_from=${from}&date_to=${to}` : null, [activeTab, from, to]
@@ -255,21 +269,18 @@ export default function Reports() {
           revenueLoading ? <LoadingSpinner /> : (
             <div className="space-y-4">
               <div className="flex justify-end">
-                <Button
-                  variant="ghost"
-                  onClick={async () => {
+                <ExportChoice
+                  busy={exporting}
+                  onExport={async (fmt) => {
                     try {
                       setExporting(true);
-                      const res = await reportsApi.exportRevenue(from, to);
-                      downloadBlob(res.data, `revenue-report-${from}-to-${to}.csv`);
+                      const res = await reportsApi.exportRevenue(from, to, undefined, fmt);
+                      downloadBlob(res.data, `revenue-report-${from}-to-${to}.${fmt}`);
                       showSnack('Report downloaded!', 'success');
                     } catch { showSnack('Export failed', 'error'); }
                     finally { setExporting(false); }
                   }}
-                  disabled={exporting}
-                >
-                  {exporting ? '⟳ Exporting...' : '📥 Export CSV'}
-                </Button>
+                />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <Card>
@@ -333,21 +344,18 @@ export default function Reports() {
           ) : (
             <div className="space-y-2">
               <div className="flex justify-end mb-2">
-                <Button
-                  variant="ghost"
-                  onClick={async () => {
+                <ExportChoice
+                  busy={exporting}
+                  onExport={async (fmt) => {
                     try {
                       setExporting(true);
-                      const res = await sourcesApi.exportReport(from, to);
-                      downloadBlob(res.data, `sources-report-${from}-to-${to}.csv`);
+                      const res = await sourcesApi.exportReport(from, to, fmt);
+                      downloadBlob(res.data, `sources-report-${from}-to-${to}.${fmt}`);
                       showSnack('Report downloaded!', 'success');
                     } catch { showSnack('Export failed', 'error'); }
                     finally { setExporting(false); }
                   }}
-                  disabled={exporting}
-                >
-                  {exporting ? '⟳ Exporting...' : '📥 Export CSV'}
-                </Button>
+                />
               </div>
               {allSources.map((s, i) => (
                 <Card key={i}>
@@ -458,13 +466,7 @@ export default function Reports() {
                     >
                       📧 Send Report
                     </Button>
-                    <Button
-                      variant="ghost"
-                      onClick={handleExportPartner}
-                      className="flex-1"
-                    >
-                      📥 Export CSV
-                    </Button>
+                    <ExportChoice busy={exporting} onExport={handleExportPartner} />
                   </div>
                 </Card>
                 );
@@ -482,21 +484,18 @@ export default function Reports() {
                   <Select value={techFilter} onChange={e => setTechFilter(e.target.value)} options={techOptions} />
                 </div>
               )}
-              <Button
-                variant="ghost"
-                onClick={async () => {
+              <ExportChoice
+                busy={exporting}
+                onExport={async (fmt) => {
                   try {
                     setExporting(true);
-                    const res = await timesheetsApi.exportReport(from, to, techFilter || undefined);
-                    downloadBlob(res.data, `timesheets-${from}-to-${to}.csv`);
+                    const res = await timesheetsApi.exportReport(from, to, techFilter || undefined, fmt);
+                    downloadBlob(res.data, `timesheets-${from}-to-${to}.${fmt}`);
                     showSnack('Report downloaded!', 'success');
                   } catch { showSnack('Export failed', 'error'); }
                   finally { setExporting(false); }
                 }}
-                disabled={exporting}
-              >
-                {exporting ? '⟳ Exporting...' : '📥 Export CSV'}
-              </Button>
+              />
             </div>
             {tsLoading ? <LoadingSpinner /> : (
               <>

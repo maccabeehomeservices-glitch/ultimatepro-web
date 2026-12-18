@@ -4,6 +4,7 @@ import { Package, AlertTriangle, ClipboardList, Inbox, Loader2 } from 'lucide-re
 import { UpBack, UpPlus } from '../../components/ui/icons';
 import { Badge, Button, Card, EmptyState, Input, LoadingSpinner, Modal, StepperInput, Toggle } from '../../components/ui';
 import { useSnackbar } from '../../components/ui/Snackbar';
+import { useAuth } from '../../hooks/useAuth';
 import { inventoryExtraApi, invErrorMessage, asArray, num } from '../../lib/api-inventory-extra';
 import RequestRestockModal from './RequestRestockModal';
 
@@ -23,6 +24,11 @@ export default function TruckStock() {
   const [loading, setLoading] = useState(true);
   const [showSend, setShowSend] = useState(false);
   const [showRestock, setShowRestock] = useState(false);
+  // Moving stock on or off a truck goes through the warehouse, so it needs the warehouse edit
+  // switch plus edit on this truck (own truck or other techs' trucks). Same check on the server.
+  const { user, canDo } = useAuth();
+  const ownTruck = truck?.assigned_to_type === 'tech' && truck?.assigned_to_id === user?.id;
+  const canMove = canDo('inv_warehouse_edit') && canDo(ownTruck ? 'inv_own_edit' : 'inv_trucks_edit');
 
   const loadStock = useCallback(async () => {
     try {
@@ -69,9 +75,9 @@ export default function TruckStock() {
           <UpBack size={20} />
         </button>
         <h1 className="flex-1 min-w-0 text-xl font-bold text-ink truncate">{truck?.name || 'Truck Stock'}</h1>
-        <Button variant="outlined" onClick={() => setShowSend(true)} aria-label="Add Item">
+        {canMove && <Button variant="outlined" onClick={() => setShowSend(true)} aria-label="Add Item">
           <UpPlus size={16} />
-        </Button>
+        </Button>}
         <Button variant="outlined" onClick={() => navigate('/inventory/restock-requests')} aria-label="Restock Requests">
           <ClipboardList size={16} />
         </Button>
@@ -92,7 +98,7 @@ export default function TruckStock() {
         <EmptyState
           icon={Package}
           title="No items on this truck"
-          action={<Button variant="outlined" onClick={() => setShowSend(true)}>Send items to truck</Button>}
+          action={canMove ? <Button variant="outlined" onClick={() => setShowSend(true)}>Send items to truck</Button> : null}
         />
       ) : (
         <div className="space-y-2">
@@ -103,15 +109,16 @@ export default function TruckStock() {
               truckId={truckId}
               warehouseQty={num((warehouse || []).find((w) => w.pricebook_item_id === item.pricebook_item_id)?.qty_on_hand)}
               onChanged={reloadAll}
+              canMove={canMove}
             />
           ))}
         </div>
       )}
 
       <div className="flex gap-2 mt-4 flex-wrap">
-        <Button className="flex-1" onClick={() => setShowSend(true)}>
+        {canMove && <Button className="flex-1" onClick={() => setShowSend(true)}>
           <Inbox size={16} /> Send Items
-        </Button>
+        </Button>}
         <Button className="flex-1" onClick={() => navigate('/inventory/restock-requests')}>
           <ClipboardList size={16} /> Requests
         </Button>
@@ -141,7 +148,7 @@ export default function TruckStock() {
   );
 }
 
-function TruckStockItemCard({ item, truckId, warehouseQty, onChanged }) {
+function TruckStockItemCard({ item, truckId, warehouseQty, onChanged, canMove }) {
   const { showSnack } = useSnackbar();
   const serverQty = num(item.qty_on_hand);
   const maxQty = serverQty + warehouseQty;
@@ -214,10 +221,12 @@ function TruckStockItemCard({ item, truckId, warehouseQty, onChanged }) {
         </div>
         <div className="flex items-center gap-2">
           {saving && <Loader2 size={18} className="animate-spin text-muted" />}
-          <div className={saving ? 'pointer-events-none opacity-60' : ''}>
-            <StepperInput value={localQty} onChange={setLocalQty} min={0} max={maxQty} />
-          </div>
-          <Button variant="danger" onClick={() => setConfirmRemove(true)} disabled={saving}>Remove</Button>
+          {canMove ? (
+            <div className={saving ? 'pointer-events-none opacity-60' : ''}>
+              <StepperInput value={localQty} onChange={setLocalQty} min={0} max={maxQty} />
+            </div>
+          ) : <p className="font-semibold text-ink">Qty {serverQty}</p>}
+          {canMove && <Button variant="danger" onClick={() => setConfirmRemove(true)} disabled={saving}>Remove</Button>}
         </div>
       </div>
 

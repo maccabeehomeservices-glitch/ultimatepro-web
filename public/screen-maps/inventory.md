@@ -202,3 +202,10 @@
 - **Android My Truck tab + Request Restock:** new third tab, same as web (GET tech-truck, then truck stock). Request Restock on My Truck and on Truck Stock (full-width button above Send Items / Requests). VERIFIED: My Truck showed QA Truck 1 (hinge 9, spring 6), request for 2 hinges created from Android, Truck Stock opens the dialog.
 - **Emails sent (David OK'd test emails on staging):** two restock request emails to the staging office inbox (one from web, one from Android).
 - **Test data now on staging:** warehouse QA Hinge 0, QA Spring 0; QA Truck 1 (Demo Owner) QA Hinge 10, QA Spring 6; two fulfilled QA restock requests.
+
+## 2026-12-17 technician permissions (David: "what he can SEE, what he can EDIT, what he can EXPORT, each on or off")
+- Every switch is per person, set by the owner on the profile (Team Members, permission package). Defaults: team technician = own data only (Can create new jobs, Inventory: see/change own truck ON; everything else OFF). Dispatcher and Billing get the company-wide switches that fit them; owner/admin/manager get all. The server enforces every one; screens hide what it refuses.
+- Tabs follow the switches: Warehouse = "Inventory: see warehouse", Trucks = "see other techs' trucks", My Truck = "see own truck". No tab: "No inventory access" empty state. Enable Inventory only for price book Full.
+- Warehouse Add / qty / Edit need "change warehouse"; Send to truck needs "change warehouse" AND "change other techs' trucks". Add / Edit / Remove Truck need price book Full. Item cost hidden without "See item cost".
+- Truck Stock: moving stock (Add, Send Items, stepper, Remove) needs "change warehouse" plus "change own truck" (his truck) or "change other techs' trucks"; otherwise qty is read only. Restock requests: his own unless he sees other trucks.
+- Staff (not technicians) whose price book was set to Full by hand keep every inventory switch on until the owner sets one.

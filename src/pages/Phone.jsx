@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Radio, RotateCcw, ChevronRight } from 'lucide-react';
 import { UpMessage, UpRefresh } from '../components/ui/icons';
 import { useGet } from '../hooks/useApi';
+import { useAuth } from '../hooks/useAuth';
 import { Card, Button, LoadingSpinner, EmptyState, Tabs } from '../components/ui';
 import { formatPhone } from '../lib/api';
 import { phoneExtraApi, secondChanceSummary, formatWhen } from '../lib/api-phone-extra';
@@ -13,12 +14,17 @@ import { CallLogTab, CsrStatsTab, NumbersTab } from './phone/PhoneTabs';
 const tabList = [
   { id: 'calls', label: 'Call Log' },
   { id: 'messages', label: 'Messages' },
-  { id: 'csr', label: 'CSR Stats' },
-  { id: 'numbers', label: 'Numbers' },
+  { id: 'csr', label: 'CSR Stats', all: true },
+  { id: 'numbers', label: 'Numbers', all: true },
 ];
 
 export default function Phone() {
   const navigate = useNavigate();
+  // Without "All messages" a person sees only calls and texts on his own job tickets (server-side);
+  // the company-wide tabs (CSR Stats, Numbers, Live Queue) are hidden, same as Android.
+  const { canDo } = useAuth();
+  const allComms = canDo('all_messages');
+  const tabs = tabList.filter(t => !t.all || allComms);
   // Android opens on Call Log (tab 0).
   const [activeTab, setActiveTab] = useState('calls');
 
@@ -72,10 +78,10 @@ export default function Phone() {
       <div className="flex items-center justify-between gap-2 mb-4">
         <h1 className="text-xl font-bold text-ink">Phone System</h1>
         <div className="flex items-center gap-2">
-          <Button variant="outlined" onClick={() => navigate('/phone/queue')} aria-label="Live Queue">
+          {allComms && <Button variant="outlined" onClick={() => navigate('/phone/queue')} aria-label="Live Queue">
             <Radio size={18} className="text-pearl-brass" />
             <span className="hidden sm:inline">Live Queue</span>
-          </Button>
+          </Button>}
           <Button variant="outlined" onClick={handleRefresh} loading={refreshing} aria-label="Refresh">
             {!refreshing && <UpRefresh size={18} className="text-pearl-brass" />}
             <span className="hidden sm:inline">Refresh</span>
@@ -99,7 +105,7 @@ export default function Phone() {
         </Card>
       )}
 
-      <Tabs tabs={tabList} active={activeTab} onChange={setActiveTab} />
+      <Tabs tabs={tabs} active={activeTab} onChange={setActiveTab} />
 
       <div className="mt-4">
         {activeTab === 'calls' && <CallLogTab calls={calls} loading={hubLoading} />}

@@ -275,3 +275,7 @@
 - New **Service Locations** card (business accounts only): HQ first, then each site (name, address, note). "+ Add" (customers edit_self, and only for customers you can reach), Edit / Remove per site (customers full). Remove hides the site from new jobs; past jobs keep their address. Dialog fields: Location name, Address, City, State, Zip, Note.
 - Billing Agreement view (web and Android) shows "Customer tax ID" and "Our tax ID" (frozen when the agreement is sent); the customer's signing page shows both too. VERIFIED Android view and web card.
 - Roles VERIFIED: dispatcher and manager list/add/edit/remove; technician 403 on a customer that is not theirs.
+
+## 2026-12-17 technician permissions (David: "what he can SEE, what he can EDIT, what he can EXPORT, each on or off")
+- Every switch is per person, set by the owner on the profile (Team Members, permission package). Defaults: team technician = own data only (Can create new jobs, Inventory: see/change own truck ON; everything else OFF). Dispatcher and Billing get the company-wide switches that fit them; owner/admin/manager get all. The server enforces every one; screens hide what it refuses.
+- Add Job (header +, empty state) only with "Can create new jobs". Memberships on the customer: list only if he has a job for this customer; writes need customers Full.

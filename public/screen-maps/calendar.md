@@ -148,3 +148,8 @@
 
 - **QA#115 FIXED (web):** day list shows the customer name (cust_first/cust_last). VERIFIED (July 15: Customer3 Demo).
 - **Android calendar grid VERIFIED Monday-first on the emulator (M T W T F S S).**
+
+## 2026-12-17 technician permissions (David: "what he can SEE, what he can EDIT, what he can EXPORT, each on or off")
+- Every switch is per person, set by the owner on the profile (Team Members, permission package). Defaults: team technician = own data only (Can create new jobs, Inventory: see/change own truck ON; everything else OFF). Dispatcher and Billing get the company-wide switches that fit them; owner/admin/manager get all. The server enforces every one; screens hide what it refuses.
+- Calendar reads `GET /jobs` (server-scoped): own-only people see only their jobs; "See all jobs" shows every job read only. `GET /schedules` is his own unless he sees all jobs.
+- "+ New Job on This Day" only with "Can create new jobs".
