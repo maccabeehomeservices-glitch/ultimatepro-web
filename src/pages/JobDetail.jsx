@@ -1639,6 +1639,7 @@ export default function JobDetail() {
                         <p className="text-sm">{msg.body||msg.message}</p>
                         <p className={`text-[10px] mt-1 ${isOutbound ? 'text-blue-200' : 'text-muted'}`}>
                           {msg.created_at ? format(new Date(msg.created_at), 'h:mm a') : ''}
+                          {isOutbound && ['failed', 'undelivered'].includes(msg.status) && <span className="ml-1 font-semibold text-white"> · Not sent</span>}
                         </p>
                       </div>
                     </div>

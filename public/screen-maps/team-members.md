@@ -221,3 +221,6 @@ Single source of truth: `backend/utils/permissions.js`. **9 sections** (`jobs, c
 ## 2026-12-17 technician permissions (David: "what he can SEE, what he can EDIT, what he can EXPORT, each on or off")
 - Every switch is per person, set by the owner on the profile (Team Members, permission package). Defaults: team technician = own data only (Can create new jobs, Inventory: see/change own truck ON; everything else OFF). Dispatcher and Billing get the company-wide switches that fit them; owner/admin/manager get all. The server enforces every one; screens hide what it refuses.
 - New switches in the permission package (schema driven, both platforms): Jobs: Can create new jobs, See all jobs, All job alerts. Customers: All messages. Price book: Inventory see/change own truck, warehouse, other techs' trucks. Reports: Company numbers on Home, Export (PDF / CSV). `GET /users/technicians` no longer sends pay rates unless accounting Full or team settings.
+
+## 2026-12-17 round 2 (David) - staging
+- Two more Jobs switches in the permission package (schema driven, both apps): "Can assign techs" and "Change customer notifications (email / SMS)". Tech and billing off; dispatcher, manager, admin, owner on.

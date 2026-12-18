@@ -273,3 +273,7 @@ The form's **fields** are inventoried at the bottom (they don't each call a rout
 ## 2026-12-17 technician permissions (David: "what he can SEE, what he can EDIT, what he can EXPORT, each on or off")
 - Every switch is per person, set by the owner on the profile (Team Members, permission package). Defaults: team technician = own data only (Can create new jobs, Inventory: see/change own truck ON; everything else OFF). Dispatcher and Billing get the company-wide switches that fit them; owner/admin/manager get all. The server enforces every one; screens hide what it refuses.
 - `POST /jobs` needs "Can create new jobs". An own-only person's new job is always assigned to himself (server forces assigned_to, clears the roster tech).
+
+## 2026-12-17 round 2 (David) - staging
+- **Assign Technician:** the Self/Team/Roster/Partner/Auto tabs show only with "Can assign techs" (assign_techs). Without it web shows "Job assigned to you." (or that only someone who can assign can change it) and Android's assignment button is disabled. Server: POST /jobs refuses another tech or a roster tech without the switch (self is fine; own-only people are always forced to self); PUT refuses a changed tech.
+- Android loads the person's switches in loadCurrentUser so the New Job form knows them.

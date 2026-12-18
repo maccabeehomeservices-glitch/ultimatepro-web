@@ -85,7 +85,7 @@ export default function SmsThread() {
             <div key={msg.id || i} className={`flex ${isOutbound ? 'justify-end' : 'justify-start'}`}>
               <div className={`max-w-[75%] rounded-2xl px-4 py-2.5 ${isOutbound ? 'bg-blue text-white rounded-br-sm' : 'bg-card text-ink shadow rounded-bl-sm'}`}>
                 <p className="text-sm">{msg.body || msg.message}</p>
-                <p className={`text-[10px] mt-1 ${isOutbound ? 'text-blue-200' : 'text-muted'}`}>{formatTime(msg.created_at || msg.date)}</p>
+                <p className={`text-[10px] mt-1 ${isOutbound ? 'text-blue-200' : 'text-muted'}`}>{formatTime(msg.created_at || msg.date)}{isOutbound && ['failed', 'undelivered'].includes(msg.status) && <span className="ml-1 font-semibold text-white"> · Not sent</span>}</p>
               </div>
             </div>
           );

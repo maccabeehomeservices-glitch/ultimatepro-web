@@ -279,3 +279,9 @@
 ## 2026-12-17 technician permissions (David: "what he can SEE, what he can EDIT, what he can EXPORT, each on or off")
 - Every switch is per person, set by the owner on the profile (Team Members, permission package). Defaults: team technician = own data only (Can create new jobs, Inventory: see/change own truck ON; everything else OFF). Dispatcher and Billing get the company-wide switches that fit them; owner/admin/manager get all. The server enforces every one; screens hide what it refuses.
 - Add Job (header +, empty state) only with "Can create new jobs". Memberships on the customer: list only if he has a job for this customer; writes need customers Full.
+
+## 2026-12-17 round 2 (David) - staging
+- **Notes "Failed to save" fixed:** PUT /customers/:id was customers Full only, so a team tech (customers "Edit own") got 403. Now requireCustomerOwnership('edit_self'): Edit own may save customers of his own jobs; another customer is still 403.
+- **Edit customer = the customers permission** (View / Edit own / Full on the profile). Below Edit own: pencil, Add Phone/Email and contact delete are hidden and Notes is read only (web + Android).
+- **+ (new job)** follows "Can create new jobs" and opens the same New Job form (POST /jobs, same server checks).
+- **Add Phone / Add Email on phone web:** the input now takes its own full-width line with 16px text (no iPhone zoom), buttons under it; QA at 375px: no sideways overflow.

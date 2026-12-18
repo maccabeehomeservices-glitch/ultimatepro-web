@@ -762,3 +762,10 @@ Each action carries: label · section · actors · purpose · visibility · prec
 ## 2026-12-17 technician permissions (David: "what he can SEE, what he can EDIT, what he can EXPORT, each on or off")
 - Every switch is per person, set by the owner on the profile (Team Members, permission package). Defaults: team technician = own data only (Can create new jobs, Inventory: see/change own truck ON; everything else OFF). Dispatcher and Billing get the company-wide switches that fit them; owner/admin/manager get all. The server enforces every one; screens hide what it refuses.
 - Own-only: opens only his jobs (403 otherwise). "See all jobs" opens any job read only (edits still 403). `GET /jobs/:id/closing` and the estimate PDF follow the same check.
+
+## 2026-12-17 round 2 (David, 11:25 PM: per-person switches) - staging
+- **Source pill:** with no visible source (techs, partners, own-company jobs) it shows the job company's real name (job_company_name from GET /jobs/:id), not "My Company". Web + Android.
+- **Bell (reminder-method):** changing it needs the switch "Change customer notifications (email / SMS)" (customer_alerts). Without it the dropdown is shown but locked (web disabled select, Android button disabled). Server: PATCH /jobs/:id/reminder-method = requireToggle('customer_alerts'), else 403.
+- **Assigned / tech change:** changing the tech needs "Can assign techs" (assign_techs). PUT /jobs/:id refuses a changed assigned_to / assigned_roster_tech_id with 403 (unchanged values pass). Auto dispatch start/stop also need it (web DispatchLine / Android DispatchLine canManage).
+- Defaults: team technician off, billing off, dispatcher/manager/admin/owner on; staff set to jobs Full by hand keep both until the owner sets the switch.
+- Verified: web QA as TEST tech (pill shows company name, bell locked) and as owner (bell unlocked); contract test tech_permissions_1217b.
