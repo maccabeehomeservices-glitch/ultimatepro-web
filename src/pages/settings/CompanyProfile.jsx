@@ -15,7 +15,6 @@ const ALIAS_REASON_TEXT = {
 }
 
 // P3.5 — format a monthly price (dollars) as "$X.XX", or null when unknown.
-const fmtPhonePrice = (p) => (p == null ? null : `$${Number(p).toFixed(2)}`)
 
 export default function CompanyProfile() {
   const navigate = useNavigate()
@@ -59,10 +58,9 @@ export default function CompanyProfile() {
   const [phoneStatus, setPhoneStatus] = useState('none')       // none|subaccount|number_selected|active
   const [phoneNumber, setPhoneNumber] = useState(null)         // the active (live) number
   const [phoneSelected, setPhoneSelected] = useState(null)     // the selected (pending) number
-  const [phonePrice, setPhonePrice] = useState(null)           // monthly_price_usd, once known
-  const [phoneUsage, setPhoneUsage] = useState(null)           // { sms, calls, cost_usd }
+  const [phoneUsage, setPhoneUsage] = useState(null)           // { sms, calls } (no cost: the number is part of the package)
   const [areaCode, setAreaCode] = useState('')
-  const [phoneResults, setPhoneResults] = useState(null)       // null = not searched; [] = searched, none
+  const [phoneResults, setPhoneResults] = useState(null)       // null = not searched; else { numbers, nearby, nearby_basis, message }
   const [searchingPhone, setSearchingPhone] = useState(false)
   const [selectingPhone, setSelectingPhone] = useState(null)   // phoneNumber of the row being requested
   const [resettingPhone, setResettingPhone] = useState(false)
@@ -253,8 +251,7 @@ export default function CompanyProfile() {
     setSearchingPhone(true)
     try {
       const r = await companyApi.searchPhoneNumbers(ac)
-      setPhoneResults(r.data.numbers || [])
-      if (r.data.monthly_price_usd != null) setPhonePrice(r.data.monthly_price_usd)
+      setPhoneResults({ numbers: r.data.numbers || [], nearby: r.data.nearby || [], nearby_basis: r.data.nearby_basis || null, message: r.data.message || null })
     } catch (err) {
       const reason = err.response?.data?.reason
       if (reason === 'area_code') showSnack('Enter a 3-digit area code', 'error')
@@ -279,7 +276,6 @@ export default function CompanyProfile() {
         // otherwise assume the subaccount already exists — proceed to select
       }
       const r = await companyApi.selectPhoneNumber(phone_number)
-      if (r.data?.monthly_price_usd != null) setPhonePrice(r.data.monthly_price_usd)
       setPhoneResults(null)
       setAreaCode('')
       await loadPhone()
@@ -661,7 +657,7 @@ export default function CompanyProfile() {
               <div className="text-lg font-bold text-ink break-all">{phoneNumber}</div>
               {phoneUsage && (
                 <p className="text-xs text-muted mt-1">
-                  {phoneUsage.sms ?? 0} texts · {phoneUsage.calls ?? 0} calls · ${Number(phoneUsage.cost_usd ?? 0).toFixed(2)} this month
+                  {phoneUsage.sms ?? 0} texts · {phoneUsage.calls ?? 0} calls this month
                 </p>
               )}
             </div>
@@ -670,9 +666,9 @@ export default function CompanyProfile() {
             <div>
               <div className="text-sm text-ink">
                 Requested <strong className="break-all">{phoneSelected}</strong>
-                {fmtPhonePrice(phonePrice) ? <> — {fmtPhonePrice(phonePrice)}/mo.</> : '.'} Pending activation by the UltimatePro team.
+. Pending activation by the UltimatePro team.
               </div>
-              <p className="text-xs text-muted mt-1">We'll activate it shortly — nothing is charged until it's live.</p>
+              <p className="text-xs text-muted mt-1">We'll activate it shortly. The number is included in your plan.</p>
               {canEditAlias && (
                 <div className="flex gap-2 mt-3">
                   <Button variant="ghost" onClick={handleResetPhone} loading={resettingPhone}>
@@ -702,37 +698,26 @@ export default function CompanyProfile() {
               </div>
 
               {phoneResults && (
-                <div className="mt-3">
-                  {phoneResults.length === 0 ? (
-                    <p className="text-xs text-muted">No numbers found for that area code. Try another.</p>
-                  ) : (
-                    <>
-                      <p className="text-xs text-muted mb-2">
-                        <span className="font-bold text-ink">{fmtPhonePrice(phonePrice) || '$—'}/mo</span> + usage
+                <div className="mt-3 space-y-3">
+                  {phoneResults.message && <p className="text-xs text-muted">{phoneResults.message}</p>}
+                  {(phoneResults.numbers || []).length > 0 && (
+                    <div className="space-y-2">
+                      {(phoneResults.numbers || []).map(n => (
+                        <PhoneOption key={n.phoneNumber} n={n} canSelect={canEditAlias} busy={selectingPhone} onSelect={handleSelectPhone} />
+                      ))}
+                    </div>
+                  )}
+                  {(phoneResults.nearby || []).length > 0 && (
+                    <div>
+                      <p className="text-xs font-semibold text-muted mb-2">
+                        Near your business{phoneResults.nearby_basis ? ` (${phoneResults.nearby_basis})` : ''}, other area codes
                       </p>
                       <div className="space-y-2">
-                        {phoneResults.map(n => (
-                          <div key={n.phoneNumber} className="flex items-center justify-between gap-3 rounded-xl border border-hairline p-3">
-                            <div className="min-w-0">
-                              <div className="text-sm font-medium text-ink break-all">{n.friendlyName}</div>
-                              <div className="text-xs text-muted">
-                                {[n.locality, n.region].filter(Boolean).join(', ') || '—'}
-                              </div>
-                            </div>
-                            {canEditAlias && (
-                              <Button
-                                variant="ghost"
-                                onClick={() => handleSelectPhone(n.phoneNumber)}
-                                loading={selectingPhone === n.phoneNumber}
-                                disabled={!!selectingPhone}
-                              >
-                                Select
-                              </Button>
-                            )}
-                          </div>
+                        {(phoneResults.nearby || []).map(n => (
+                          <PhoneOption key={n.phoneNumber} n={n} nearby canSelect={canEditAlias} busy={selectingPhone} onSelect={handleSelectPhone} />
                         ))}
                       </div>
-                    </>
+                    </div>
                   )}
                 </div>
               )}
@@ -893,6 +878,27 @@ export default function CompanyProfile() {
         >
           {snack.msg}
         </div>
+      )}
+    </div>
+  )
+}
+
+// One number to pick. A nearby (other area code) number shows its area code and distance so the
+// owner knows it is not in the code they searched.
+function PhoneOption({ n, nearby = false, canSelect, busy, onSelect }) {
+  const where = [n.locality, n.region].filter(Boolean).join(', ') || '-'
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-xl border border-hairline p-3">
+      <div className="min-w-0">
+        <div className="text-sm font-medium text-ink break-all">{n.friendlyName || n.phoneNumber}</div>
+        <div className="text-xs text-muted">
+          {nearby ? `Area code ${n.areaCode} · ${where}${n.miles != null ? ` · ${n.miles} mi away` : ''}` : where}
+        </div>
+      </div>
+      {canSelect && (
+        <Button variant="ghost" onClick={() => onSelect(n.phoneNumber)} loading={busy === n.phoneNumber} disabled={!!busy}>
+          Select
+        </Button>
       )}
     </div>
   )
