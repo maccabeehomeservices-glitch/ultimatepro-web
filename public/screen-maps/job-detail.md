@@ -769,3 +769,7 @@ Each action carries: label · section · actors · purpose · visibility · prec
 - **Assigned / tech change:** changing the tech needs "Can assign techs" (assign_techs). PUT /jobs/:id refuses a changed assigned_to / assigned_roster_tech_id with 403 (unchanged values pass). Auto dispatch start/stop also need it (web DispatchLine / Android DispatchLine canManage).
 - Defaults: team technician off, billing off, dispatcher/manager/admin/owner on; staff set to jobs Full by hand keep both until the owner sets the switch.
 - Verified: web QA as TEST tech (pill shows company name, bell locked) and as owner (bell unlocked); contract test tech_permissions_1217b.
+
+## 2026-12-17 failed texts (David, TEST job on prod) - staging
+- A text that could not be sent (Twilio refused the number, or the company has no texting number) is now saved to the job and the thread with status failed, and the bubble says Not sent (web JobDetail Messages + SmsThread, Android SmsBubble). Before, only sent texts were saved, so Dispatch/Arrived to a fake number left nothing.
+- Dispatch/Arrived already told the tech "Customer was not texted" in that case (never "Customer notified").

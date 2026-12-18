@@ -198,3 +198,7 @@ Both surfaces: `GET /sms/conversations/:id/messages` with the `conversation_id` 
 ## 2026-12-17 technician permissions (David: "what he can SEE, what he can EDIT, what he can EXPORT, each on or off")
 - Every switch is per person, set by the owner on the profile (Team Members, permission package). Defaults: team technician = own data only (Can create new jobs, Inventory: see/change own truck ON; everything else OFF). Dispatcher and Billing get the company-wide switches that fit them; owner/admin/manager get all. The server enforces every one; screens hide what it refuses.
 - A thread opens only if it has messages on one of his jobs (404 otherwise) unless he has "All messages".
+
+## 2026-12-17 failed texts (David, TEST job on prod) - staging
+- A text that could not be sent (Twilio refused the number, or the company has no texting number) is now saved to the job and the thread with status failed, and the bubble says Not sent (web JobDetail Messages + SmsThread, Android SmsBubble). Before, only sent texts were saved, so Dispatch/Arrived to a fake number left nothing.
+- Dispatch/Arrived already told the tech "Customer was not texted" in that case (never "Customer notified").
