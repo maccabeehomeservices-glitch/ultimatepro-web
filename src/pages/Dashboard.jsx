@@ -46,7 +46,7 @@ function JobMap({ jobs, techs }) {
     if (!mapInstance.current) {
       mapInstance.current = new window.google.maps.Map(mapRef.current, {
         zoom: 10,
-        center: { lat: 33.749, lng: -84.388 },
+        center: { lat: 36.8529, lng: -75.9780 }, // same default as Android
         disableDefaultUI: true,
         zoomControl: true,
         styles: [{ featureType: 'poi', elementType: 'labels', stylers: [{ visibility: 'off' }] }],
@@ -472,8 +472,9 @@ export default function Dashboard() {
         </div>
       )}
 
-      {/* Map */}
-      {mapsReady && activeJobs.length > 0 && (
+      {/* Map: always shown, like Android (David 2026-12-17: a tech's Home had no map). It holds the
+          active jobs he can see: his own, or every job with "See all jobs". */}
+      {mapsReady && (
         <div>
           <div className="flex items-center justify-between mb-3">
             <h3 className="font-semibold text-ink">Job Map</h3>
