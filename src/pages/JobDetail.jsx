@@ -981,8 +981,9 @@ export default function JobDetail() {
                 {jobData.scheduled_start && !jobData.reminder_sent_at && (
                 <div className="flex items-center gap-2 flex-1 min-w-[180px]">
                   <span className="text-base">🔔</span>
-                  <select value={reminderMethod} onChange={handleReminderChange}
-                    className="flex-1 rounded-xl border border-hairline px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue bg-card min-h-[36px]">
+                  {/* David 2026-12-17: changing it is the "Change customer notifications" switch (server enforced). */}
+                  <select value={reminderMethod} onChange={handleReminderChange} disabled={!canDo('customer_alerts')}
+                    className="flex-1 rounded-xl border border-hairline px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue bg-card min-h-[36px] disabled:opacity-60">
                     {REMINDER_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
                   </select>
                 </div>
@@ -1011,8 +1012,8 @@ export default function JobDetail() {
                   className="flex-1 text-center py-2 min-h-[44px] hover:bg-background rounded-l-xl">
                   <p className="text-[10px] text-muted uppercase font-semibold">Source</p>
                   <p className="text-xs font-medium text-ink truncate px-1">
-                    {/* David's 102: techs and partner companies see "My Company" (the server strips the source too) */}
-                    {(canDo('see_job_source') && (jobData.job_source_name || jobData.ad_channel_name)) || 'My Company'}
+                    {/* David's 102: techs and partner companies see the company name (the server strips the source too). David 2026-12-17: real name, not "My Company". */}
+                    {(canDo('see_job_source') && (jobData.job_source_name || jobData.ad_channel_name)) || jobData.job_company_name || user?.company_name || 'My Company'}
                   </p>
                   {/* David's 89: the chip shows the SOURCE's own rate (or its override), like Uleadz; same as Android */}
                   {canDo('see_job_source') && jobData.source_rate_pct != null && (
@@ -1038,7 +1039,7 @@ export default function JobDetail() {
                   </p>
                 </button>
               </div>
-              <DispatchLine dispatch={jobData.dispatch} canManage={can('jobs', 'full')}
+              <DispatchLine dispatch={jobData.dispatch} canManage={can('jobs', 'full') && canDo('assign_techs')}
                 onStart={() => offerAction('dispatch/start', 'Auto dispatch started')} onStop={() => offerAction('dispatch/stop', 'Auto dispatch stopped')} />
               {jobData.latest_offer && (
                 <OfferLine offer={jobData.latest_offer} link={jobData.job_link} canManage={can('jobs', 'full')}

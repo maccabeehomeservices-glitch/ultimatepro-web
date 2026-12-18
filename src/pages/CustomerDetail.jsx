@@ -25,7 +25,9 @@ function formatCurrency(v) {
 export default function CustomerDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { canDo } = useAuth();
+  const { canDo, can } = useAuth();
+  // David 2026-12-17: edit customer = the customers permission (Edit own or Full); View only = read only.
+  const canEditCustomer = can('customers', 'edit_self');
   const { showSnack } = useSnackbar();
   const { data, loading, refetch } = useGet(`/customers/${id}`);
   const [activeTab, setActiveTab] = useState('jobs');
@@ -244,9 +246,9 @@ export default function CustomerDetail() {
         >
           <UpPlus size={20} />
         </button>}
-        <button onClick={() => navigate(`/customers/${id}/edit`)} className="p-2 rounded-xl hover:bg-background min-h-[44px] min-w-[44px] flex items-center justify-center text-ink">
+        {canEditCustomer && <button onClick={() => navigate(`/customers/${id}/edit`)} className="p-2 rounded-xl hover:bg-background min-h-[44px] min-w-[44px] flex items-center justify-center text-ink">
           <Edit size={20} />
-        </button>
+        </button>}
         {/* P2.1l Part A: no delete/archive — customers are permanent. */}
       </div>
 
@@ -324,21 +326,22 @@ export default function CustomerDetail() {
                 <div key={c.id} className="flex items-center gap-2 py-1">
                   <Phone size={14} className="text-muted flex-shrink-0" />
                   <span className="text-sm text-ink flex-1">{formatPhone(c.value)}{c.label && <span className="ml-2 text-xs px-1.5 py-0.5 rounded-full bg-background border border-hairline text-muted capitalize">{c.label}</span>}</span>
-                  <button onClick={() => handleDeleteContact(c.id)} className="p-1 text-muted hover:text-red-500 min-h-[32px] min-w-[32px] flex items-center justify-center">
+                  {canEditCustomer && <button onClick={() => handleDeleteContact(c.id)} className="p-1 text-muted hover:text-red-500 min-h-[32px] min-w-[32px] flex items-center justify-center">
                     <X size={14} />
-                  </button>
+                  </button>}
                 </div>
               ))}
             </div>
           )}
-          {showAddPhone ? (
-            <div className="flex gap-2 mb-2">
+          {!canEditCustomer ? null : showAddPhone ? (
+            // David 2026-12-17: on phone web this row pushed the page wider; input gets its own line.
+            <div className="flex flex-wrap gap-2 mb-2 min-w-0">
               <input
                 type="tel"
                 value={addPhoneInput}
                 onChange={e => setAddPhoneInput(e.target.value)}
                 placeholder="+1 (555) 000-0000 or paste multiple"
-                className="flex-1 rounded-xl border border-hairline px-3 py-2 text-sm min-h-[44px] focus:outline-none focus:ring-2 focus:ring-blue"
+                className="w-full min-w-0 basis-full rounded-xl border border-hairline px-3 py-2 text-base min-h-[44px] focus:outline-none focus:ring-2 focus:ring-blue"
                 autoFocus
                 onKeyDown={e => { if (e.key === 'Enter') handleAddContact('phone', addPhoneInput); if (e.key === 'Escape') setShowAddPhone(false); }}
                 onPaste={e => {
@@ -365,21 +368,21 @@ export default function CustomerDetail() {
                 <div key={c.id} className="flex items-center gap-2 py-1">
                   <Mail size={14} className="text-muted flex-shrink-0" />
                   <span className="text-sm text-ink flex-1">{c.value}{c.label && <span className="ml-2 text-xs px-1.5 py-0.5 rounded-full bg-background border border-hairline text-muted capitalize">{c.label}</span>}</span>
-                  <button onClick={() => handleDeleteContact(c.id)} className="p-1 text-muted hover:text-red-500 min-h-[32px] min-w-[32px] flex items-center justify-center">
+                  {canEditCustomer && <button onClick={() => handleDeleteContact(c.id)} className="p-1 text-muted hover:text-red-500 min-h-[32px] min-w-[32px] flex items-center justify-center">
                     <X size={14} />
-                  </button>
+                  </button>}
                 </div>
               ))}
             </div>
           )}
-          {showAddEmail ? (
-            <div className="flex gap-2">
+          {!canEditCustomer ? null : showAddEmail ? (
+            <div className="flex flex-wrap gap-2 min-w-0">
               <input
                 type="email"
                 value={addEmailInput}
                 onChange={e => setAddEmailInput(e.target.value)}
                 placeholder="email@example.com or paste multiple"
-                className="flex-1 rounded-xl border border-hairline px-3 py-2 text-sm min-h-[44px] focus:outline-none focus:ring-2 focus:ring-blue"
+                className="w-full min-w-0 basis-full rounded-xl border border-hairline px-3 py-2 text-base min-h-[44px] focus:outline-none focus:ring-2 focus:ring-blue"
                 autoFocus
                 onKeyDown={e => { if (e.key === 'Enter') handleAddContact('email', addEmailInput); if (e.key === 'Escape') setShowAddEmail(false); }}
                 onPaste={e => {
@@ -467,7 +470,8 @@ export default function CustomerDetail() {
           value={notes}
           onChange={e => setNotes(e.target.value)}
           onBlur={handleNotesBlur}
-          placeholder="Add customer notes..."
+          readOnly={!canEditCustomer}
+          placeholder={canEditCustomer ? "Add customer notes..." : "No notes"}
           rows={3}
           className="w-full text-sm text-ink resize-none focus:outline-none bg-transparent placeholder-muted"
         />

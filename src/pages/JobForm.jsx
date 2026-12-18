@@ -104,7 +104,9 @@ export default function JobForm() {
   const navigate = useNavigate();
   const location = useLocation();
   const { showSnack } = useSnackbar();
-  const { user } = useAuth();
+  const { user, canDo } = useAuth();
+  // David 2026-12-17: picking the tech is the "Can assign techs" switch (server enforced).
+  const canAssign = canDo('assign_techs');
   const isEdit = Boolean(id);
 
   // ── form fields ────────────────────────────────────────────────────────────
@@ -894,6 +896,9 @@ export default function JobForm() {
         <Card>
           <SectionLabel>Assign Technician</SectionLabel>
 
+          {!canAssign ? (
+            <p className="text-sm text-muted py-1">{(form.assign_cat === 'self' || form.assigned_tech_id === user?.id) ? 'Job assigned to you.' : 'Only someone who can assign techs can change this.'}</p>
+          ) : (<>
           {/* Category tabs */}
           <div className="flex gap-1 mb-3 bg-background rounded-xl p-1">
             {ASSIGN_CATS.map(cat => (
@@ -950,6 +955,7 @@ export default function JobForm() {
               ))}
             </select>
           )}
+          </>)}
 
           {/* Notification toggles — only for non-self */}
           {isNonSelf && (
