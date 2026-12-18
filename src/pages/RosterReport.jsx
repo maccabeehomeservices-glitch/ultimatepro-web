@@ -158,7 +158,7 @@ export default function RosterReport() {
           {/* David 2026-12-18 (2): jobs that changed after they were paid carry to the next pay. */}
           <CarriedCard carried={report.carried} />
           {/* P2.27 Tech Balance Sheet (same shared component as TeamReport + the PDF). */}
-          <TechBalanceSheet jobs={jobs} summary={summary} onTogglePaid={canPayOut ? togglePaid : null} />
+          <TechBalanceSheet jobs={jobs} summary={summary} openBalance={report?.open_balance} onTogglePaid={canPayOut ? togglePaid : null} />
         </>
       )}
 

@@ -51,7 +51,7 @@ const Stacked = ({ lines }) => (
 );
 
 // David's 92: per-job Paid / Unpaid (shown when onTogglePaid is given: people with Approve and pay out).
-export default function TechBalanceSheet({ jobs = [], summary = {}, onTogglePaid = null }) {
+export default function TechBalanceSheet({ jobs = [], summary = {}, openBalance = null, onTogglePaid = null }) {
   const reportBalance = Number(summary.total_balance || 0);
   const owed = reportBalance < -0.004;
   return (
@@ -126,7 +126,16 @@ export default function TechBalanceSheet({ jobs = [], summary = {}, onTogglePaid
         <div>
           <div className="text-sm font-bold text-ink">REPORT BALANCE</div>
           {/* David 2026-12-18 (2): say which way the money goes (+ = tech owes, - = company owes). */}
-          <div className="text-xs text-muted" data-testid="tbs-direction">{reportBalance > 0.004 ? `Tech owes the company ${formatMoney(reportBalance)}` : owed ? `Company owes the tech ${formatMoney(Math.abs(reportBalance))}` : 'All settled'}</div>
+          <div className="text-xs text-muted">These dates, paid and unpaid jobs</div>
+          {/* "Who owes whom" = what is still open: unpaid jobs + changes after paid (server open_balance). */}
+          {(() => {
+            const ob = Number(openBalance?.total ?? 0);
+            return (
+              <div className="text-xs font-semibold mt-1" data-testid="tbs-direction" style={{ color: ob > 0.004 ? '#EA580C' : ob < -0.004 ? '#059669' : undefined }}>
+                {ob > 0.004 ? `Still open: tech owes the company ${formatMoney(ob)}` : ob < -0.004 ? `Still open: company owes the tech ${formatMoney(Math.abs(ob))}` : 'Still open: all settled'}
+              </div>
+            );
+          })()}
         </div>
         <div className="text-2xl font-bold" style={{ color: owed ? '#059669' : reportBalance > 0.004 ? '#EA580C' : undefined }}>{signed(reportBalance)}</div>
       </div>

@@ -439,7 +439,7 @@ export default function Reports() {
                       </span>
                       <span className="flex-1 min-w-0">
                         <span className="block font-semibold text-ink truncate">{name}</span>
-                        <span className="block text-xs text-muted">{t.is_roster ? 'Roster' : 'Team'} · {Number(t.jobs_count || 0)} jobs</span>
+                        <span className="block text-xs text-muted">{t.is_roster ? 'Roster' : t.worker_type === 'subcontractor' ? 'Team · 1099' : 'Team'} · {Number(t.jobs_count || 0)} jobs</span>
                       </span>
                       <span className="text-right flex-shrink-0">
                         <span className="block font-bold text-ink">{formatCurrency(bal)}</span>

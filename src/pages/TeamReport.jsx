@@ -181,7 +181,7 @@ export default function TeamReport() {
           {/* "I paid with Zelle" from a 1099 member's link waits here for Confirm / Reject. */}
           <PendingZelleCard claims={report.payment_claims} canDecide={canPayOut} onChanged={() => setReloadKey(k => k + 1)} />
           <CarriedCard carried={report.carried} />
-          <TechBalanceSheet jobs={jobs} summary={summary} onTogglePaid={canPayOut ? togglePaid : null} />
+          <TechBalanceSheet jobs={jobs} summary={summary} openBalance={report?.open_balance} onTogglePaid={canPayOut ? togglePaid : null} />
 
           {/* David's 102 D (item 12): salaried members' base salary for these dates (same as Payroll). */}
           {report?.salary && Number(report.salary.amount) > 0 && (
