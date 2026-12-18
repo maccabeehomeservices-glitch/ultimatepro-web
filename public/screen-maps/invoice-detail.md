@@ -355,3 +355,9 @@
 ## 2026-12-17 Line Items header wraps on phones (staging)
 
 - The Line Items header row (title plus Add Item / Edit items buttons) now wraps instead of pushing the page wider than 375px. Layout only; buttons, routes and visibility unchanged. Found by the web E2E mobile check, VERIFIED 53/53.
+
+## 2026-12-18 item cost in the price book picker (David: "I need to be able to see the cost when I give an estimate")
+- Web `components/PricebookPicker.jsx` and Android `PricebookItemRow` / item screen: each row shows the price and, next to it, a muted "Cost $X"; the item screen shows "Cost $X · Price $Y".
+- Shown only when `GET /pricebook/items` returns `cost_price`, which the server sends only to people whose "see item cost" switch is on (owners and admins by default; technicians off). Never on the customer page, PDF or emails (the picker is team-only).
+- Price book add/edit: someone with the switch off can no longer set or read an item's cost (server ignores cost_price from them and leaves it out of the answer).
+- Test: contract item_cost_picker_1218.

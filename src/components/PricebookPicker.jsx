@@ -18,6 +18,9 @@ import api from '../lib/api';
 const money = (n) => `$${(Number(n) || 0).toFixed(2)}`;
 const priceOf = (it) => Number(it.unit_price ?? it.price ?? 0);
 const isMaterial = (t) => t === 'material' || t === 'part';
+// Item cost for the team (David 2026-12-18). The server leaves cost_price out for anyone whose
+// "see item cost" switch is off, so it shows only when it came back. Never on customer pages, PDFs or emails.
+const costOf = (it) => (it.cost_price === undefined || it.cost_price === null || it.cost_price === '' ? null : Number(it.cost_price));
 
 function TypeIcon({ item, size = 20 }) {
   return isMaterial(item.item_type) ? <Package size={size} className="text-blue" /> : <Wrench size={size} className="text-blue" />;
@@ -42,7 +45,10 @@ function ItemRow({ item, entry, onTap, onAdd, onQty }) {
       <div className="flex-1 min-w-0">
         <p className="text-sm font-semibold text-ink truncate">{item.name}</p>
         {item.sku && <p className="text-xs text-muted truncate">SKU: {item.sku}</p>}
-        <p className="text-sm font-bold text-blue">{money(priceOf(item))}</p>
+        <p className="text-sm">
+          <span className="font-bold text-blue">{money(priceOf(item))}</span>
+          {costOf(item) !== null && <span className="text-xs text-muted ml-2" data-testid="picker-item-cost">Cost {money(costOf(item))}</span>}
+        </p>
       </div>
       {entry ? (
         <div className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
@@ -85,6 +91,7 @@ function ItemDetail({ item, entry, ruleTaxable, onBack, onSave }) {
             <p className="font-bold text-ink">{item.name}</p>
             {item.sku && <p className="text-xs text-muted">SKU: {item.sku}</p>}
             {item.category_name && <p className="text-xs text-muted">{item.category_name}</p>}
+            {costOf(item) !== null && <p className="text-xs text-muted" data-testid="picker-detail-cost">Cost {money(costOf(item))} · Price {money(priceOf(item))}</p>}
           </div>
         </div>
         {item.description && <p className="text-sm text-muted mt-2 whitespace-pre-line">{item.description}</p>}
