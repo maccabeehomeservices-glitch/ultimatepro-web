@@ -285,3 +285,10 @@
 - **Edit customer = the customers permission** (View / Edit own / Full on the profile). Below Edit own: pencil, Add Phone/Email and contact delete are hidden and Notes is read only (web + Android).
 - **+ (new job)** follows "Can create new jobs" and opens the same New Job form (POST /jobs, same server checks).
 - **Add Phone / Add Email on phone web:** the input now takes its own full-width line with 16px text (no iPhone zoom), buttons under it; QA at 375px: no sideways overflow.
+
+## 2026-12-18 texting consent record (staging, hidden while TEXTING_REGISTRATION is off)
+### `customer-detail.sms-consent`
+- **visibility:** web `components/SmsConsentCard.jsx` (after the Billing Agreement card); Android `ui/customers/SmsConsentRow.kt` (after BillingAgreementCard). Shown only when `GET /customers/:id/sms-consent` returns `available:true`.
+- **shows:** per phone the newest record: "Agreed to texts" / "Opted out", how (Verbal, Written, Online booking form, Text reply, Other), by whom, date, note. "Not recorded yet" when none.
+- **Record consent / Record opt-out:** dialog (web Modal, Android AlertDialog) with How + optional note, `POST /customers/:id/sms-consent { status, method, note }` (201; 404 while the switch is off; text_reply refused, those come from inbound STOP/START by themselves).
+- **automatic:** inbound STOP words record revoked; START/YES record granted only after a STOP. Online booking records online_booking when the customer ticks the texting box.

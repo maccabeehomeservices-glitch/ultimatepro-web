@@ -328,6 +328,12 @@ export const customersApi = {
   get: (id) =>
     api.get(`/customers/${id}`),
 
+  // Texting consent record (David 2026-12-18); shown only when the server switch is on.
+  getSmsConsent: (id) =>
+    api.get(`/customers/${id}/sms-consent`),
+  recordSmsConsent: (id, body) =>
+    api.post(`/customers/${id}/sms-consent`, body),
+
   create: (data) =>
     api.post('/customers', {
       first_name: data.first_name,
@@ -1049,13 +1055,15 @@ export const companyApi = {
     api.delete('/provisioning/phone/select'),
   getPhoneUsage: () =>
     api.get('/provisioning/phone/usage'),
-  // Texting registration (David 2026-12-18): saves + sends details only; UltimatePro files with Twilio.
+  // "Turn on texting" (David 2026-12-18): body { path, details, use_cases }; Submit needs both ticks.
   getTextingRegistration: () =>
     api.get('/texting-registration'),
-  saveTextingRegistration: (details) =>
-    api.put('/texting-registration', { path: 'standard', details }),
-  submitTextingRegistration: () =>
-    api.post('/texting-registration/submit'),
+  saveTextingRegistration: (body) =>
+    api.put('/texting-registration', body),
+  submitTextingRegistration: ({ approve_pages, accept_cost }) =>
+    api.post('/texting-registration/submit', { approve_pages, accept_cost }),
+  resendTextingOtp: () =>
+    api.post('/texting-registration/resend-otp'),
 };
 
 // ─── NOTIFICATIONS ───────────────────────────────────────────────────────────

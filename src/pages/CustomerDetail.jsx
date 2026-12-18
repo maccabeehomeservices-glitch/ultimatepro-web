@@ -10,6 +10,7 @@ import { useSnackbar } from '../components/ui/Snackbar';
 import { format } from 'date-fns';
 import BillingAgreementCard from '../components/BillingAgreementCard';
 import LocationsCard from '../components/LocationsCard';
+import SmsConsentCard from '../components/SmsConsentCard';
 
 const tabList = [
   { id: 'jobs', label: 'Jobs' },
@@ -460,6 +461,9 @@ export default function CustomerDetail() {
 
       {/* David's 110: business billing agreement (terms, signing, balance) */}
       <BillingAgreementCard customerId={id} customerEmail={customer.email} />
+
+      {/* Texting consent record (shown only when texting registration is switched on) */}
+      <SmsConsentCard customerId={id} />
 
       {/* Notes card */}
       <Card className="mb-4">

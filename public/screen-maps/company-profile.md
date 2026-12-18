@@ -277,13 +277,16 @@ Both surfaces: `GET /company` → the full `companies` row; map into the form. W
 - **parity:** MATCH (P3.5, Android added 2026-07-14). Android: `loadPhone()` chains `loadPhoneUsage()` (`GET /provisioning/phone/usage`) when `status==='active'`; the usage line is best-effort (silently omitted on error).
 - **status:** OK
 - **status_note:** n/a
-### `company-profile.texting-registration`
-- **visibility:** web + android, a "TEXTING REGISTRATION" block right after PHONE NUMBER (web component `TextingRegistration.jsx`; Android `TextingRegistrationSection.kt` with its own `TextingRegistrationViewModel`). Status line "Texting: {status_text}" for everyone; the form and buttons only for `team_settings:full` and only while `editable` (draft / ready / needs_attention).
-- **load:** `GET /texting-registration` returns `{ status, status_text, path, details, last_error, editable, options: { business_types, industries, positions } }`. EIN comes back masked `XX-XXX1234`; sending the masked value back keeps the stored one.
-- **fields:** legal name, business type (pick), EIN, industry (pick), website, street, suite, city, state, ZIP, contact first, last, job title, position (pick), email, phone.
-- **Save:** `PUT /texting-registration` `{ path:'standard', details }`; 400 names the bad field; 409 once it is with the carriers.
-- **Send for approval / Send again:** PUT then `POST /texting-registration/submit`. Sets status `ready` and shows the server's message. **Calls no Twilio.** Filing happens off-app (David's per-company OK + server switch). Both apps reload from the server after every action.
-- **side effect for texting:** none while it is a draft or sent but not yet filed. Once UltimatePro has filed it with Twilio, the company's texts wait until status is `active` (server answers TEXTING_ACTIVATING); calls are unaffected.
+### `company-profile.texting-registration` ("Turn on texting", rebuilt 2026-12-18, full plan in MISSION_CONTROL)
+- **visibility:** web + android, a "TURN ON TEXTING" block right after PHONE NUMBER (web `pages/settings/TextingRegistration.jsx`; Android `TextingRegistrationSection.kt` + `TextingRegistrationViewModel`). Hidden entirely unless the server env `TEXTING_REGISTRATION=on` (off on staging and prod; `GET` then returns only `{ available:false }` and makes no row). Status line "Texting: {status_text}" for everyone; the form only for `team_settings:full` and only while `editable` (draft, sent-not-filed, needs_attention).
+- **load:** `GET /texting-registration` returns `{ available, filing_open, status, status_text, path, details (pre-filled from the company + owner; EIN masked XX-XXX1234), prefilled[], use_cases[], use_case_options[], steps[Business, Brand, Campaign: status waiting|review|approved|failed|action, text, error], pages{privacy,terms,opt_in}, cost{lines, one_time_cents, monthly_cents, possible_extra_cents, note}, charges[], pages_approved, cost_accepted, can_fix, can_resend_otp, options }`. Never Twilio SIDs.
+- **form:** toggle "No EIN, I'm a sole owner" (path sole_prop: business name, your name, address, email, your own mobile; no tax ID kept, never an SSN; LLC/Inc names refused). Standard path: legal name, business type, EIN, industry, website, address, contact name/title/position/email/phone. Tick boxes "What do you text customers about?" (5). Links to the company's own pages (/texting/<slug>/privacy|terms|opt-in) + tick "I looked at my pages and they are correct". Cost lines ($4.50 brand + $15 carrier review one time, $1.50/month; sole owner $2/month) + the possible $15 note + tick "I agree to these charges".
+- **Save:** `PUT /texting-registration` `{ path, details, use_cases }`; 400 names the bad field; 409 once with the carriers. Any change clears the pages approval.
+- **Submit / Fix and resend:** PUT then `POST /texting-registration/submit` `{ approve_pages:true, accept_cost:true }` (button disabled until both ticks and one use case). Sets `ready`; when filing is open (A2P_ISV_SUBMIT=on + UltimatePro's own ISV account + primary profile) the server files automatically after answering, else it waits as "Sent" and nothing reaches Twilio.
+- **Send the YES text again:** sole owner only, after the brand is approved: `POST /texting-registration/resend-otp`.
+- **On your bill:** charges recorded when Twilio bills (brand, carrier review, monthly line fee). Ledger only; nothing collects them yet.
+- **side effect for texting:** none until filed. Once filed, the company's texts wait until `active` (TEXTING_ACTIVATING); calls unaffected.
+- **tests:** contract `texting_registration_1218` (15, Twilio faked).
 
 ### `company-profile.back`
 - **label:** Back
