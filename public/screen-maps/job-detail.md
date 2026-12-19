@@ -717,7 +717,7 @@ Each action carries: label · section · actors · purpose · visibility · prec
 - 84: dispatch line under Assigned: "Offering to X (2 of 4), N min left" / everyone at once / "accepted by X" / "nobody accepted"; Stop / Run auto dispatch again (POST /jobs/:id/dispatch/stop|start). Refreshes every 10 s while running.
 - 87: shared partner jobs show the Partner closing card on both sides (GET /jobs/:id/closing): numbers, proposed change, Approve closing / Approve change / Reject, Change numbers (parts, card fee, who pays it, who collected, this job's split). Replaces Confirm / Dispute.
 - 81: edit in place: customer name, phones, email (PUT /customers/:id with job_id), job address, city, zip, scheduled time (full row), tags, notes (Duration field removed 2026-12-19; a reschedule keeps the existing arrival-window length); saves on leaving the field; top toast (green / red + old value back); unsaved text saved on leaving; tab close warns. Completed jobs: plain line that money, technician and job type are locked until reopened (server 409); "Money saved by X at T" (money_saved). History: every save logged (field, old, new, who, when), Edits filter, close edits grouped.
-- 80: mic on the notes field, spoken text on top.
+- 80: mic on the notes field, spoken text on top. Web mic (2026-12-19, all mics): Stop turns it off at once even if the browser never reports the end (Edge); last words kept; browsers with no speech (Firefox) show the button and a "Voice typing does not work in this browser" message; a blocked mic says so.
 
 ## 2026-12-13 David's 76
 - Photos: Before / After columns like Android, each photo square with a delete X, and two framed buttons under them: Camera (capture=environment) and Gallery.
