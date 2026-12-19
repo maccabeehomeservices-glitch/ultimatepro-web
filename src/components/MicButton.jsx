@@ -22,7 +22,9 @@ export function addOnTop(existing, spoken) {
 // for the browser's "end" event; Edge sometimes never sends it after stop(), so the mic stayed on.
 // Now Stop turns the button off at once, waits up to 1.5 s for the last words, then aborts and
 // keeps what was heard. Events from an old session are ignored. Finished words are kept by result
-// index, so Safari sending the same final twice adds nothing. A browser with no speech recognition
+// index, so Safari sending the same final twice adds nothing. iPhone Safari (David's partner,
+// every iPhone browser runs on it) often never marks words final and ends late or never: the
+// words heard so far are kept either way. A browser with no speech recognition
 // (Firefox) shows the button and a plain message instead of nothing; a blocked mic says so.
 const NO_SPEECH_MSG = 'Voice typing does not work in this browser. Use Chrome, Edge or Safari, or the mic on your keyboard.'
 const ERROR_MSG = {
@@ -63,7 +65,7 @@ export default function MicButton({ onText, label = 'Speak', continuous = false,
         if (e.results[i].isFinal) {
           s.finals[i] = t
           if (continuous && t && !s.sent[i]) { s.sent[i] = true; textRef.current?.(t) }
-        } else if (i >= e.resultIndex) interim += ' ' + t
+        } else interim += ' ' + t                       // every unfinished piece (iPhone keeps several)
       }
       s.interim = interim.trim()
       setHeard(continuous ? s.interim : sessionText(s, true).slice(-160))
@@ -78,7 +80,9 @@ export default function MicButton({ onText, label = 'Speak', continuous = false,
     }
     r.onend = () => {
       if (rec.current !== r || ses.current !== s) return
-      s.prior = sessionText(s, false); s.finals = []; s.interim = ''
+      // iPhone Safari often never marks words final: keep what was heard when it ends by itself.
+      if (continuous && s.interim) textRef.current?.(s.interim)
+      s.prior = sessionText(s, true); s.finals = []; s.interim = ''
       if (s.wanted) { try { start(s, true); return } catch { /* fall through */ } }
       done(s, false)
     }

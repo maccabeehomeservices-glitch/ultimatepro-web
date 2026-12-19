@@ -7,6 +7,7 @@ import { ownerState, gotoApp } from './helpers.js';
 //  chrome:  stop() sends the last words, then "end"
 //  safari:  the same finished sentence arrives twice
 //  pause:   the browser ends the session by itself after a pause (must keep listening)
+//  ios:     iPhone Safari (the reported phone): words never final, stop() ends 4 s late
 //  none:    no speech recognition at all (Firefox)
 // Uses the New Job form notes (nothing is saved).
 test.use({ storageState: ownerState });
@@ -18,14 +19,16 @@ function fake(mode) {
     constructor() { this.results = []; window.__inst.push(this); }
     start() { this.live = true; }
     emit(t, final) {
+      if (mode === 'ios') final = false;                             // iPhone Safari: never final
       const r = [{ transcript: t }]; r.isFinal = final;
-      const idx = this.results.length && !this.results[this.results.length - 1].isFinal ? this.results.length - 1 : this.results.length;
+      const idx = mode !== 'ios' && this.results.length && !this.results[this.results.length - 1].isFinal ? this.results.length - 1 : this.results.length;
       this.results[idx] = r;
       this.onresult?.({ resultIndex: idx, results: this.results });
       if (final && mode === 'safari') this.onresult?.({ resultIndex: 0, results: this.results });
     }
     stop() {
       if (mode === 'edge') return;                                   // never ends
+      if (mode === 'ios') { setTimeout(() => { this.live = false; this.onend?.(); }, 4000); return; }   // ends late, nothing final
       setTimeout(() => {                                            // the half-heard words become final, then end
         const last = this.results[this.results.length - 1];
         if (last && !last.isFinal) this.emit(last[0].transcript, true);
@@ -48,7 +51,7 @@ async function open(page, mode) {
   return { notes, mic };
 }
 
-for (const mode of ['edge', 'chrome', 'safari']) {
+for (const mode of ['edge', 'chrome', 'safari', 'ios']) {
   test(`notes mic (${mode}): Stop stops at once and keeps the words, newest on top`, async ({ page }) => {
     const { notes, mic } = await open(page, mode);
     await notes.fill('old note');
@@ -58,8 +61,7 @@ for (const mode of ['edge', 'chrome', 'safari']) {
     await mic.click();                                               // Stop
     await expect(mic).toHaveAttribute('aria-pressed', 'false');      // off at once, every browser
     await expect(page.getByTestId('mic-listening')).toHaveCount(0);
-    const want = mode === 'chrome' ? /^first part/ : /^first part second part\nold note$/;
-    await expect(notes).toHaveValue(want, { timeout: 4000 });
+    await expect(notes).toHaveValue('first part second part\nold note', { timeout: 4000 });
     if (mode === 'safari') expect(await notes.inputValue()).not.toMatch(/first part first part/);
   });
 }
@@ -101,7 +103,7 @@ test('blocked microphone says so', async ({ page }) => {
   await expect(page.getByTestId('mic-message')).toContainText('microphone is blocked');
 });
 
-for (const mode of ['edge', 'safari']) {
+for (const mode of ['edge', 'safari', 'ios']) {
   test(`Speak the Job (${mode}): each sentence shows once, Stop stops at once`, async ({ page }) => {
     await page.addInitScript(fake, mode);
     await gotoApp(page, '/jobs/new');
@@ -115,3 +117,14 @@ for (const mode of ['edge', 'safari']) {
     await expect(box).toHaveValue('John Smith needs a spring', { timeout: 4000 });
   });
 }
+
+test('iPhone Safari: a pause ends the session with nothing final; the words are kept and it keeps listening', async ({ page }) => {
+  const { notes, mic } = await open(page, 'ios');
+  await mic.click();
+  await page.evaluate(() => { window.__say('before pause'); window.__pause(); });
+  await expect(mic).toHaveAttribute('aria-pressed', 'true');
+  await page.evaluate(() => window.__say('after pause'));
+  await mic.click();
+  await expect(mic).toHaveAttribute('aria-pressed', 'false');
+  await expect(notes).toHaveValue('before pause after pause', { timeout: 4000 });
+});
