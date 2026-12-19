@@ -199,3 +199,5 @@ Android PaymentScreen `vm.loadInv(id)`, prefills the amount with `balance_due`. 
 
 ## 2026-12-18 batch 2: Close job by hand (David) - staging
 - A payment can now also come from **Close job by hand** on the job card (POST /jobs/:id/manual-close): one completed payment with the method picked from the company's method list, collected_by tech or company, notes "Closed by hand" / "Collected by the technician (closed by hand)". When the job has no invoice the server makes a one-line draft invoice "Job total" (notes "Closed by hand (manual close)"), marked paid by that payment. No invoice or receipt is sent. See job-detail.md.
+
+- **2026-12-19 (David: "pick ... Zelle email, phone number, or tag, or QR code, or all of them"):** the card has separate **Zelle email**, **Zelle phone** and **Zelle tag** lines (plus Name on Zelle and the QR). Fill any or all. An old saved "email or phone" value is read into the matching line. PUT /company/zelle takes {name, email, phone, tag}; an older app sending {handle} still works. Same on web and Android.

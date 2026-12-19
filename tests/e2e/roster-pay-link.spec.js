@@ -25,6 +25,11 @@ test('tech page: this billing week, unpaid jobs, Zelle details; other periods; I
   await expect(page.getByTestId('rr-pdf')).toHaveAttribute('href', new RegExp('/public/roster-pay/' + STATE.token + '/pdf[?]from=[0-9]{4}-[0-9]{2}-[0-9]{2}&to='));
   await expect(page.getByTestId('rr-balance')).toContainText('$90.00');
   await expect(page.getByTestId('rr-zelle')).toContainText('pay@demo.local');
+  // David 2026-12-19: every filled Zelle line shows (email, phone, tag).
+  await expect(page.getByTestId('rr-zelle')).toContainText('Zelle phone');
+  await expect(page.getByTestId('rr-zelle')).toContainText('7575550100');
+  await expect(page.getByTestId('rr-zelle')).toContainText('Zelle tag');
+  await expect(page.getByTestId('rr-zelle')).toContainText('demodoor');
 
   await page.getByRole('button', { name: 'Last Week' }).click();
   await expect(page.getByText('No jobs in this period.')).toBeVisible();
@@ -96,5 +101,7 @@ test.describe('office', () => {
     await gotoApp(page, '/settings/payment-methods');
     await expect(page.getByText('Zelle (roster tech report link)')).toBeVisible({ timeout: 20_000 });
     await expect(page.getByPlaceholder('pay@yourcompany.com')).toHaveValue('pay@demo.local');
+    await expect(page.getByPlaceholder('(757) 555-0100')).toHaveValue('7575550100');
+    await expect(page.getByPlaceholder('yourcompany', { exact: true })).toHaveValue('demodoor');
   });
 });

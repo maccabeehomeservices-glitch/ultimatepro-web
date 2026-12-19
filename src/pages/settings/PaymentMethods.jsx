@@ -154,9 +154,9 @@ export default function PaymentMethods() {
 function ZelleSetupCard({ canEdit }) {
   const { showSnack } = useSnackbar()
   const [z, setZ] = useState(null)
-  const [form, setForm] = useState({ name: '', handle: '' })
+  const [form, setForm] = useState({ name: '', email: '', phone: '', tag: '' })
   const [busy, setBusy] = useState(false)
-  useEffect(() => { api.get('/company/zelle').then(r => { setZ(r.data); setForm({ name: r.data?.name || '', handle: r.data?.handle || '' }) }).catch(() => setZ({})) }, [])
+  useEffect(() => { api.get('/company/zelle').then(r => { setZ(r.data); setForm({ name: r.data?.name || '', email: r.data?.email || '', phone: r.data?.phone || '', tag: r.data?.tag || '' }) }).catch(() => setZ({})) }, [])
   async function save() {
     setBusy(true)
     try { const r = await api.put('/company/zelle', form); setZ(r.data); showSnack('Zelle details saved', 'success') }
@@ -182,7 +182,10 @@ function ZelleSetupCard({ canEdit }) {
       {!z ? <LoadingSpinner /> : (
         <div className="mt-3 space-y-2">
           <Input label="Name on Zelle" value={form.name} disabled={!canEdit} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="Your business name" />
-          <Input label="Zelle email or phone" value={form.handle} disabled={!canEdit} onChange={e => setForm(f => ({ ...f, handle: e.target.value }))} placeholder="pay@yourcompany.com" />
+          {/* David 2026-12-19: fill any or all; the link page shows each one that is filled. */}
+          <Input label="Zelle email" type="email" value={form.email} disabled={!canEdit} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} placeholder="pay@yourcompany.com" />
+          <Input label="Zelle phone" type="tel" value={form.phone} disabled={!canEdit} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} placeholder="(757) 555-0100" />
+          <Input label="Zelle tag" value={form.tag} disabled={!canEdit} onChange={e => setForm(f => ({ ...f, tag: e.target.value }))} placeholder="yourcompany" />
           {canEdit && <Button className="w-full" loading={busy} onClick={save}>Save Zelle details</Button>}
           <div className="pt-2">
             <p className="text-sm font-medium text-ink">Zelle QR code</p>

@@ -173,7 +173,9 @@ export default function RosterPayPage() {
               {zelle.qr_url && <img src={zelle.qr_url} alt="Zelle QR code" className="w-48 h-48 object-contain mx-auto rounded-xl border border-hairline bg-white" />}
               <dl className="mt-3 space-y-1 text-sm">
                 {zelle.name && <div className="flex justify-between gap-3"><dt className="text-muted">Send to</dt><dd className="text-ink font-medium text-right">{zelle.name}</dd></div>}
-                {zelle.handle && <div className="flex justify-between gap-3"><dt className="text-muted">Zelle</dt><dd className="text-ink font-medium text-right break-all">{zelle.handle}</dd></div>}
+                {[['Zelle email', zelle.email], ['Zelle phone', zelle.phone], ['Zelle tag', zelle.tag]].filter(([, v]) => v).map(([k, v]) => (
+                  <div key={k} className="flex justify-between gap-3"><dt className="text-muted">{k}</dt><dd className="text-ink font-medium text-right break-all">{v}</dd></div>
+                ))}
                 <div className="flex justify-between gap-3"><dt className="text-muted">Amount</dt><dd className="text-ink font-bold">{formatMoney(owed)}</dd></div>
               </dl>
               <p className="text-xs text-muted mt-2">Open your bank app, scan the code or send to the Zelle above, and type the amount. Then tap the button below.</p>
