@@ -784,3 +784,6 @@ Each action carries: label · section · actors · purpose · visibility · prec
 ## 2026-12-19 order on Job Details (David, move only) - staging
 - Details tab order, web and Android: status/schedule row, Source | Type | Assigned card, source notice card, cancel reason, **Send to Tech** (moved up from under Notes), Customer, job details, linked job, Notes, Estimates / Invoice, Before / After photos, Partner Permissions, **Profit Allocation** (moved down from under Invoice; same office-only condition), then the Add Parts + Charge Payment row, then the parts list card **under** that row (only when parts exist). The "Parts" title and "No parts added" text are gone. Same buttons, routes and conditions as before.
 - Web test: tests/e2e/job-detail-order.spec.js (read only).
+
+## 2026-12-19 Close by hand: who paid the fee (David) - staging
+- Under Fees, chips "Who paid it": Company (default) / Tech, web testids manual-close-fee-company / manual-close-fee-tech, same on Android. Sent as fees_by; stored on jobs.override_fees_by (migration 0080). The fee still comes off the top before the split; Tech = paid back to the tech on the report (reimbursement), Company = the company's cost. Before this, a typed fee on a cash job always counted as the company's.

@@ -20,7 +20,7 @@ function Chip({ selected, onClick, children, testId }) {
   );
 }
 
-const blank = () => ({ amount: '', collected_by: 'tech', method: '', parts: [], fees: '', notes: '' });
+const blank = () => ({ amount: '', collected_by: 'tech', method: '', parts: [], fees: '', fees_by: 'company', notes: '' });
 
 export default function ManualCloseModal({ isOpen, onClose, jobId, onDone }) {
   const { options: methods } = usePaymentMethods();
@@ -52,6 +52,7 @@ export default function ManualCloseModal({ isOpen, onClose, jobId, onDone }) {
         method,
         parts,
         fees: form.fees === '' ? null : Number(form.fees),
+        fees_by: form.fees_by,
         notes: form.notes.trim() || undefined,
       });
       onDone?.(res.data?.message || 'Job closed');
@@ -123,6 +124,12 @@ export default function ManualCloseModal({ isOpen, onClose, jobId, onDone }) {
           <input type="number" inputMode="decimal" min="0" step="0.01" value={form.fees} placeholder="Card or processing fee"
             onChange={e => set('fees', e.target.value)} className={inputCls} data-testid="manual-close-fees" />
         </label>
+        {/* David 2026-12-19: who paid the fee, like parts. Tech: paid back to the tech on the report. Company: the company's cost. */}
+        <div className="flex gap-2 flex-wrap items-center -mt-2">
+          <span className="text-xs text-muted">Who paid it</span>
+          <Chip selected={form.fees_by === 'company'} onClick={() => set('fees_by', 'company')} testId="manual-close-fee-company">Company</Chip>
+          <Chip selected={form.fees_by === 'tech'} onClick={() => set('fees_by', 'tech')} testId="manual-close-fee-tech">Tech</Chip>
+        </div>
 
         <label className="block">
           <span className="block text-[12px] font-medium text-muted mb-1">Notes</span>
