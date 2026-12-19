@@ -42,7 +42,17 @@ export function diffPackage(schema, role, pkg) {
   return Object.keys(out).length ? out : null
 }
 
-export default function PermissionPackage({ schema, value, onChange, disabled = false }) {
+// David 2026-12-19: for a Team technician the tax switch is how he charges, shown as "Charges through
+// the company" (on = the switch off) with a short line under it. A W2 always charges through the company.
+// role / workerType are optional ('employee' = W2, 'subcontractor' = 1099). Same on Android.
+function techView(t, role, workerType, value) {
+  if (!t.tech_invert || role !== 'technician') return null
+  const w2 = !!workerType && workerType !== 'subcontractor'
+  const through = w2 || !value.toggles?.[t.key]
+  return { label: t.tech_label, checked: through, locked: w2, hint: w2 ? t.tech_hint_w2 : (through ? t.tech_hint_on : t.tech_hint_off) }
+}
+
+export default function PermissionPackage({ schema, value, onChange, disabled = false, role = null, workerType = null }) {
   const [open, setOpen] = useState(null)
   if (!schema) return null
   const sections = schema.ui_sections || [...(schema.sections || []), 'partners']
@@ -87,13 +97,25 @@ export default function PermissionPackage({ schema, value, onChange, disabled = 
                     })}
                   </div>
                 )}
-                {ts.map(t => (
-                  <div key={t.key} className="flex items-center justify-between gap-3 min-h-[44px]">
-                    <span className="text-sm text-ink">{t.label}</span>
-                    <Toggle checked={!!value.toggles?.[t.key]} disabled={disabled}
-                      onChange={() => onChange({ ...value, toggles: { ...value.toggles, [t.key]: !value.toggles?.[t.key] } })} />
-                  </div>
-                ))}
+                {ts.map(t => {
+                  const tv = techView(t, role, workerType, value)
+                  const flip = () => onChange({ ...value, toggles: { ...value.toggles, [t.key]: !value.toggles?.[t.key] } })
+                  if (tv) return (
+                    <div key={t.key} data-testid={`perm-${t.key}`}>
+                      <div className="flex items-center justify-between gap-3 min-h-[44px]">
+                        <span className="text-sm text-ink">{tv.label}</span>
+                        <Toggle checked={tv.checked} disabled={disabled || tv.locked} onChange={flip} />
+                      </div>
+                      {tv.hint && <p className="text-xs text-muted -mt-1">{tv.hint}</p>}
+                    </div>
+                  )
+                  return (
+                    <div key={t.key} className="flex items-center justify-between gap-3 min-h-[44px]">
+                      <span className="text-sm text-ink">{t.label}</span>
+                      <Toggle checked={!!value.toggles?.[t.key]} disabled={disabled} onChange={flip} />
+                    </div>
+                  )
+                })}
               </div>
             )}
           </div>

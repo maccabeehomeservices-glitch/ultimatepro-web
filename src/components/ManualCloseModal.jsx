@@ -7,6 +7,7 @@ import { X } from 'lucide-react';
 import api, { jobsApi } from '../lib/api';
 import { Button, Modal } from './ui';
 import usePaymentMethods from '../hooks/usePaymentMethods';
+import { useAuth } from '../hooks/useAuth';
 
 const PROVIDER_LABEL = { company: 'Company', tech: 'Tech', source: 'Job source' };
 const inputCls = 'w-full rounded-[11px] border border-hairline bg-card px-3 py-2.5 min-h-[44px] text-base text-ink';
@@ -20,7 +21,7 @@ function Chip({ selected, onClick, children, testId }) {
   );
 }
 
-const blank = () => ({ amount: '', collected_by: 'tech', method: '', parts: [], fees: '', fees_by: 'company', notes: '' });
+const blank = () => ({ amount: '', collected_by: 'tech', method: '', parts: [], fees: '', fees_by: 'company', notes: '', tax_on: false, tax_rate: '' });
 
 export default function ManualCloseModal({ isOpen, onClose, jobId, onDone }) {
   const { options: methods } = usePaymentMethods();
@@ -28,12 +29,25 @@ export default function ManualCloseModal({ isOpen, onClose, jobId, onDone }) {
   const [providers, setProviders] = useState(['company', 'tech']);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
+  // David 2026-12-19: the amount includes tax. Starts with the company's tax for a company-money job
+  // (Add tax automatically); for a tech who charges on his own the office sets it. Server applies it.
+  const { canChangeTax } = useAuth();
+  const canTax = canChangeTax();
+  const [taxInfo, setTaxInfo] = useState(null);   // { decision, area }
 
   useEffect(() => {
     if (!isOpen || !jobId) return;
-    setForm(blank()); setError(null);
+    setForm(blank()); setError(null); setTaxInfo(null);
     jobsApi.partOptions(jobId).then(r => { if (r.data?.providers?.length) setProviders(r.data.providers); }).catch(() => {});
+    api.get('/company/tax-default', { params: { job_id: jobId } }).then(r => {
+      setTaxInfo(r.data || null);
+      // David 2026-12-19: a team member's money is the company's; a roster tech (or 1099 on his own) holds his.
+      setForm(f => ({ ...f, tax_on: !!r.data?.decision?.tax_enabled, collected_by: r.data?.charges_through_company === false ? 'tech' : 'company' }));
+    }).catch(() => {});
   }, [isOpen, jobId]);
+  const taxRateNow = form.tax_on ? Number(taxInfo?.decision?.tax_rate ?? taxInfo?.area?.rate ?? form.tax_rate) || 0 : 0;
+  const taxName = taxInfo?.decision?.tax_area_name || taxInfo?.area?.name || null;
+  const taxPart = taxRateNow > 0 && Number(form.amount) > 0 ? Number(form.amount) - Number(form.amount) / (1 + taxRateNow / 100) : 0;
 
   const method = form.method || methods[0]?.value || 'cash';
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
@@ -54,6 +68,7 @@ export default function ManualCloseModal({ isOpen, onClose, jobId, onDone }) {
         fees: form.fees === '' ? null : Number(form.fees),
         fees_by: form.fees_by,
         notes: form.notes.trim() || undefined,
+        ...(canTax ? { tax_enabled: !!form.tax_on, ...(form.tax_on && !taxInfo?.decision && !taxInfo?.area ? { tax_rate: Number(form.tax_rate) } : {}) } : {}),
       });
       onDone?.(res.data?.message || 'Job closed');
     } catch (err) {
@@ -75,6 +90,23 @@ export default function ManualCloseModal({ isOpen, onClose, jobId, onDone }) {
           <input type="number" inputMode="decimal" min="0" step="0.01" value={form.amount} placeholder="0.00"
             onChange={e => set('amount', e.target.value)} className={inputCls} data-testid="manual-close-amount" />
         </label>
+
+        {canTax && (
+          <div data-testid="manual-close-tax">
+            <div className="flex gap-2 flex-wrap items-center">
+              <span className="text-[12px] font-medium text-muted">Tax included</span>
+              <Chip selected={!form.tax_on} onClick={() => set('tax_on', false)} testId="manual-close-tax-off">No tax</Chip>
+              <Chip selected={form.tax_on} onClick={() => set('tax_on', true)} testId="manual-close-tax-on">{taxName ? `${taxName} ${Number(taxInfo?.decision?.tax_rate ?? taxInfo?.area?.rate)}%` : 'Add tax'}</Chip>
+            </div>
+            {form.tax_on && !taxName && (
+              <input type="number" inputMode="decimal" min="0" step="0.001" value={form.tax_rate} placeholder="Tax rate % (city in no tax area)"
+                onChange={e => set('tax_rate', e.target.value)} className={`${inputCls} mt-2`} data-testid="manual-close-tax-rate" />
+            )}
+            <p className="text-xs text-muted mt-1">{form.tax_on
+              ? `Of the amount, ${'$'}${taxPart.toFixed(2)} is tax. Used when the job has no invoice yet.`
+              : 'No tax on this job. Used when the job has no invoice yet.'}</p>
+          </div>
+        )}
 
         <div>
           <p className="text-[12px] font-medium text-muted mb-1">Who collected it</p>

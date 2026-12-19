@@ -415,7 +415,8 @@ export default function UserManagement() {
           ) : pkg && (
             <div>
               <label className="block text-xs font-semibold text-ink mb-1">Permissions (tap a section to adjust)</label>
-              <PermissionPackage schema={schema} value={pkg} onChange={changePkg} />
+              <PermissionPackage schema={schema} value={pkg} onChange={changePkg} role={form.role}
+                workerType={mode === 'person' && editingUser ? (payForm?.worker_type || editingUser?.worker_type || null) : null} />
               {mode === 'person' && (
                 saveAsName === null
                   ? <Button variant="outlined" className="w-full mt-2" onClick={() => setSaveAsName('')}>Save as new role</Button>

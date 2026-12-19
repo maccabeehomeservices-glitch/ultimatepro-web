@@ -18,7 +18,7 @@ const settingsItems = [
   { to: '/settings/online-booking', icon: Globe, label: 'Online Booking' },
   { to: '/settings/job-sources', icon: Tag, label: 'Job Sources' },
   { to: '/settings/job-types', icon: Wrench, label: 'Job Types' },
-  { to: '/settings/tax', icon: Tag, label: 'Tax Areas' },
+  { to: '/settings/tax', icon: Tag, label: 'Tax Rules' },
   { to: '/settings/payment-methods', icon: CreditCard, label: 'Payment Methods' },
   { to: '/settings/billing-agreement', icon: FileSignature, label: 'Billing Agreement' },
   { to: '/settings/membership-plans', icon: UpCard, label: 'Membership Plans' },

@@ -32,7 +32,7 @@ export default function TaxSettings() {
     try {
       const r = await companyApi.updateTaxSettings(next);
       setTax(r.data);
-      showSnack('Tax areas saved', 'success');
+      showSnack('Tax rules saved', 'success');
       return true;
     } catch (err) {
       showSnack(err?.response?.data?.error || 'Failed to save', 'error');
@@ -75,7 +75,7 @@ export default function TaxSettings() {
           <UpBack size={20} />
         </button>
         <div className="flex-1">
-          <h1 className="text-xl font-bold text-ink">Tax Areas</h1>
+          <h1 className="text-xl font-bold text-ink">Tax Rules</h1>
           <p className="text-xs text-muted">The job's city picks the area when you add tax</p>
         </div>
         {tax && <Button onClick={openNew}><UpPlus size={16} /> Add Area</Button>}
@@ -85,6 +85,18 @@ export default function TaxSettings() {
         <>
           <Card className="mb-4">
             <p className="text-sm text-muted">Parts and materials are always taxed. Each area decides whether labor is taxed. A city in no area gets no tax rate until you set one on the job.</p>
+          </Card>
+          {/* David 2026-12-19: the company's automatic tax for jobs whose money goes to the company. */}
+          <Card className="mb-4">
+            <div className="flex items-center gap-3">
+              <div className="flex-1 min-w-0">
+                <p className="font-semibold text-ink">Add tax automatically</p>
+                <p className="text-xs text-muted">{tax.auto_apply
+                  ? "On: new estimates, invoices and manual closings get the job city's tax area when the money goes to the company."
+                  : 'Off: no tax is added unless someone taps Add tax.'} Techs who charge on their own set their own tax.</p>
+              </div>
+              <Toggle checked={!!tax.auto_apply} onChange={() => save({ ...tax, auto_apply: !tax.auto_apply })} />
+            </div>
           </Card>
           {/* David's item 97: tax in the split is the company's choice; each tech's profile can override it. */}
           <Card className="mb-4">

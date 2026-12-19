@@ -163,6 +163,20 @@ export default function EstimateBuilder() {
   const [stdSection, setStdSection] = useState(emptySection());
 
   const { data: existingData, loading: loadingExisting } = useGet(isEdit ? `/estimates/${id}` : null, [id]);
+  // David 2026-12-19: a NEW estimate starts with the company's tax (the job city's area when "Add tax
+  // automatically" is on and the money goes to the company). Same rule the server applies on save.
+  const taxTouched = useRef(false);
+  useEffect(() => {
+    if (isEdit || taxTouched.current || (!prefilledJobId && !customerId)) return;
+    let gone = false;
+    api.get('/company/tax-default', { params: { ...(prefilledJobId ? { job_id: prefilledJobId } : {}), ...(customerId ? { customer_id: customerId } : {}) } })
+      .then(r => {
+        if (gone || taxTouched.current) return;
+        const d = r.data?.decision;
+        setTaxArea(d?.tax_enabled ? { name: d.tax_area_name || null, rate: Number(d.tax_rate) || 0, labor: d.tax_labor === true } : null);
+      }).catch(() => {});
+    return () => { gone = true; };
+  }, [isEdit, prefilledJobId, customerId]);
   // Sync hydration from existing estimate row
   useEffect(() => {
     if (isEdit && existingData) {
@@ -419,6 +433,7 @@ export default function EstimateBuilder() {
     return null;
   }
   async function addTax() {
+    taxTouched.current = true;
     setTaxBusy(true);
     try {
       const loc = await jobCity();
@@ -1103,8 +1118,10 @@ export default function EstimateBuilder() {
           />
         </Card>
 
-        {/* QA#57: Add tax (company rules). Saved as each line's tax_rate, same as Android. */}
-        <Card>
+        {/* QA#57: Add tax (company rules). Saved as each line's tax_rate, same as Android.
+            David 2026-12-19: a tech who charges through the company sees no tax card at all;
+            the company's tax applies (the totals still show it). */}
+        {canTax && <Card>
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
               <p className="font-medium text-ink">Tax</p>
@@ -1113,14 +1130,13 @@ export default function EstimateBuilder() {
                   : `${appliedRateName ? appliedRateName + ' ' : ''}${appliedTax}% on materials${laborTaxable ? ' and labor' : ''}`}
               </p>
             </div>
-            {!canTax && <p className="text-xs text-muted shrink-0" data-testid="tax-office-only">Set by the office</p>}
-            {canTax && <div className="flex gap-2 shrink-0">
-              {appliedTax != null && <Button variant="outlined" onClick={() => setTaxArea(null)}>Remove</Button>}
+            <div className="flex gap-2 shrink-0">
+              {appliedTax != null && <Button variant="outlined" onClick={() => { taxTouched.current = true; setTaxArea(null) }}>Remove</Button>}
               {appliedTax == null && <Button variant="outlined" loading={taxBusy} onClick={addTax}>Add tax</Button>}
-              {appliedTax != null && <Button variant="outlined" onClick={() => setShowTaxPicker(true)}>Change</Button>}
-            </div>}
+              {appliedTax != null && <Button variant="outlined" onClick={() => { taxTouched.current = true; setShowTaxPicker(true) }}>Change</Button>}
+            </div>
           </div>
-        </Card>
+        </Card>}
         {/* David's 77: the job's city is in no tax area */}
         <Modal isOpen={!!taxLookup} onClose={() => setTaxLookup(null)} title="Set tax rate">
           {taxLookup && (
@@ -1130,7 +1146,7 @@ export default function EstimateBuilder() {
               </p>
               {taxLookup.city && (<>
                 <Input label="Tax rate for this city (%)" type="number" value={taxLookupRate} onChange={e => setTaxLookupRate(e.target.value)} />
-                <p className="text-xs text-muted">It applies to this job and is added to Settings, Tax Areas.</p>
+                <p className="text-xs text-muted">It applies to this job and is added to Settings, Tax Rules.</p>
               </>)}
               <div className="flex gap-2 justify-end">
                 <Button variant="outlined" onClick={() => setTaxLookup(null)}>Cancel</Button>
@@ -1157,8 +1173,8 @@ export default function EstimateBuilder() {
         <Modal isOpen={showTaxPicker} onClose={() => setShowTaxPicker(false)} title="Change tax area">
           {(taxSettings?.rates || []).length === 0 ? (
             <div className="space-y-3">
-              <p className="text-sm text-muted">No tax areas set up yet. Add them in Settings, Tax Areas.</p>
-              <Button className="w-full" onClick={() => navigate('/settings/tax')}>Open Tax Areas</Button>
+              <p className="text-sm text-muted">No tax areas set up yet. Add them in Settings, Tax Rules.</p>
+              <Button className="w-full" onClick={() => navigate('/settings/tax')}>Open Tax Rules</Button>
             </div>
           ) : (
             <div className="space-y-2">
@@ -1168,7 +1184,7 @@ export default function EstimateBuilder() {
                   <span>{r.name}{r.id === taxSettings.default_rate_id ? ' (default)' : ''}</span><span>{r.rate}%</span>
                 </Button>
               ))}
-              <p className="text-xs text-muted pt-1">Materials are always taxed. Each area sets whether labor is taxed (Settings, Tax Areas).</p>
+              <p className="text-xs text-muted pt-1">Materials are always taxed. Each area sets whether labor is taxed (Settings, Tax Rules).</p>
             </div>
           )}
         </Modal>

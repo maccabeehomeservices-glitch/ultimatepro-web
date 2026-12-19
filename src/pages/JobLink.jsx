@@ -21,6 +21,8 @@ export default function JobLink() {
   }), [token])
 
   const [info, setInfo] = useState(null)
+  // David 2026-12-19: off = he charges through the company (roster profile); no Add tax for him.
+  const canTax = info?.can?.change_tax !== false
   const [dead, setDead] = useState(null)
   const [job, setJob] = useState(null)
   const [customer, setCustomer] = useState(null)
@@ -151,15 +153,17 @@ export default function JobLink() {
   async function closeNext() {
     const items = close.items.filter(i => i.name.trim()).map(toRow)
     if (!items.length) { say('Add what you sold first', false); return }
-    if (close.taxOn && !close.area && !(Number(close.rate) >= 0 && close.rate !== '')) { say('Type the tax rate', false); return }
+    if (canTax && close.taxOn && !close.area && !(Number(close.rate) >= 0 && close.rate !== '')) { say('Type the tax rate', false); return }
     setBusy(true)
     try {
       let inv = close.inv
       inv = inv ? (await http.put(`/invoices/${inv.id}`, { line_items: items })).data
                 : (await http.post('/invoices', { customer_id: job.customer_id, job_id: job.id, line_items: items })).data
-      inv = (await http.put(`/invoices/${inv.id}/tax`, close.taxOn
+      // David 2026-12-19: a tech who charges through the company never sets tax; the company's applies.
+      if (canTax) inv = (await http.put(`/invoices/${inv.id}/tax`, close.taxOn
         ? { tax_enabled: true, tax_rate: close.area ? Number(close.area.rate) : Number(close.rate), tax_area_name: close.area?.name || null, tax_labor: close.area ? close.area.labor_taxable === true : false }
         : { tax_enabled: false })).data
+      else inv = (await http.get(`/invoices/${inv.id}`)).data
       setClose(c => ({ ...c, step: 'pay', inv }))
       setClosePay(p => ({ ...p, amount: String(inv.balance_due ?? inv.total ?? '') }))
       await loadAll()
@@ -392,12 +396,12 @@ export default function JobLink() {
               ))}
               {!shownPb.length && <p className="text-sm text-muted p-3">No items</p>}
             </div>
-            <div className="border border-hairline rounded-xl p-3 space-y-2">
+            {canTax && <div className="border border-hairline rounded-xl p-3 space-y-2">
               <Toggle checked={close.taxOn} onChange={e => setClose(c => ({ ...c, taxOn: e.target.checked }))} label="Add tax" />
               {close.taxOn && (close.area
                 ? <p className="text-sm text-muted">Tax, {close.area.name} {Number(close.area.rate)}%: parts{close.area.labor_taxable ? ' and labor' : ' only'}</p>
                 : <Input label="Tax rate % (job city is outside the tax areas)" type="number" value={close.rate} onChange={e => setClose(c => ({ ...c, rate: e.target.value }))} />)}
-            </div>
+            </div>}
             <p className="text-sm text-ink text-right">Before tax {money(close.items.reduce((s, i) => s + (Number(i.quantity) || 1) * (Number(i.unit_price) || 0), 0))}</p>
             <div className="flex gap-2">
               <Button variant="outlined" className="flex-1" onClick={() => setClose(null)}>Cancel</Button>

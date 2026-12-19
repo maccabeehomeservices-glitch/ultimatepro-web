@@ -192,6 +192,18 @@ export default function RosterTechs() {
               ? 'Every job goes straight out as the full job text with their private job link.'
               : 'They first get a short preview (no customer details) and reply ACCEPT or REJECT. On accept, the full job text and their job link go out right away.'}</p>
           </div>
+          {/* David 2026-12-19: who the customer pays. Stored as link_perms.change_tax (false = through the
+              company). Default for a roster tech: on his own. Same on Android. */}
+          <div>
+            <div className="flex items-center justify-between gap-3 min-h-[44px]">
+              <span className="text-sm text-ink font-medium">Charges through the company</span>
+              <Toggle checked={form.link_perms?.change_tax === false}
+                onChange={() => setForm(p => ({ ...p, link_perms: { ...p.link_perms, change_tax: p.link_perms?.change_tax === false } }))} />
+            </div>
+            <p className="text-xs text-muted" data-testid="roster-charges-hint">{form.link_perms?.change_tax === false
+              ? "Card, ScanPay and checks go to the company. The company's tax rules apply."
+              : 'Charges on his own system and pays the company its share on his report. He sets his own tax.'}</p>
+          </div>
           <div>
             <p className="text-[12px] font-medium text-muted mb-1">Their job link can also</p>
             {LINK_EXTRAS.map(([k, l]) => (

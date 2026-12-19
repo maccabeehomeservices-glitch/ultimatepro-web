@@ -1,6 +1,7 @@
 // David's 90 (2026-12-13): who is holding the money. Card charged in the app or the payment link
 // is always the company (the server enforces it). For cash, check, Zelle and a card run on the
-// tech's own machine, pick Tech or Company; empty = the server's default (a tech recording = tech).
+// tech's own machine, pick Tech or Company; empty = the server's default (David 2026-12-19: a team
+// member's money is the company's; a roster tech's, or a 1099 who charges on his own, is his).
 // Same choice on Android.
 import { Button } from './ui'
 

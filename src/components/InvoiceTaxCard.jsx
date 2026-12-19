@@ -12,7 +12,7 @@ import { useAuth } from '../hooks/useAuth';
 export default function InvoiceTaxCard({ invoice, onChanged, request }) {
   const { showSnack } = useSnackbar();
   const { canChangeTax } = useAuth();
-  const canTax = canChangeTax();   // David 2026-12-19: "Can add or change tax"; off = read only
+  const canTax = canChangeTax();   // David 2026-12-19: off = he charges through the company (no tax card)
   const [busy, setBusy] = useState(false);
   const [lookup, setLookup] = useState(null);   // { city, state } when the city is in no area
   const [rate, setRate] = useState('');
@@ -27,7 +27,8 @@ export default function InvoiceTaxCard({ invoice, onChanged, request }) {
     if (request.action === 'on' && !on) addTax();
     if (request.action === 'off' && on) remove();
   }, [request?.n]); // eslint-disable-line
-  if (!invoice) return null;
+  // David 2026-12-19: a tech who charges through the company sees no tax card; the company's tax applies.
+  if (!invoice || !canTax) return null;
 
   async function apply(area) {
     await api.put(`/invoices/${invoice.id}/tax`, area
@@ -74,8 +75,7 @@ export default function InvoiceTaxCard({ invoice, onChanged, request }) {
               : invoice.tax_enabled === false ? 'No tax on this invoice' : (Number(invoice.tax_total) > 0 ? 'Taxed by line' : 'No tax on this invoice')}
           </p>
         </div>
-        {!locked && !canTax && <p className="text-xs text-muted" data-testid="tax-office-only">Set by the office</p>}
-        {!locked && canTax && (
+        {!locked && (
           on
             ? <Button variant="outlined" loading={busy} onClick={remove}>Remove tax</Button>
             : <Button variant="outlined" loading={busy} onClick={addTax}>Add tax</Button>
@@ -87,7 +87,7 @@ export default function InvoiceTaxCard({ invoice, onChanged, request }) {
             <p className="text-sm text-ink">{lookup.city ? `${lookup.city}${lookup.state ? `, ${lookup.state}` : ''} is outside your tax areas.` : 'This invoice has no city, so no tax area matches.'}</p>
             {lookup.city && (<>
               <Input label="Tax rate for this city (%)" type="number" value={rate} onChange={e => setRate(e.target.value)} />
-              <p className="text-xs text-muted">It applies to this job and is added to Settings, Tax Areas.</p>
+              <p className="text-xs text-muted">It applies to this job and is added to Settings, Tax Rules.</p>
             </>)}
             <div className="flex gap-2 justify-end">
               <Button variant="outlined" onClick={() => setLookup(null)}>Cancel</Button>
