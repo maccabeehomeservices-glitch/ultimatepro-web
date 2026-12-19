@@ -790,3 +790,4 @@ Each action carries: label · section · actors · purpose · visibility · prec
 
 ## 2026-12-19 one button for manual closing (David) - staging
 - The separate "Close by hand" button (manual-close-btn) is gone on web and Android. Charge Payment is the only button: with an unpaid invoice it takes the normal payment (unchanged); with no invoice or a paid one it opens the card, now titled "Manual closing". Completed is back in the bottom row for everyone. Same route (POST /jobs/:id/manual-close).
+- 2026-12-19 (David: "Keep"): Partner Permissions stays on Job Details (shown only when the job was sent to a partner company); Android moved it under the photos, same spot as web.
