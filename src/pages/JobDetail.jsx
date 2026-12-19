@@ -1083,6 +1083,13 @@ export default function JobDetail() {
               <Card><p className="text-xs text-muted uppercase font-semibold">Cancel reason</p><p className="text-sm text-ink mt-1 whitespace-pre-wrap">{jobData.cancel_reason}</p></Card>
             )}
 
+            {/* Section 8: Send to Tech. David 2026-12-19: up here, between the source/type/assigned card and the customer. */}
+            {!isDeletedOrCancelled && (
+              <Button variant="outlined" onClick={() => setSendToModal(true)} className="w-full">
+                📤 Send to Tech
+              </Button>
+            )}
+
             {/* Section 5: Customer */}
             {(jobData.customer_id || jobData.customer) && (
               <Card>
@@ -1265,13 +1272,6 @@ export default function JobDetail() {
               </Card>
             </div>
 
-            {/* Section 8: Send to Tech */}
-            {!isDeletedOrCancelled && (
-              <Button variant="outlined" onClick={() => setSendToModal(true)} className="w-full">
-                📤 Send to Tech
-              </Button>
-            )}
-
             {/* Section 9: Estimates */}
             <div>
               <SectionLabel>Estimates</SectionLabel>
@@ -1350,7 +1350,71 @@ export default function JobDetail() {
               )}
             </div>
 
-            {/* Section 10b: Profit Allocation. QA#73: money field, office roles only (same as Android). */}
+            {/* Section 11: Before / After photos — card with bordered boxes (FIX 6) */}
+            <Card>
+              <div className="grid grid-cols-2 gap-3">
+                {/* David's 76 (2026-12-13): looks and works like Android JobScreens.kt: a Before and an
+                    After column, each photo full width and square with a delete X (confirm first, QA#72),
+                    and under them two framed buttons: Camera (opens the phone camera) and Gallery. */}
+                {[["before", beforePhotos], ["after", afterPhotos]].map(([kind, photos]) => (
+                  <div key={kind} className="min-w-0">
+                    <p className="text-sm font-semibold text-ink mb-1.5">{kind === "before" ? "Before" : "After"}</p>
+                    <div className="flex flex-col gap-1.5">
+                      {photos.map((photo, i) => (
+                        <div key={photo?.id || i} className="relative w-full aspect-square">
+                          <button onClick={() => setLightbox({ photos, index: i })} className="w-full h-full">
+                            <img src={photo?.url || photo} alt="" className={`w-full h-full object-cover rounded-lg ${(jobData?.portal_hidden_photos || []).includes(photo?.url || photo) ? 'opacity-50' : ''}`} />
+                          </button>
+                          <button onClick={() => togglePortalPhoto(photo)}
+                            aria-label={(jobData?.portal_hidden_photos || []).includes(photo?.url || photo) ? 'Show on customer portal' : 'Hide from customer portal'}
+                            title={(jobData?.portal_hidden_photos || []).includes(photo?.url || photo) ? 'Hidden from the customer portal. Tap to show.' : 'Shows on the customer portal. Tap to hide.'}
+                            className={`absolute bottom-1 left-1 h-6 px-1.5 rounded-full text-white text-[10px] flex items-center gap-1 ${(jobData?.portal_hidden_photos || []).includes(photo?.url || photo) ? 'bg-red-600/80' : 'bg-black/40'}`}>
+                            <EyeOff size={11} />{(jobData?.portal_hidden_photos || []).includes(photo?.url || photo) ? 'Hidden' : 'Portal'}
+                          </button>
+                          {(photo?.filename || photo?.id) && (
+                            <button onClick={() => setPhotoToDelete(photo)} aria-label="Delete photo"
+                              className="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/40 text-white flex items-center justify-center">
+                              <X size={12} />
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                      <div className="flex gap-1.5">
+                        <label className={`flex-1 h-11 flex items-center justify-center rounded-lg border border-hairline text-muted ${uploadingPhoto ? "opacity-50 pointer-events-none" : "cursor-pointer active:bg-background"}`} aria-label={`Take ${kind} photo with the camera`}>
+                          <Camera size={20} />
+                          <input type="file" accept="image/*" capture="environment" className="hidden"
+                            disabled={uploadingPhoto} onChange={e => { handlePhotoUpload(e, kind); e.target.value = '' }} />
+                        </label>
+                        <label className={`flex-1 h-11 flex items-center justify-center rounded-lg border border-hairline text-muted ${uploadingPhoto ? "opacity-50 pointer-events-none" : "cursor-pointer active:bg-background"}`} aria-label={`Choose ${kind} photo from the gallery`}>
+                          <ImageIcon size={20} />
+                          <input type="file" accept="image/*" className="hidden"
+                            disabled={uploadingPhoto} onChange={e => { handlePhotoUpload(e, kind); e.target.value = '' }} />
+                        </label>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </Card>
+
+            {/* Partner Permissions — mirror Android (JobScreens.kt:1870): editable when YOU sent
+                this job to a partner (sent_to set, you're the sender). Toggles → PUT /jobs/:id. */}
+            {isPartnerSender && (
+              <Card className="mt-3">
+                <h3 className="text-sm font-semibold text-ink">Partner Permissions</h3>
+                <p className="text-xs text-muted mb-2">Control what the partner company can do with this job.</p>
+                <div className="divide-y divide-hairline">
+                  {TECH_PERM_KEYS.map(([key, label]) => (
+                    <div key={key} className="flex items-center justify-between py-2 min-h-[44px]">
+                      <span className="text-sm text-ink">{label}</span>
+                      <Toggle checked={!!techPerms?.[key]} onChange={e => handleTechPermToggle(key, e.target.checked)} />
+                    </div>
+                  ))}
+                </div>
+              </Card>
+            )}
+
+            {/* Section 10b: Profit Allocation. David 2026-12-19: down here with the closing (after the photos, above Add Parts / Charge Payment). QA#73: money field, office roles only (same as Android). */}
             {!isTech && <div>
               <SectionLabel>Profit Allocation</SectionLabel>
               <Card>
@@ -1429,98 +1493,8 @@ export default function JobDetail() {
               </Card>
             </div>}
 
-            {/* Section 11: Before / After photos — card with bordered boxes (FIX 6) */}
-            <Card>
-              <div className="grid grid-cols-2 gap-3">
-                {/* David's 76 (2026-12-13): looks and works like Android JobScreens.kt: a Before and an
-                    After column, each photo full width and square with a delete X (confirm first, QA#72),
-                    and under them two framed buttons: Camera (opens the phone camera) and Gallery. */}
-                {[["before", beforePhotos], ["after", afterPhotos]].map(([kind, photos]) => (
-                  <div key={kind} className="min-w-0">
-                    <p className="text-sm font-semibold text-ink mb-1.5">{kind === "before" ? "Before" : "After"}</p>
-                    <div className="flex flex-col gap-1.5">
-                      {photos.map((photo, i) => (
-                        <div key={photo?.id || i} className="relative w-full aspect-square">
-                          <button onClick={() => setLightbox({ photos, index: i })} className="w-full h-full">
-                            <img src={photo?.url || photo} alt="" className={`w-full h-full object-cover rounded-lg ${(jobData?.portal_hidden_photos || []).includes(photo?.url || photo) ? 'opacity-50' : ''}`} />
-                          </button>
-                          <button onClick={() => togglePortalPhoto(photo)}
-                            aria-label={(jobData?.portal_hidden_photos || []).includes(photo?.url || photo) ? 'Show on customer portal' : 'Hide from customer portal'}
-                            title={(jobData?.portal_hidden_photos || []).includes(photo?.url || photo) ? 'Hidden from the customer portal. Tap to show.' : 'Shows on the customer portal. Tap to hide.'}
-                            className={`absolute bottom-1 left-1 h-6 px-1.5 rounded-full text-white text-[10px] flex items-center gap-1 ${(jobData?.portal_hidden_photos || []).includes(photo?.url || photo) ? 'bg-red-600/80' : 'bg-black/40'}`}>
-                            <EyeOff size={11} />{(jobData?.portal_hidden_photos || []).includes(photo?.url || photo) ? 'Hidden' : 'Portal'}
-                          </button>
-                          {(photo?.filename || photo?.id) && (
-                            <button onClick={() => setPhotoToDelete(photo)} aria-label="Delete photo"
-                              className="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/40 text-white flex items-center justify-center">
-                              <X size={12} />
-                            </button>
-                          )}
-                        </div>
-                      ))}
-                      <div className="flex gap-1.5">
-                        <label className={`flex-1 h-11 flex items-center justify-center rounded-lg border border-hairline text-muted ${uploadingPhoto ? "opacity-50 pointer-events-none" : "cursor-pointer active:bg-background"}`} aria-label={`Take ${kind} photo with the camera`}>
-                          <Camera size={20} />
-                          <input type="file" accept="image/*" capture="environment" className="hidden"
-                            disabled={uploadingPhoto} onChange={e => { handlePhotoUpload(e, kind); e.target.value = '' }} />
-                        </label>
-                        <label className={`flex-1 h-11 flex items-center justify-center rounded-lg border border-hairline text-muted ${uploadingPhoto ? "opacity-50 pointer-events-none" : "cursor-pointer active:bg-background"}`} aria-label={`Choose ${kind} photo from the gallery`}>
-                          <ImageIcon size={20} />
-                          <input type="file" accept="image/*" className="hidden"
-                            disabled={uploadingPhoto} onChange={e => { handlePhotoUpload(e, kind); e.target.value = '' }} />
-                        </label>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </Card>
-
-            {/* Partner Permissions — mirror Android (JobScreens.kt:1870): editable when YOU sent
-                this job to a partner (sent_to set, you're the sender). Toggles → PUT /jobs/:id. */}
-            {isPartnerSender && (
-              <Card className="mt-3">
-                <h3 className="text-sm font-semibold text-ink">Partner Permissions</h3>
-                <p className="text-xs text-muted mb-2">Control what the partner company can do with this job.</p>
-                <div className="divide-y divide-hairline">
-                  {TECH_PERM_KEYS.map(([key, label]) => (
-                    <div key={key} className="flex items-center justify-between py-2 min-h-[44px]">
-                      <span className="text-sm text-ink">{label}</span>
-                      <Toggle checked={!!techPerms?.[key]} onChange={e => handleTechPermToggle(key, e.target.checked)} />
-                    </div>
-                  ))}
-                </div>
-              </Card>
-            )}
-
-            {/* Section 12: Parts — list + Add Parts + Charge Payment in same row (FIX 8) */}
+            {/* Section 12: Add Parts + Charge Payment in one row; the parts list shows under it once a part exists (David 2026-12-19: no empty "No parts added"). */}
             <div>
-              <SectionLabel>Parts</SectionLabel>
-              {parts.length > 0 ? (
-                <Card className="mb-3">
-                  <div className="space-y-2">
-                    {parts.map(p => (
-                      <div key={p.id} className="flex items-center justify-between gap-2">
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium text-ink truncate">{p.name}</p>
-                          <p className="text-xs text-muted">{p.provider === 'tech' ? 'Tech supplies' : p.provider === 'source' ? 'Job source supplied (paid back to the source)' : 'Company supplies'}</p>
-                        </div>
-                        <p className="text-sm font-semibold">{formatCurrency(p.cost)}</p>
-                        <button onClick={() => handleDeletePart(p.id)}
-                          className="p-1 text-gray-300 hover:text-red-500 min-w-[32px] min-h-[32px] flex items-center justify-center">
-                          <X size={14} />
-                        </button>
-                      </div>
-                    ))}
-                    <div className="border-t border-hairline pt-2 flex justify-between text-sm font-bold">
-                      <span>Parts Total</span>
-                      <span>{formatCurrency(parts.reduce((s,p) => s + Number(p.cost||0), 0))}</span>
-                    </div>
-                  </div>
-                </Card>
-              ) : (
-                <p className="text-sm text-muted text-center py-3 bg-background rounded-xl mb-3">No parts added</p>
-              )}
               {!isDeletedOrCancelled && (
               <div className="flex gap-3">
                 <Button
@@ -1555,6 +1529,29 @@ export default function JobDetail() {
                   </Button>
                 ) : null}
               </div>
+              )}
+              {parts.length > 0 && (
+                <Card className="mt-3">
+                  <div className="space-y-2">
+                    {parts.map(p => (
+                      <div key={p.id} className="flex items-center justify-between gap-2">
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium text-ink truncate">{p.name}</p>
+                          <p className="text-xs text-muted">{p.provider === 'tech' ? 'Tech supplies' : p.provider === 'source' ? 'Job source supplied (paid back to the source)' : 'Company supplies'}</p>
+                        </div>
+                        <p className="text-sm font-semibold">{formatCurrency(p.cost)}</p>
+                        <button onClick={() => handleDeletePart(p.id)}
+                          className="p-1 text-gray-300 hover:text-red-500 min-w-[32px] min-h-[32px] flex items-center justify-center">
+                          <X size={14} />
+                        </button>
+                      </div>
+                    ))}
+                    <div className="border-t border-hairline pt-2 flex justify-between text-sm font-bold">
+                      <span>Parts Total</span>
+                      <span>{formatCurrency(parts.reduce((s,p) => s + Number(p.cost||0), 0))}</span>
+                    </div>
+                  </div>
+                </Card>
               )}
             </div>
 
