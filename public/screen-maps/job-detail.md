@@ -787,3 +787,6 @@ Each action carries: label · section · actors · purpose · visibility · prec
 
 ## 2026-12-19 Close by hand: who paid the fee (David) - staging
 - Under Fees, chips "Who paid it": Company (default) / Tech, web testids manual-close-fee-company / manual-close-fee-tech, same on Android. Sent as fees_by; stored on jobs.override_fees_by (migration 0080). The fee still comes off the top before the split; Tech = paid back to the tech on the report (reimbursement), Company = the company's cost. Before this, a typed fee on a cash job always counted as the company's.
+
+## 2026-12-19 one button for manual closing (David) - staging
+- The separate "Close by hand" button (manual-close-btn) is gone on web and Android. Charge Payment is the only button: with an unpaid invoice it takes the normal payment (unchanged); with no invoice or a paid one it opens the card, now titled "Manual closing". Completed is back in the bottom row for everyone. Same route (POST /jobs/:id/manual-close).

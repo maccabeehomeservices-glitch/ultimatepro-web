@@ -1510,7 +1510,7 @@ export default function JobDetail() {
                   🔩 Add Parts
                 </Button>
                 {/* David 2026-12-18 (2): Charge Payment always shows on an open job. An unpaid invoice
-                    takes the normal payment; no invoice (or a paid one) opens Close job by hand. */}
+                    takes the normal payment; no invoice (or a paid one) opens Manual closing. */}
                 {hasUnpaidInvoice && can('payments_refunds','edit_self') ? (
                   <Button
                     variant="ghost"
@@ -1572,12 +1572,7 @@ export default function JobDetail() {
                     className="flex-1 text-sm min-h-[48px]">
                     ✅ Completed
                   </Button>
-                  {canManualClose && (
-                    <Button variant="outlined" onClick={() => setManualClose(true)} data-testid="manual-close-btn"
-                      className="basis-full text-sm min-h-[48px]">
-                      Close by hand
-                    </Button>
-                  )}
+                  {/* David 2026-12-19: no separate Close by hand button; Charge Payment opens Manual closing. */}
                 </>
               )}
               {jobData.status === 'deleted' && (

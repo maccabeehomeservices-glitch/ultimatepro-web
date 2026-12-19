@@ -62,7 +62,7 @@ export default function ManualCloseModal({ isOpen, onClose, jobId, onDone }) {
   }
 
   return (
-    <Modal isOpen={isOpen} onClose={() => !saving && onClose()} title="Close job by hand"
+    <Modal isOpen={isOpen} onClose={() => !saving && onClose()} title="Manual closing"
       footer={<>
         <Button variant="outlined" onClick={onClose} disabled={saving}>Cancel</Button>
         <Button variant="success" onClick={save} loading={saving} data-testid="manual-close-save">Save and complete</Button>
