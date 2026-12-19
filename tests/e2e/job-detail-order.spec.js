@@ -24,3 +24,16 @@ test('job details: Send to Tech above Customer; Profit Allocation between photos
   expect(profit).toBeLessThan(addParts);
   await expect(page.getByText('No parts added')).toHaveCount(0);
 });
+
+// David 2026-12-19: no Duration field in Job details; Scheduled takes the full row. Read only.
+test('job details: no Duration field, Scheduled is full width', async ({ page, request }) => {
+  const tok = (await (await request.post(`${API_BASE}/auth/login`, { data: OWNER })).json()).token;
+  const r = await (await request.get(`${API_BASE}/jobs?limit=50&status=scheduled`, { headers: { Authorization: `Bearer ${tok}` } })).json();
+  const job = (r.jobs || [])[0];
+  test.skip(!job, 'needs an open job');
+  await gotoApp(page, `/jobs/${job.id}`);
+  await expect(page.getByText('Job details', { exact: true })).toBeVisible();
+  await expect(page.getByText(/Duration/)).toHaveCount(0);
+  const sched = page.getByText('Scheduled', { exact: true }).locator('xpath=ancestor::div[contains(@class,"col-span-2")][1]');
+  await expect(sched).toHaveCount(1);
+});

@@ -1174,7 +1174,7 @@ export default function JobDetail() {
               </Card>
             )}
 
-            {/* David's 81a/e: job details in place (address, schedule, duration, tags). On a completed job
+            {/* David's 81a/e: job details in place (address, schedule, tags; Duration removed 2026-12-19, the arrival-window end keeps its gap on reschedule). On a completed job
                 money, technician and job type stay locked until it is reopened. */}
             {can('jobs', 'edit_self') && !isPartnerReceiver && (
               <Card>
@@ -1186,22 +1186,14 @@ export default function JobDetail() {
                   <div className="col-span-2"><AutoSaveField label="Address" value={jobData.address || ''} onSave={v => jobsApi.update(id, { address: v }).then(refetch)} /></div>
                   <AutoSaveField label="City" value={jobData.city || ''} onSave={v => jobsApi.update(id, { city: v }).then(refetch)} />
                   <AutoSaveField label="Zip" value={jobData.zip || ''} onSave={v => jobsApi.update(id, { zip: v }).then(refetch)} />
-                  <AutoSaveField label="Scheduled" type="datetime-local"
+                  <div className="col-span-2"><AutoSaveField label="Scheduled" type="datetime-local"
                     value={jobData.scheduled_start ? formatInJobZone(jobData.scheduled_start, jobData, "yyyy-MM-dd'T'HH:mm") : ''}
                     display={v => v ? v.replace('T', ' ') : 'not set'}
                     onSave={v => {
                       const mins = jobData.scheduled_start && jobData.scheduled_end ? Math.max(0, Math.round((new Date(jobData.scheduled_end) - new Date(jobData.scheduled_start)) / 60000)) : 0
                       const end = v && mins ? addMinutesLocal(v, mins) : null
                       return jobsApi.update(id, { scheduled_local: v || null, scheduled_end_local: end }).then(refetch)
-                    }} />
-                  <AutoSaveField label="Duration (minutes)" type="number"
-                    value={jobData.scheduled_start && jobData.scheduled_end ? String(Math.round((new Date(jobData.scheduled_end) - new Date(jobData.scheduled_start)) / 60000)) : ''}
-                    display={v => v ? v + ' min' : 'none'}
-                    onSave={v => {
-                      if (!jobData.scheduled_start) return Promise.reject(new Error('Set a time first'))
-                      const start = formatInJobZone(jobData.scheduled_start, jobData, "yyyy-MM-dd'T'HH:mm")
-                      return jobsApi.update(id, { scheduled_local: start, scheduled_end_local: Number(v) > 0 ? addMinutesLocal(start, Number(v)) : null }).then(refetch)
-                    }} />
+                    }} /></div>
                   <div className="col-span-2"><AutoSaveField label="Tags (comma separated)" value={(jobData.tags || []).join(', ')}
                     onSave={v => jobsApi.update(id, { tags: v.split(',').map(t => t.trim()).filter(Boolean) }).then(refetch)} /></div>
                 </div>
