@@ -112,6 +112,11 @@ export function AuthProvider({ children }) {
     // The switches travel in their own field (released Android apps read permissions_resolved as a flat map).
     return (user?.toggles_resolved ?? user?.permissions_resolved?.toggles)?.[key] === true;
   }
+  // David 2026-12-19 "Can add or change tax": a session from before the switch existed has no
+  // value yet and counts as allowed (the server decides either way).
+  function canChangeTax() {
+    return (user?.toggles_resolved ?? user?.permissions_resolved?.toggles)?.change_tax !== false;
+  }
   // All jobs (calendar, map, alerts): a full jobs level, or an own-only person with "See all jobs" on.
   function seesAllJobs() {
     const lvl = user?.permissions_resolved?.jobs;
@@ -140,7 +145,7 @@ export function AuthProvider({ children }) {
   const isAuthenticated = !!user && !!getToken();
 
   return (
-    <AuthContext.Provider value={{ user, company, loading, login, logout, isAuthenticated, can, canDo, canPartners, seesAllJobs }}>
+    <AuthContext.Provider value={{ user, company, loading, login, logout, isAuthenticated, can, canDo, canPartners, seesAllJobs, canChangeTax }}>
       {children}
     </AuthContext.Provider>
   );

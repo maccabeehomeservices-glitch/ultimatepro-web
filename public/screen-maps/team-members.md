@@ -230,3 +230,5 @@ Single source of truth: `backend/utils/permissions.js`. **9 sections** (`jobs, c
 
 ## 2026-12-17 round 2 (David) - staging
 - Two more Jobs switches in the permission package (schema driven, both apps): "Can assign techs" and "Change customer notifications (email / SMS)". Tech and billing off; dispatcher, manager, admin, owner on.
+
+- **2026-12-19 new permission switch** under Estimates & invoices: "Can add or change tax on estimates and invoices" (key change_tax). On by default for every role (everyone could add tax before); the owner turns it off per person. Roster techs on a job link keep adding tax. Not the pay setting "Tax in the split" (Take tax off / Keep tax in), which stays in the tech's pay settings.

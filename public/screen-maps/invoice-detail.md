@@ -361,3 +361,5 @@
 - Shown only when `GET /pricebook/items` returns `cost_price`, which the server sends only to people whose "see item cost" switch is on (owners and admins by default; technicians off). Never on the customer page, PDF or emails (the picker is team-only).
 - Price book add/edit: someone with the switch off can no longer set or read an item's cost (server ignores cost_price from them and leaves it out of the answer).
 - Test: contract item_cost_picker_1218.
+
+- **2026-12-19 "Can add or change tax" (per person, both apps):** without the switch the invoice Tax card is read only ("Set by the office", no Add tax / Remove tax), spoken tax does nothing, the picker has no Taxable switch. Server: a new invoice has no tax (one from an estimate keeps the estimate's tax), an edited one keeps its tax, PUT /invoices/:id/tax answers 403 {toggle: 'change_tax'}.

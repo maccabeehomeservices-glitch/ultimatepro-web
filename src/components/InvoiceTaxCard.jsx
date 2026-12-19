@@ -6,10 +6,13 @@ import { useState, useEffect } from 'react';
 import api, { companyApi } from '../lib/api';
 import { Card, Button, Input, Modal } from './ui';
 import { useSnackbar } from './ui/Snackbar';
+import { useAuth } from '../hooks/useAuth';
 
 // `request` (voice to invoice, 2026-12-14): { action: 'on'|'off', n } runs Add tax / Remove tax once.
 export default function InvoiceTaxCard({ invoice, onChanged, request }) {
   const { showSnack } = useSnackbar();
+  const { canChangeTax } = useAuth();
+  const canTax = canChangeTax();   // David 2026-12-19: "Can add or change tax"; off = read only
   const [busy, setBusy] = useState(false);
   const [lookup, setLookup] = useState(null);   // { city, state } when the city is in no area
   const [rate, setRate] = useState('');
@@ -20,7 +23,7 @@ export default function InvoiceTaxCard({ invoice, onChanged, request }) {
   const locked = invoice ? ['paid', 'void', 'cancelled'].includes(invoice.status) : true;
   const on = invoice?.tax_enabled === true;
   useEffect(() => {
-    if (!request || !invoice || locked) return;
+    if (!request || !invoice || locked || !canTax) return;
     if (request.action === 'on' && !on) addTax();
     if (request.action === 'off' && on) remove();
   }, [request?.n]); // eslint-disable-line
@@ -71,7 +74,8 @@ export default function InvoiceTaxCard({ invoice, onChanged, request }) {
               : invoice.tax_enabled === false ? 'No tax on this invoice' : (Number(invoice.tax_total) > 0 ? 'Taxed by line' : 'No tax on this invoice')}
           </p>
         </div>
-        {!locked && (
+        {!locked && !canTax && <p className="text-xs text-muted" data-testid="tax-office-only">Set by the office</p>}
+        {!locked && canTax && (
           on
             ? <Button variant="outlined" loading={busy} onClick={remove}>Remove tax</Button>
             : <Button variant="outlined" loading={busy} onClick={addTax}>Add tax</Button>

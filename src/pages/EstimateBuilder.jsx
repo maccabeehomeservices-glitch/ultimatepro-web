@@ -17,6 +17,7 @@ import { speechSupported } from '../components/MicButton';
 import { toRows, planVoice, unpricedCheckLine } from '../lib/voiceLines';
 import { Mic } from 'lucide-react';
 import { useSaveToast } from '../components/SaveToast';
+import { useAuth } from '../hooks/useAuth';
 
 const MAX_TIERS = 5;
 const MIN_TIERS = 1;
@@ -95,6 +96,11 @@ export default function EstimateBuilder() {
   // David's 81f: Save uses the small top toast; leaving with unsaved changes asks first.
   const saveToast = useSaveToast();
   const { markSaved } = useUnsavedWarning();
+  // David 2026-12-19: "Can add or change tax" (per person). Off: the Tax card is read only, the
+  // Taxable switches are hidden and a spoken "add tax" / "no tax" does nothing; the server keeps
+  // the estimate's own tax either way.
+  const { canChangeTax } = useAuth();
+  const canTax = canChangeTax();
   const { id } = useParams();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -437,8 +443,8 @@ export default function EstimateBuilder() {
       discounts: [...(prev.discounts || []), ...discounts],
     }));
     if (res.notes) setNotes(n => addOnTop(n, res.notes));
-    if (res.tax === 'on' && appliedTax == null) addTax();
-    if (res.tax === 'off' && appliedTax != null) setTaxArea(null);
+    if (canTax && res.tax === 'on' && appliedTax == null) addTax();
+    if (canTax && res.tax === 'off' && appliedTax != null) setTaxArea(null);
     const toCheck = goods.filter(r => r._check).length;
     // A spoken discount that still needs an amount: the Add Discount dialog opens prefilled now if
     // every line has a price; otherwise the Discounts section shows it with "Add it" for later, so a
@@ -549,7 +555,7 @@ export default function EstimateBuilder() {
       }
 
       // David's 77: store the Add tax decision (area, rate, labor) on the estimate.
-      if (estimateId) {
+      if (estimateId && canTax) {
         try {
           await api.put(`/estimates/${estimateId}/tax`, taxArea
             ? { tax_enabled: true, tax_area_name: taxArea.name, tax_rate: Number(taxArea.rate), tax_labor: laborTaxable }
@@ -1107,11 +1113,12 @@ export default function EstimateBuilder() {
                   : `${appliedRateName ? appliedRateName + ' ' : ''}${appliedTax}% on materials${laborTaxable ? ' and labor' : ''}`}
               </p>
             </div>
-            <div className="flex gap-2 shrink-0">
+            {!canTax && <p className="text-xs text-muted shrink-0" data-testid="tax-office-only">Set by the office</p>}
+            {canTax && <div className="flex gap-2 shrink-0">
               {appliedTax != null && <Button variant="outlined" onClick={() => setTaxArea(null)}>Remove</Button>}
               {appliedTax == null && <Button variant="outlined" loading={taxBusy} onClick={addTax}>Add tax</Button>}
               {appliedTax != null && <Button variant="outlined" onClick={() => setShowTaxPicker(true)}>Change</Button>}
-            </div>
+            </div>}
           </div>
         </Card>
         {/* David's 77: the job's city is in no tax area */}

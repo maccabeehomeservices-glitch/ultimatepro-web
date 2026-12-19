@@ -69,6 +69,8 @@ function ItemRow({ item, entry, onTap, onAdd, onQty }) {
 }
 
 function ItemDetail({ item, entry, ruleTaxable, onBack, onSave }) {
+  const { canChangeTax } = useAuth();
+  const canTax = canChangeTax();   // David 2026-12-19: no Taxable switch without "Can add or change tax"
   const [qty, setQty] = useState(entry?.qty || 1);
   const [priceText, setPriceText] = useState(((entry?.price ?? priceOf(item))).toFixed(2));
   const [overriding, setOverriding] = useState(entry?.price != null);
@@ -119,13 +121,13 @@ function ItemDetail({ item, entry, ruleTaxable, onBack, onSave }) {
               className="flex-1 py-2 text-[16px] bg-transparent focus:outline-none" />
           </div>
         </div>
-        <div className="flex items-center justify-between">
+        {canTax && <div className="flex items-center justify-between">
           <div>
             <p className="font-semibold text-ink">Taxable</p>
             <p className="text-xs text-muted">Apply tax to this item</p>
           </div>
           <Toggle checked={taxable} onChange={() => setTaxable(t => !t)} />
-        </div>
+        </div>}
         <div className="flex items-center justify-between">
           <span className="font-bold text-ink">Line Total</span>
           <span className="font-bold text-blue">{money(qty * linePrice)}</span>
