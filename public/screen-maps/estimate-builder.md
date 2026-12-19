@@ -413,3 +413,5 @@
 - Shown only when `GET /pricebook/items` returns `cost_price`, which the server sends only to people whose "see item cost" switch is on (owners and admins by default; technicians off). Never on the customer page, PDF or emails (the picker is team-only).
 - Price book add/edit: someone with the switch off can no longer set or read an item's cost (server ignores cost_price from them and leaves it out of the answer).
 - Test: contract item_cost_picker_1218.
+
+- **2026-12-19 line item card fit (web, David's iPhone Safari screenshot):** the trash can and Total box no longer poke past the card. Name, price and discount inputs may shrink (they kept Safari's wide default width before), the up/down arrows and trash keep their size, labels sit above their boxes, Qty keeps its stepper width, and Total moves under Qty and Price only when the screen is too narrow for one row (320px). Section header buttons (Add from Price Book, Add) wrap at 320px. Item inputs are 16px on phones (no iOS zoom). Delete button has aria-label "Delete item". No new actions or routes.

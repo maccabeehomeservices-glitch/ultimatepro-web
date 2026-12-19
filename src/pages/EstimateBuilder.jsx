@@ -659,7 +659,7 @@ export default function EstimateBuilder() {
       <div className="mb-4">
         <div className="flex flex-wrap items-center justify-between gap-y-1 mb-2">
           <p className="text-xs font-semibold text-muted uppercase">{label}</p>
-          <div className="flex gap-2 ml-auto">
+          <div className="flex flex-wrap justify-end gap-2 ml-auto">
             <Button
               type="button"
               variant="ghost"
@@ -702,10 +702,10 @@ export default function EstimateBuilder() {
                     });
                   }}
                   placeholder="Item name"
-                  className="flex-1 rounded-xl border border-hairline px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue min-h-[44px]"
+                  className="flex-1 min-w-0 rounded-xl border border-hairline px-3 py-2 text-base md:text-sm focus:outline-none focus:ring-2 focus:ring-blue min-h-[44px]"
                 />
                 {item._check && <span className="shrink-0 text-xs font-semibold text-orange-700 bg-orange-100 rounded-full px-2 py-1">Check this</span>}
-                <div className="flex flex-col gap-0.5">
+                <div className="flex flex-col gap-0.5 shrink-0">
                   <button
                     type="button"
                     disabled={idx === 0}
@@ -734,7 +734,8 @@ export default function EstimateBuilder() {
                 <button
                   type="button"
                   onClick={() => setter(prev => ({ ...prev, [sectionKey]: prev[sectionKey].filter((_, i) => i !== idx) }))}
-                  className="p-2 text-red-400 hover:bg-red-50 rounded-lg min-h-[44px] min-w-[44px] flex items-center justify-center"
+                  aria-label="Delete item"
+                  className="shrink-0 p-2 text-red-400 hover:bg-red-50 rounded-lg min-h-[44px] min-w-[44px] flex items-center justify-center"
                 >
                   <Trash2 size={16} />
                 </button>
@@ -760,9 +761,11 @@ export default function EstimateBuilder() {
                   />
                 </>
               )}
-              <div className="flex gap-2">
-                <div className="flex-1">
-                  <label className="text-xs text-muted">Qty</label>
+              {/* David 2026-12-19 (iPhone Safari): nothing pokes past the card. Inputs may shrink; the
+                  Total moves under Qty and Price only when the screen is too narrow for one row. */}
+              <div className="flex flex-wrap gap-2 min-w-0">
+                <div className="shrink-0">
+                  <label className="block text-xs text-muted">Qty</label>
                   <StepperInput
                     value={Number(item.quantity || 1)}
                     min={1}
@@ -776,8 +779,8 @@ export default function EstimateBuilder() {
                   />
                 </div>
                 {itemType === 'discount' ? (
-                  <div className="flex-1">
-                    <label className="text-xs text-muted">Amount {item._discountMode === 'percent' ? `($${(Number(item.unit_price) || 0).toFixed(2)})` : ''}</label>
+                  <div className="flex-1 min-w-[120px]">
+                    <label className="block text-xs text-muted">Amount {item._discountMode === 'percent' ? `($${(Number(item.unit_price) || 0).toFixed(2)})` : ''}</label>
                     <div className="flex gap-1">
                       <select
                         value={item._discountMode || 'amount'}
@@ -822,13 +825,13 @@ export default function EstimateBuilder() {
                         placeholder={item._discountMode === 'percent' ? '0' : '0.00'}
                         min="0"
                         step={item._discountMode === 'percent' ? '1' : '0.01'}
-                        className="w-full rounded-xl border border-hairline px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue min-h-[44px]"
+                        className="w-full min-w-0 rounded-xl border border-hairline px-3 py-2 text-base md:text-sm focus:outline-none focus:ring-2 focus:ring-blue min-h-[44px]"
                       />
                     </div>
                   </div>
                 ) : (
-                <div className="flex-1">
-                  <label className="text-xs text-muted">Unit Price</label>
+                <div className="flex-1 min-w-[72px]">
+                  <label className="block text-xs text-muted">Unit Price</label>
                   <input
                     type="number"
                     value={item.unit_price}
@@ -842,13 +845,13 @@ export default function EstimateBuilder() {
                     placeholder="0.00"
                     min="0"
                     step="0.01"
-                    className="w-full min-w-[72px] rounded-xl border border-hairline px-2 py-2 text-sm [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none focus:outline-none focus:ring-2 focus:ring-blue min-h-[44px]"
+                    className="w-full min-w-0 rounded-xl border border-hairline px-2 py-2 text-base md:text-sm [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none focus:outline-none focus:ring-2 focus:ring-blue min-h-[44px]"
                   />
                 </div>
                 )}
                 <div className="flex-1">
-                  <label className="text-xs text-muted">Total</label>
-                  <div className={`rounded-xl border border-hairline bg-background px-3 py-2 text-sm font-medium min-h-[44px] flex items-center ${itemType === 'discount' ? 'text-red-500' : ''}`}>
+                  <label className="block text-xs text-muted">Total</label>
+                  <div className={`rounded-xl border border-hairline bg-background px-2 py-2 text-sm font-medium min-h-[44px] flex items-center whitespace-nowrap ${itemType === 'discount' ? 'text-red-500' : ''}`}>
                     {itemType === 'discount' ? '-' : ''}${(Number(item.unit_price || 0) * Number(item.quantity || 1)).toFixed(2)}
                   </div>
                 </div>

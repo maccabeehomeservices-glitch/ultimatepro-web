@@ -52,7 +52,7 @@ async function open(page, mode) {
 }
 
 for (const mode of ['edge', 'chrome', 'safari', 'ios']) {
-  test(`notes mic (${mode}): Stop stops at once and keeps the words, newest on top`, async ({ page }) => {
+  test(`notes mic (${mode}): Stop stops at once and keeps the words, newest on top @xb`, async ({ page }) => {
     const { notes, mic } = await open(page, mode);
     await notes.fill('old note');
     await mic.click();
@@ -66,7 +66,7 @@ for (const mode of ['edge', 'chrome', 'safari', 'ios']) {
   });
 }
 
-test('notes mic keeps listening through a pause until Stop', async ({ page }) => {
+test('notes mic keeps listening through a pause until Stop @xb', async ({ page }) => {
   const { notes, mic } = await open(page, 'chrome');
   await mic.click();
   await page.evaluate(() => { window.__say('before pause'); window.__pause(); });
@@ -78,7 +78,7 @@ test('notes mic keeps listening through a pause until Stop', async ({ page }) =>
   await expect(notes).toHaveValue('before pause after pause', { timeout: 4000 });
 });
 
-test('a second tap after Stop starts a fresh session (Edge left the old one hanging)', async ({ page }) => {
+test('a second tap after Stop starts a fresh session (Edge left the old one hanging) @xb', async ({ page }) => {
   const { notes, mic } = await open(page, 'edge');
   await mic.click(); await page.evaluate(() => window.__say('one'));
   await mic.click(); await expect(mic).toHaveAttribute('aria-pressed', 'false');
@@ -88,14 +88,14 @@ test('a second tap after Stop starts a fresh session (Edge left the old one hang
   await expect(notes).toHaveValue('two\none', { timeout: 4000 });
 });
 
-test('Firefox (no speech): the mic shows a clear message instead of nothing', async ({ page }) => {
+test('Firefox (no speech): the mic shows a clear message instead of nothing @xb', async ({ page }) => {
   const { mic } = await open(page, 'none');
   await expect(mic).toBeVisible();
   await mic.click();
   await expect(page.getByTestId('mic-message')).toContainText('Voice typing does not work in this browser');
 });
 
-test('blocked microphone says so', async ({ page }) => {
+test('blocked microphone says so @xb', async ({ page }) => {
   const { mic } = await open(page, 'chrome');
   await mic.click();
   await page.evaluate(() => { const r = window.__inst[0]; r.onerror?.({ error: 'not-allowed' }); r.onend?.(); });
@@ -104,7 +104,7 @@ test('blocked microphone says so', async ({ page }) => {
 });
 
 for (const mode of ['edge', 'safari', 'ios']) {
-  test(`Speak the Job (${mode}): each sentence shows once, Stop stops at once`, async ({ page }) => {
+  test(`Speak the Job (${mode}): each sentence shows once, Stop stops at once @xb`, async ({ page }) => {
     await page.addInitScript(fake, mode);
     await gotoApp(page, '/jobs/new');
     await page.getByRole('button', { name: 'Speak a job' }).click();
@@ -118,7 +118,7 @@ for (const mode of ['edge', 'safari', 'ios']) {
   });
 }
 
-test('iPhone Safari: a pause ends the session with nothing final; the words are kept and it keeps listening', async ({ page }) => {
+test('iPhone Safari: a pause ends the session with nothing final; the words are kept and it keeps listening @xb', async ({ page }) => {
   const { notes, mic } = await open(page, 'ios');
   await mic.click();
   await page.evaluate(() => { window.__say('before pause'); window.__pause(); });
@@ -127,4 +127,12 @@ test('iPhone Safari: a pause ends the session with nothing final; the words are 
   await mic.click();
   await expect(mic).toHaveAttribute('aria-pressed', 'false');
   await expect(notes).toHaveValue('before pause after pause', { timeout: 4000 });
+});
+
+test('real Firefox, nothing faked: the mic says voice typing does not work here @xb', async ({ page, browserName }) => {
+  test.skip(browserName !== 'firefox', 'Firefox only');
+  await gotoApp(page, '/jobs/new');
+  const mic = page.locator('textarea[name="notes"]').locator('xpath=..').getByRole('button');
+  await mic.click();
+  await expect(page.getByTestId('mic-message')).toContainText('Voice typing does not work in this browser');
 });
