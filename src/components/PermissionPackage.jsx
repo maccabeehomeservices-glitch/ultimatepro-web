@@ -60,7 +60,8 @@ export default function PermissionPackage({ schema, value, onChange, disabled = 
 
   function summary(s) {
     const ts = togglesFor(s)
-    const on = ts.filter(t => value.toggles?.[t.key]).length
+    const isOn = (t) => { const tv = techView(t, role, workerType, value); return tv ? tv.checked : !!value.toggles?.[t.key] }
+    const on = ts.filter(isOn).length
     if (s === 'partners') return on === 0 ? 'Off' : ts.filter(t => value.toggles?.[t.key]).map(t => t.label.split(' ')[0]).join(', ')
     const lvl = LEVEL_LABELS[value[s]] || value[s]
     return ts.length ? `${lvl} · ${on} of ${ts.length} on` : lvl
