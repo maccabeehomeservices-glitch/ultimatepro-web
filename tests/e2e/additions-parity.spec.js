@@ -20,6 +20,8 @@ test('63: estimates list shows each option total with number and customer', asyn
   const e = ((await a.get('/estimates?limit=100')).estimates || []).find(x => x.title === 'TEST GBB 63');
   test.skip(!e, 'needs the TEST GBB 63 estimate');
   await gotoApp(page, '/estimates');
+  // The list shows the newest 50; search so an older TEST estimate is still found.
+  await page.getByPlaceholder('Search estimates...').locator('visible=true').first().fill(e.estimate_number);
   const row = page.getByText(e.estimate_number, { exact: true }).locator('visible=true').first();
   await expect(row).toBeVisible();
   await expect(page.getByText(/Good \$200\.00.*Better \$350\.00.*Best \$500\.00/).locator('visible=true').first()).toBeVisible();
