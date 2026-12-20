@@ -202,3 +202,6 @@ Both surfaces: `GET /sms/conversations/:id/messages` with the `conversation_id` 
 ## 2026-12-17 failed texts (David, TEST job on prod) - staging
 - A text that could not be sent (Twilio refused the number, or the company has no texting number) is now saved to the job and the thread with status failed, and the bubble says Not sent (web JobDetail Messages + SmsThread, Android SmsBubble). Before, only sent texts were saved, so Dispatch/Arrived to a fake number left nothing.
 - Dispatch/Arrived already told the tech "Customer was not texted" in that case (never "Customer notified").
+
+## STOP list per company (2026-12-20, staging)
+- A company that texts through its own registration (its own Twilio subaccount) cannot text a customer whose newest consent record with that company is a STOP. The send fails before Twilio with 400 `OPTED_OUT`: "This customer replied STOP to your texts. They get no texts until they reply START." The text shows on Messages marked failed. A START reply lifts it. Other companies and companies without their own registration (Seaside included) send exactly as before.
