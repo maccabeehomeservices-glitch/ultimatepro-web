@@ -1023,9 +1023,8 @@ export default function InvoiceDetail() {
       {!isPaid && (
         <Card className="mb-4 border border-amber-200 bg-amber-50">
           <p className="text-sm font-medium text-amber-800">This invoice has an outstanding balance.</p>
-          {invoice.due_date && (
-            <p className="text-xs text-amber-600 mt-0.5">Due: {formatDateOnly(invoice.due_date)}</p>
-          )}
+          {/* David 2026-12-22: due the day the job is completed; before that there is no date. */}
+          <p className="text-xs text-amber-600 mt-0.5">Due: {invoice.due_date ? formatDateOnly(invoice.due_date) : 'On completion'}</p>
         </Card>
       )}
 
