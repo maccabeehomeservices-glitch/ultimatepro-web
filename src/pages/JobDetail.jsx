@@ -19,7 +19,8 @@ import CollectedBy from '../components/CollectedBy';
 import PartnerClosingCard from '../components/PartnerClosingCard';
 import SourceNoticeCard from '../components/SourceNoticeCard';   // David's 102
 import AutoSaveField from '../components/AutoSaveField';
-import ManualCloseModal from '../components/ManualCloseModal';   // David 2026-12-18 (2)
+import ManualCloseModal from '../components/ManualCloseModal';
+import ScheduleChangeModal from '../components/ScheduleChangeModal';   // David 2026-12-22   // David 2026-12-18 (2)
 
 const JOB_STATUSES = [
   { value: 'unscheduled', label: 'Unscheduled' },
@@ -69,13 +70,6 @@ const tabList = [
   { id: 'messages', label: 'Messages' },
 ];
 
-// Wall-clock 'YYYY-MM-DDTHH:MM' plus minutes, kept as wall clock (the server reads it in the job's zone).
-function addMinutesLocal(local, mins) {
-  const [d, t] = String(local).split('T'); const [y, mo, da] = d.split('-').map(Number); const [h, mi] = t.split(':').map(Number);
-  const x = new Date(Date.UTC(y, mo - 1, da, h, mi + Number(mins)));
-  const p = (n) => String(n).padStart(2, '0');
-  return `${x.getUTCFullYear()}-${p(x.getUTCMonth() + 1)}-${p(x.getUTCDate())}T${p(x.getUTCHours())}:${p(x.getUTCMinutes())}`;
-}
 
 function formatCurrency(v) {
   return '$' + Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -115,6 +109,7 @@ export default function JobDetail() {
 
   const [activeTab, setActiveTab]           = useState('details');
   const [statusModal, setStatusModal]       = useState(false);
+  const [schedOpen, setSchedOpen]           = useState(false);   // David 2026-12-22: quick schedule change
   const [cancelModal, setCancelModal]       = useState(false);   // David's 102: cancel asks why
   const [cancelReason, setCancelReason]     = useState('');
   const [dispatchModal, setDispatchModal]   = useState(false);
@@ -1186,14 +1181,18 @@ export default function JobDetail() {
                   <div className="col-span-2"><AutoSaveField label="Address" value={jobData.address || ''} onSave={v => jobsApi.update(id, { address: v }).then(refetch)} /></div>
                   <AutoSaveField label="City" value={jobData.city || ''} onSave={v => jobsApi.update(id, { city: v }).then(refetch)} />
                   <AutoSaveField label="Zip" value={jobData.zip || ''} onSave={v => jobsApi.update(id, { zip: v }).then(refetch)} />
-                  <div className="col-span-2"><AutoSaveField label="Scheduled" type="datetime-local"
-                    value={jobData.scheduled_start ? formatInJobZone(jobData.scheduled_start, jobData, "yyyy-MM-dd'T'HH:mm") : ''}
-                    display={v => v ? v.replace('T', ' ') : 'not set'}
-                    onSave={v => {
-                      const mins = jobData.scheduled_start && jobData.scheduled_end ? Math.max(0, Math.round((new Date(jobData.scheduled_end) - new Date(jobData.scheduled_start)) / 60000)) : 0
-                      const end = v && mins ? addMinutesLocal(v, mins) : null
-                      return jobsApi.update(id, { scheduled_local: v || null, scheduled_end_local: end }).then(refetch)
-                    }} /></div>
+                  {/* David 2026-12-22: start AND arrival-window end, 15-minute steps, like New Job / Edit. */}
+                  <div className="col-span-2 flex items-center gap-2">
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs text-muted">Scheduled</p>
+                      <p className="text-sm text-ink" data-testid="sched-show">{jobData.scheduled_start
+                        ? (jobData.scheduled_end && jobData.scheduled_end !== jobData.scheduled_start
+                          ? `${formatInJobZone(jobData.scheduled_start, jobData, 'EEE MMM d, h:mm a')} – ${formatInJobZone(jobData.scheduled_end, jobData, 'h:mm a')}`
+                          : formatInJobZone(jobData.scheduled_start, jobData, 'EEE MMM d, h:mm a'))
+                        : 'not set'}</p>
+                    </div>
+                    <Button variant="ghost" size="sm" onClick={() => setSchedOpen(true)} data-testid="sched-change">Change</Button>
+                  </div>
                   <div className="col-span-2"><AutoSaveField label="Tags (comma separated)" value={(jobData.tags || []).join(', ')}
                     onSave={v => jobsApi.update(id, { tags: v.split(',').map(t => t.trim()).filter(Boolean) }).then(refetch)} /></div>
                 </div>
@@ -2167,6 +2166,13 @@ export default function JobDetail() {
         </div>
       </Modal>
 
+      {jobData && <ScheduleChangeModal isOpen={schedOpen} onClose={() => setSchedOpen(false)}
+        initial={{
+          date: jobData.scheduled_start ? formatInJobZone(jobData.scheduled_start, jobData, 'yyyy-MM-dd') : '',
+          start: jobData.scheduled_start ? formatInJobZone(jobData.scheduled_start, jobData, 'HH:mm') : '',
+          end: jobData.scheduled_end && jobData.scheduled_end !== jobData.scheduled_start ? formatInJobZone(jobData.scheduled_end, jobData, 'HH:mm') : '',
+        }}
+        onSave={async (body) => { await jobsApi.update(id, body); showSnack('Schedule saved', 'success'); refetch(); }} />}
       <ManualCloseModal isOpen={manualClose} onClose={() => setManualClose(false)} jobId={id} onDone={afterManualClose} />
 
       {/* Collect Deposit */}

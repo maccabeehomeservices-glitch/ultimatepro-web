@@ -277,3 +277,7 @@ The form's **fields** are inventoried at the bottom (they don't each call a rout
 ## 2026-12-17 round 2 (David) - staging
 - **Assign Technician:** the Self/Team/Roster/Partner/Auto tabs show only with "Can assign techs" (assign_techs). Without it web shows "Job assigned to you." (or that only someone who can assign can change it) and Android's assignment button is disabled. Server: POST /jobs refuses another tech or a roster tech without the switch (self is fine; own-only people are always forced to self); PUT refuses a changed tech.
 - Android loads the person's switches in loadCurrentUser so the New Job form knows them.
+
+## 2026-12-22 schedule pickers match (David) - staging
+- New Job and Edit Job (both apps) pick Time and Arrival Window End from the same 15-minute list as Job Details (web `TimeField` select, testids `job-time` / `job-end-time`; Android `QuarterTimeDialog`). End says "No end time" and is off until a start time is picked (web). On web a saved odd time (e.g. 2:07 PM) still shows as its own option.
+- Save checks end after start ("The arrival window end must be after the start time."); the server enforces it too (400). Edit with the end removed clears it on the server.

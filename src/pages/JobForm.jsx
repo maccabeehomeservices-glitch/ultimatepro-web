@@ -12,6 +12,7 @@ import { useSnackbar } from '../components/ui/Snackbar';
 import QuickCreateCustomerModal from '../components/QuickCreateCustomerModal';
 import AddLocationModal from '../components/AddLocationModal';
 import DateField from '../components/ui/DateField';
+import TimeField, { timeMinutes } from '../components/ui/TimeField';
 import MicButton, { addOnTop, speechSupported } from '../components/MicButton';
 import useUnsavedWarning from '../hooks/useUnsavedWarning';
 
@@ -770,6 +771,10 @@ export default function JobForm() {
       return;
     }
     if (!ov && !form.customer_id && !pendingCustomer) { setFieldErrors({ customer_id: 'Customer is required' }); return; }
+    // David 2026-12-22: the arrival window ends after it starts.
+    if (form.scheduled_time && form.scheduled_end_time && timeMinutes(form.scheduled_end_time) <= timeMinutes(form.scheduled_time)) {
+      showSnack('The arrival window end must be after the start time.', 'error'); return;
+    }
 
     setSaving(true);
     setSendAfterSave(sendMode);
@@ -1165,30 +1170,19 @@ export default function JobForm() {
             <div>
               <label className="block text-sm font-medium text-ink mb-1">Time</label>
               <div className="relative">
-                <input type="time" value={form.scheduled_time}
+                <TimeField value={form.scheduled_time} testId="job-time" aria-label="Time"
                   onChange={e => setForm(prev => ({ ...prev, scheduled_time: e.target.value }))}
-                  className="w-full rounded-xl border border-hairline px-3 py-2.5 min-h-[44px] text-[16px] focus:outline-none focus:ring-2 focus:ring-blue" />
-                {form.scheduled_time && (
-                  <button type="button" onClick={() => setForm(p => ({ ...p, scheduled_time: '' }))}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-muted hover:text-ink w-6 h-6 flex items-center justify-center">
-                    <X size={14} />
-                  </button>
-                )}
+                  className="w-full rounded-xl border border-hairline px-3 py-2.5 min-h-[44px] text-[16px] focus:outline-none focus:ring-2 focus:ring-blue bg-card" />
               </div>
             </div>
             {/* P2.19: optional arrival-window "to" time */}
             <div className="col-span-2">
               <label className="block text-sm font-medium text-ink mb-1">Arrival window end <span className="text-muted font-normal">(optional)</span></label>
               <div className="relative max-w-[calc(50%-0.375rem)]">
-                <input type="time" value={form.scheduled_end_time} disabled={!form.scheduled_time}
+                <TimeField value={form.scheduled_end_time} disabled={!form.scheduled_time} testId="job-end-time" aria-label="Arrival window end"
+                  placeholder={form.scheduled_time ? 'No end time' : 'Set a time first'}
                   onChange={e => setForm(prev => ({ ...prev, scheduled_end_time: e.target.value }))}
-                  className="w-full rounded-xl border border-hairline px-3 py-2.5 min-h-[44px] text-[16px] focus:outline-none focus:ring-2 focus:ring-blue disabled:bg-background disabled:text-muted" />
-                {form.scheduled_end_time && (
-                  <button type="button" onClick={() => setForm(p => ({ ...p, scheduled_end_time: '' }))}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-muted hover:text-ink w-6 h-6 flex items-center justify-center">
-                    <X size={14} />
-                  </button>
-                )}
+                  className="w-full rounded-xl border border-hairline px-3 py-2.5 min-h-[44px] text-[16px] focus:outline-none focus:ring-2 focus:ring-blue bg-card disabled:bg-background disabled:text-muted" />
               </div>
               <p className="mt-1 text-xs text-muted">Gives the customer an arrival window (e.g. 8:00 AM – 10:00 AM) instead of an exact time.</p>
             </div>
