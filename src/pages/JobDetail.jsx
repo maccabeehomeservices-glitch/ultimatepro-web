@@ -20,7 +20,9 @@ import PartnerClosingCard from '../components/PartnerClosingCard';
 import SourceNoticeCard from '../components/SourceNoticeCard';   // David's 102
 import AutoSaveField from '../components/AutoSaveField';
 import ManualCloseModal from '../components/ManualCloseModal';
-import ScheduleChangeModal from '../components/ScheduleChangeModal';   // David 2026-12-22   // David 2026-12-18 (2)
+import ScheduleChangeModal from '../components/ScheduleChangeModal';
+import QueuedPhotoTile from '../components/QueuedPhotoTile';   // David 2026-12-22
+import { addPhoto, subscribe as subscribePhotos } from '../lib/photoQueue';   // David 2026-12-22   // David 2026-12-18 (2)
 
 const JOB_STATUSES = [
   { value: 'unscheduled', label: 'Unscheduled' },
@@ -143,7 +145,15 @@ export default function JobDetail() {
   // Photos
   const [beforePhotos, setBeforePhotos]     = useState([]);
   const [afterPhotos, setAfterPhotos]       = useState([]);
-  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  // David 2026-12-22: photos kept in this browser until they reach the server (lib/photoQueue.js).
+  const [queuedPhotos, setQueuedPhotos] = useState([]);
+  const queuedCount = useRef(0);
+  useEffect(() => subscribePhotos(all => setQueuedPhotos(all.filter(p => p.scope === 'app' && p.jobId === String(id)))), [id]);
+  useEffect(() => {
+    if (queuedPhotos.length < queuedCount.current) loadPhotos();   // one landed: show the server copy
+    queuedCount.current = queuedPhotos.length;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [queuedPhotos.length]);
   const [lightbox, setLightbox]             = useState(null);
   const [photoToDelete, setPhotoToDelete] = useState(null);   // QA#72
 
@@ -654,23 +664,14 @@ export default function JobDetail() {
     } catch { /* keep prior on transient error */ }
   }
 
+  // David 2026-12-22: the photo is kept and uploads in the background; the tech can take the next one at once.
   async function handlePhotoUpload(e, type) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setUploadingPhoto(true);
-    try {
-      // Mirror Android: file as multipart "file"; entity/purpose as QUERY params (uploads.js reads req.query).
-      // purpose: 'before' → 'before_photo', 'after' → 'after_photo'. No /jobs/:id/photos.
-      const formData = new FormData();
-      formData.append('file', file);
-      await api.post('/uploads', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-        params: { entity_type: 'job', entity_id: id, purpose: `${type}_photo` },
-      });
-      await loadPhotos();
-      showSnack('Photo uploaded', 'success');
-    } catch (err) { showSnack(err?.response?.data?.error || 'Failed to upload photo', 'error'); }
-    finally { setUploadingPhoto(false); e.target.value = ''; }
+    const files = [...(e.target.files || [])];
+    e.target.value = '';
+    for (const file of files) {
+      try { await addPhoto({ scope: 'app', jobId: id, purpose: `${type}_photo`, file }); }
+      catch { showSnack('Could not keep the photo in this browser', 'error'); }
+    }
   }
 
   // QA#72: delete a Before/After photo after a confirm (DELETE /uploads/:id, same route Android uses).
@@ -1370,16 +1371,17 @@ export default function JobDetail() {
                           )}
                         </div>
                       ))}
+                      {queuedPhotos.filter(p => p.purpose === `${kind}_photo`).map(p => <QueuedPhotoTile key={p.id} item={p} />)}
                       <div className="flex gap-1.5">
-                        <label className={`flex-1 h-11 flex items-center justify-center rounded-lg border border-hairline text-muted ${uploadingPhoto ? "opacity-50 pointer-events-none" : "cursor-pointer active:bg-background"}`} aria-label={`Take ${kind} photo with the camera`}>
+                        <label className={`flex-1 h-11 flex items-center justify-center rounded-lg border border-hairline text-muted cursor-pointer active:bg-background`} aria-label={`Take ${kind} photo with the camera`}>
                           <Camera size={20} />
                           <input type="file" accept="image/*" capture="environment" className="hidden"
-                            disabled={uploadingPhoto} onChange={e => { handlePhotoUpload(e, kind); e.target.value = '' }} />
+                            onChange={e => handlePhotoUpload(e, kind)} />
                         </label>
-                        <label className={`flex-1 h-11 flex items-center justify-center rounded-lg border border-hairline text-muted ${uploadingPhoto ? "opacity-50 pointer-events-none" : "cursor-pointer active:bg-background"}`} aria-label={`Choose ${kind} photo from the gallery`}>
+                        <label className={`flex-1 h-11 flex items-center justify-center rounded-lg border border-hairline text-muted cursor-pointer active:bg-background`} aria-label={`Choose ${kind} photo from the gallery`}>
                           <ImageIcon size={20} />
                           <input type="file" accept="image/*" className="hidden"
-                            disabled={uploadingPhoto} onChange={e => { handlePhotoUpload(e, kind); e.target.value = '' }} />
+                            onChange={e => handlePhotoUpload(e, kind)} />
                         </label>
                       </div>
                     </div>

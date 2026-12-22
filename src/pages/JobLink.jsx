@@ -3,7 +3,9 @@
 // (backend utils/job-link-gate.js enforces it on every call). Everything here goes through the
 // SAME routes as the logged-in apps and writes to the same job records, so the office sees it live.
 // Never shown: job source, other jobs, customer list, reports, team, settings.
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import QueuedPhotoTile from '../components/QueuedPhotoTile'   // David 2026-12-22
+import { addPhoto, registerSender, subscribe as subscribePhotos } from '../lib/photoQueue'
 import { useParams } from 'react-router-dom'
 import axios from 'axios'
 import { format } from 'date-fns'
@@ -69,8 +71,8 @@ export default function JobLink() {
     setJob(j); setNotes(j.notes || '')
     const [p, b, a, est, inv] = await Promise.all([
       http.get(`/jobs/${id}/parts`).catch(() => ({ data: [] })),
-      http.get('/uploads', { params: { entity_type: 'job', entity_id: id, purpose: 'before_photo' } }).catch(() => ({ data: [] })),
-      http.get('/uploads', { params: { entity_type: 'job', entity_id: id, purpose: 'after_photo' } }).catch(() => ({ data: [] })),
+      http.get('/uploads', { params: { entity_type: 'job', entity_id: id, purpose: 'before_photo' } }).catch(() => null),
+      http.get('/uploads', { params: { entity_type: 'job', entity_id: id, purpose: 'after_photo' } }).catch(() => null),
       http.get('/estimates', { params: { job_id: id } }).catch(() => ({ data: [] })),
       http.get('/invoices', { params: { job_id: id } }).catch(() => ({ data: [] })),
     ])
@@ -78,7 +80,7 @@ export default function JobLink() {
     setCustomer({ first_name: j.cust_first, last_name: j.cust_last, phone: j.cust_phone, phone2: j.cust_phone2, email: j.cust_email })
     setParts(p.data?.parts || p.data || [])
     const list = (r) => r.data?.uploads || r.data?.files || r.data || []
-    setPhotos({ before_photo: list(b), after_photo: list(a) })
+    if (b && a) setPhotos({ before_photo: list(b), after_photo: list(a) })   // David 2026-12-22: a failed reload keeps the photos shown
     setEstimates(est.data?.estimates || est.data || [])
     setInvoices(inv.data?.invoices || inv.data || [])
   }
@@ -108,10 +110,21 @@ export default function JobLink() {
     catch (e) { setNotes(job?.notes || ''); err(e, 'Notes not saved') }
   }
 
+  // David 2026-12-22: the photo is kept in this browser and uploads in the background (lib/photoQueue.js).
+  const scope = `link:${token}`
+  useEffect(() => registerSender(scope, ({ jobId, purpose, clientId, form }) =>
+    http.post('/uploads', form, { timeout: 120000, params: { entity_type: 'job', entity_id: jobId, purpose, client_id: clientId } })), [http, scope])
+  const [queued, setQueued] = useState([])
+  const queuedCount = useRef(0)
+  useEffect(() => subscribePhotos(all => setQueued(all.filter(p => p.scope === scope))), [scope])
+  useEffect(() => {
+    if (queued.length < queuedCount.current && job?.id) loadAll().catch(() => {})
+    queuedCount.current = queued.length
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [queued.length])
   async function uploadPhoto(purpose, file) {
-    if (!file) return
-    const fd = new FormData(); fd.append('file', file)
-    await act(() => http.post('/uploads', fd, { params: { entity_type: 'job', entity_id: job.id, purpose } }), 'Photo added', 'Photo not added')
+    if (!file || !job?.id) return
+    try { await addPhoto({ scope, jobId: job.id, purpose, file }) } catch { say('Could not keep the photo in this browser', false) }
   }
 
   async function openBuilder(kind) {
@@ -264,11 +277,12 @@ export default function JobLink() {
             <div className="flex items-center justify-between mb-1">
               <span className="text-sm text-ink">{label}</span>
               <label className="inline-flex items-center justify-center px-3 min-h-[44px] rounded-xl border border-hairline text-sm text-ink cursor-pointer">
-                Add photo<input type="file" accept="image/*" capture="environment" className="hidden" onChange={e => uploadPhoto(k, e.target.files?.[0])} />
+                Add photo<input type="file" accept="image/*" capture="environment" className="hidden" onChange={e => { uploadPhoto(k, e.target.files?.[0]); e.target.value = '' }} />
               </label>
             </div>
             <div className="flex flex-wrap gap-2">
               {(photos[k] || []).map(ph => <img key={ph.id || ph.url} src={ph.url || ph.secure_url} alt={label} className="w-20 h-20 object-cover rounded-lg border border-hairline" />)}
+              {queued.filter(p => p.purpose === k && p.jobId === String(job?.id)).map(p => <div key={p.id} className="w-20"><QueuedPhotoTile item={p} /></div>)}
             </div>
           </div>
         ))}

@@ -798,3 +798,13 @@ Each action carries: label · section · actors · purpose · visibility · prec
 - Change opens **Change schedule** (web modal `ScheduleChangeModal`, Android AlertDialog `ScheduleChangeDialog`): Date, Time, Arrival window end. Times come from one list in 15-minute steps (12:00 AM ... 11:45 PM; no 2:07 PM). End has "No end time".
 - Save: `PUT /jobs/:id {scheduled_local, scheduled_end_local}`. No end = web sends null, Android sends "" ; the server clears the old end (it used to keep it). End at or before start: "The arrival window end must be after the start time." in the dialog, and the server returns 400 with the same text.
 - Tests: backend contract schedule_window_1222 (5), web e2e schedule-window.spec.js, Android .maestro/schedule_window.yaml (passed 2026-12-22 on emulator).
+
+## 2026-12-22 David: photos upload in the background, never lost
+- Picking or taking a Before/After photo no longer waits on the network. The photo is shrunk on the phone (max 2048 px, JPEG 85; a 4000x3000 8.5 MB photo becomes about 1.5 MB), kept on the phone, and shown at once as a tile with a spinner and "Uploading" under its column. The tech can leave the screen or the app; it goes up when there is signal.
+- Android: kept in the app's files (photo_queue) and sent by WorkManager (needs network, retries with backoff, survives leaving the screen, the app being killed and a reboot). Camera photos are also saved to the phone's gallery; gallery picks are not copied again.
+- Web: kept in the browser (IndexedDB) and sent while the app (or the job link) is open in that browser; it resumes on the next visit. A browser cannot upload while the site is closed.
+- A tile that the server refused for good (not no-signal) turns red: "Not uploaded: <reason>" with Retry and Remove (Remove asks first).
+- Each photo carries its own `client_id`: `POST /uploads?...&client_id=` saves it once; a resend returns the first copy (`duplicate:true`). Migration 0082 adds `file_uploads.client_upload_id` with a unique index per company.
+- A failed reload no longer empties the photo columns, and on Android a failed job reload after the camera or picker no longer blanks the whole screen.
+- Job link page (JobLink): same queue, scope per link token.
+- VERIFIED staging 2026-12-22: Android no signal, slow network + left screen + app killed mid-upload, exactly one photo in the right spot; web Playwright photo-queue-1222 (no signal, slow + leave page, reload with no signal, lost reply retry = one copy) 4/4.

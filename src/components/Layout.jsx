@@ -4,7 +4,8 @@ import { UpBell } from './ui/icons';
 import { useAuth } from '../hooks/useAuth';
 import Sidebar from './Sidebar';
 import BottomNav from './BottomNav';
-import { notificationsApi } from '../lib/api';
+import api, { notificationsApi } from '../lib/api';
+import { registerSender } from '../lib/photoQueue';
 import useNewAlerts from '../hooks/useNewAlerts';
 
 const STORAGE_KEY = 'up_sidebar_collapsed';
@@ -24,6 +25,10 @@ function readInitialCollapsed() {
 }
 
 export default function Layout() {
+  // David 2026-12-22: job photos kept in this browser upload from any page of the signed-in app.
+  useEffect(() => registerSender('app', ({ jobId, purpose, clientId, form }) =>
+    api.post('/uploads', form, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 120000,
+      params: { entity_type: 'job', entity_id: jobId, purpose, client_id: clientId } })), []);
   const { company } = useAuth();
   const [unreadCount, setUnreadCount] = useState(0);
   const [collapsed, setCollapsed] = useState(readInitialCollapsed);
