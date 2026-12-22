@@ -82,3 +82,19 @@ test('reply lost after the server saved it: the retry does not add a second copy
   expect(new Set(ids).size).toBe(1);                       // same client_id both times
   expect(await count(request, 'after_photo')).toBe(a0 + 1);
 });
+
+test('a second photo picked while the first is still uploading also goes up', async ({ page, request }) => {
+  const a0 = await count(request, 'after_photo');
+  await page.route(/\/api\/uploads\?/, async (route) => {
+    if (route.request().method() === 'POST') await new Promise(r => setTimeout(r, 8000));
+    await route.continue();
+  });
+  await gotoApp(page, `/jobs/${JOB}`);
+  await pick(page, 'after');
+  await expect(tiles(page)).toHaveCount(1);
+  await page.waitForTimeout(2000);                           // first one is on the wire now
+  await pick(page, 'after');
+  await expect(tiles(page)).toHaveCount(2);
+  await expect(tiles(page)).toHaveCount(0, { timeout: 90_000 });
+  expect(await count(request, 'after_photo')).toBe(a0 + 2);
+});

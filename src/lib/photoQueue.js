@@ -88,15 +88,23 @@ function retryLater() {
   retryDelay = Math.min(retryDelay * 2, 5 * 60 * 1000)
 }
 
+let again = false
 async function run() {
-  if (running) return
+  if (running) { again = true; return }   // a photo added mid-upload is picked up by the next pass
   running = true
   try {
+    do { again = false; if (!(await pass())) break } while (again)
+  } finally { running = false }
+}
+
+// One pass over the queue. Returns false when it stopped to wait (no signal / retry later).
+async function pass() {
+  {
     await refresh()
     for (const it of items) {
       if (it.failed) continue
       const send = senders.get(it.scope); if (!send) continue
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) { retryLater(); break }
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) { retryLater(); return false }
       const fd = new FormData(); fd.append('file', it.blob, 'photo.jpg')
       try {
         await send({ jobId: it.jobId, purpose: it.purpose, clientId: it.id, form: fd })
@@ -105,12 +113,13 @@ async function run() {
       } catch (e) {
         const code = e?.response?.status || 0
         // No signal, timeout, server busy or signed out: keep it, try again later.
-        if (!code || code === 401 || code === 408 || code === 429 || code >= 500) { retryLater(); break }
+        if (!code || code === 401 || code === 408 || code === 429 || code >= 500) { retryLater(); return false }
         // Refused for good (no permission, bad file): keep the photo, show it with Retry / Remove.
         await put({ ...it, failed: e?.response?.data?.error || `Error ${code}` }); await refresh()
       }
     }
-  } finally { running = false }
+  }
+  return true
 }
 
 if (typeof window !== 'undefined') {
