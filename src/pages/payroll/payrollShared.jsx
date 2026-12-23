@@ -45,6 +45,24 @@ export const COLORS = {
   red: '#DC2626',
 };
 
+// David 2026-12-23: the Payroll card says who owes whom like the tech report (server `settle`:
+// pay minus the money the tech holds, + = the tech owes the company). Sources keep the old balance.
+// Mirrors Android PayrollScreens.kt owedAmount / owedLabel / owedColor.
+export function owedAmount(t) {
+  return t?.settle ? Math.abs(num(t.settle.total)) : num(t?.balance_owed);
+}
+export function owedLabel(t, old) {
+  const d = t?.settle?.direction;
+  return d === 'tech_owes' ? 'owes the company' : d === 'company_owes' ? 'the company owes' : d === 'even' ? 'even' : old;
+}
+export function owedColor(t) {
+  const d = t?.settle?.direction;
+  if (d === 'tech_owes') return COLORS.green;
+  if (d === 'company_owes') return COLORS.red;
+  if (d === 'even') return COLORS.slate;
+  return num(t?.balance_owed) > 0 ? COLORS.green : COLORS.slate;
+}
+
 export function FinStat({ label, value, color }) {
   return (
     <div className="flex flex-col items-center text-center min-w-0">

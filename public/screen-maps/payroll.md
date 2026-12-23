@@ -342,5 +342,11 @@
 ## 2026-12-23 David: closed-job pay fix (staging only)
 - A paid job moved to someone else: the paid mark never carries. The old tech's payment stays in the period it was paid, and their next pay shows **"Job moved to NAME, JOB-x"** (`moved-line`) taking back exactly what was settled (pay and money they held). It counts in balance owed and all-time unpaid; Mark Paid settles it.
 - **Let them keep it** (`keep-moved` on Android; button on the moved line on web; accounting earnings Full) asks "Let them keep the money?" and calls `POST /payroll/earnings/moved/:id/keep`: the line goes, nothing is taken back. 409 when already kept or already settled.
-- If the job moves back to him before the line is settled, the line goes and the job reads paid again. After it was settled he earns it fresh, unpaid.
+- If the job moves back to them before the line is settled, the line goes and the job reads paid again. After it was settled they earn it fresh, unpaid.
 - Job Report, Tech report and Profit by source count jobs by close date (`COALESCE(jobs.closed_on, finish day)`).
+
+## 2026-12-23 David ("Yes"): the pay card says who owes whom, like the tech report (staging only)
+- `GET /payroll/summary` adds `settle: { total, direction, text, period_unpaid, carried }` per team member and roster tech (not sources). It is the tech (or roster) report's `open_balance` for the same dates (`utils/roster-pay.js openFor`): pay minus the money the tech holds for the company, plus changes on paid jobs. `total` + = the tech owes the company, - = the company owes the tech.
+- Overview tech card (`pay-card-owed`, `pay-card-owed-label`) and the By Tech row show the amount with "owes the company" (green, owed to us), "the company owes" (red) or "even", the same colors as the Who owes whom card. A small "Pay only $X" line shows the old pay-only `balance_owed` when it differs. Sources keep the old balance and "balance owed" / "owed".
+- `balance_owed` is unchanged in the response (Mark paid and other readers). Pending bonuses and deductions are not in the report's open balance, so they are not in the card amount; they still show in the Bonuses / Deducts boxes.
+- Case it fixes: a tech holding $1,160.25 of the customer's money plus a paid job moved away read "company owes $261.75" on Payroll while the tech report said the tech owes $1,285.25. Now the card shows the report number (contract test closed_job_pay_1223 "Payroll card" checks card = report).

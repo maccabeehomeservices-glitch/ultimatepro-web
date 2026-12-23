@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { ChevronRight, Users } from 'lucide-react';
 import { Card, Avatar, Button, EmptyState } from '../../components/ui';
-import { num, money, COLORS, actorType, actorReportPath, actorName } from './payrollShared';
+import { num, money, COLORS, actorType, actorReportPath, actorName, owedAmount, owedLabel, owedColor } from './payrollShared';
 
 // Android PayrollScreens.kt ByTechTab: every payroll/summary actor (team, roster, source),
 // each opening its per-actor reference report.
@@ -26,7 +26,6 @@ export default function PayrollByTechTab({ summary }) {
       <p className="text-[12px] text-muted">Open an actor to see their full reference report</p>
       {(techs || []).map((t, i) => {
         const name = actorName(t);
-        const balance = num(t.balance_owed);
         const path = actorReportPath(t);
         return (
           <Card key={`${actorType(t)}-${t.id || i}`} className="!p-3">
@@ -38,8 +37,8 @@ export default function PayrollByTechTab({ summary }) {
                 <p className="text-[12px] text-muted">{num(t.jobs_count)} jobs this period</p>
               </div>
               <div className="text-right flex-shrink-0">
-                <p className="font-bold" style={{ color: balance > 0 ? COLORS.green : COLORS.slate }}>{money(balance)}</p>
-                <p className="text-[11px] text-muted">owed</p>
+                <p className="font-bold" style={{ color: owedColor(t) }}>{money(owedAmount(t))}</p>
+                <p className="text-[11px] text-muted">{owedLabel(t, 'owed')}</p>
               </div>
               <Button
                 variant="outlined"
