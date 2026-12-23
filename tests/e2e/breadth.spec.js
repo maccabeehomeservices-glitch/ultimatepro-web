@@ -10,7 +10,8 @@ test('dashboard: greeting + the current 6-KPI card set', async ({ page }) => {
   await page.waitForLoadState('networkidle');
   await expect(page.getByText(/Hello,/i)).toBeVisible();
   // Current cards (not the plan's old 3) — see RECONCILIATION 2.2.
-  for (const label of ['Total Jobs', 'This Month', 'Completion Rate', 'Scheduled Today']) {
+  // David 2026-12-23: the same six as Android.
+  for (const label of ['Revenue', 'Jobs Today', 'Completed', 'In Progress', 'Missed Calls', 'Completion Rate']) {
     await expect(page.getByText(label, { exact: true }).first()).toBeVisible();
   }
 });

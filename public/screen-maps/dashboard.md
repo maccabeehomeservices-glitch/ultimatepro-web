@@ -86,14 +86,14 @@
 - **visibility:** always.
 - **precondition:** n/a
 - **confirm:** n/a
-- **route_chain:** web: "Missed Calls" + "2nd Chance" tiles navigate `/phone`; the other tiles are static. Android: all KPI tiles are display-only (no tap).
+- **route_chain:** web: the "Missed Calls" tile navigates `/phone`; the other tiles are static. Android: all KPI tiles are display-only (no tap).
 - **request_body:** n/a
-- **side_effects:** `navigate` (web, 2 tiles only) / none.
-- **end_state:** web → Phone screen (those 2 tiles).
+- **side_effects:** `navigate` (web, Missed Calls only) / none.
+- **end_state:** web → Phone screen (Missed Calls).
 - **failure_modes:** none.
-- **parity:** DIVERGENT, different metric sets (web: Total Jobs / This Month / Completion Rate / Scheduled Today / Missed Calls / 2nd Chance; Android: Month Revenue / Jobs Today / Completed / In Progress / Missed Calls / 2nd Chance) and only web makes 2 tiles tappable.
-- **status:** PARTIAL
-- **status_note:** Both read from `GET /reports/dashboard`; the tile labels and tap behavior differ. **2026-12-04 QA pass:** Still OPEN. **QA#85 (OPEN):** `GET /reports/dashboard` defaults to the last 30 days and counts jobs by `created_at` (reports.js:78-79,102), so Android "Jobs Today" (`jobs.total`, DashboardScreen.kt:211) and web "Scheduled Today" (`jobs.scheduled`, Dashboard.jsx:251,373) are 30-day counts, not today.
+- **parity:** MATCH on cards since 2026-12-23 (David: same six on both, 2nd Chance replaced by Completion Rate): Revenue (this month) / Jobs Today / Completed / In Progress / Missed Calls / Completion Rate, 3 per row (web phone drops to 2 per row only at very large text). Still DIVERGENT on taps: only web's Missed Calls opens Phone (reported to David, not changed).
+- **status:** OK
+- **status_note:** **2026-12-23: QA#85 FIXED (staging).** Both read `GET /reports/dashboard` `home`: Jobs Today = `home.jobs_today` (same rule and jobs as the Jobs tab Today chip, utils/job-activity.js, company day); Completed / Completion Rate = `home.completed_this_month` / `home.completion_rate_this_month_pct` (jobs made since the 1st, company day, share completed; equals Reports for This Month). In Progress = `jobs.in_progress` and Missed Calls = `calls.missed`, still the last 30 days (unchanged, reported). 2nd Chance stays reachable from the Home and Phone banners. Earlier: the tile labels and tap behavior differed. **2026-12-04 QA pass:** Still OPEN. **QA#85 (OPEN):** `GET /reports/dashboard` defaults to the last 30 days and counts jobs by `created_at` (reports.js:78-79,102), so Android "Jobs Today" (`jobs.total`, DashboardScreen.kt:211) and web "Scheduled Today" (`jobs.scheduled`, Dashboard.jsx:251,373) are 30-day counts, not today.
 
 ### `dashboard.second-chance`
 - **label:** 2nd-Chance Leads banner
@@ -163,14 +163,14 @@
 - **status_note:** Web also renders an "Active Techs" strip from `GET /gps/live` (display-only). **2026-12-04 QA pass:** **QA#115 (OPEN, low):** the web Active Techs strip lists every row of `GET /gps/live` (Dashboard.jsx:256,431-450); that endpoint now returns all active technicians, incl. ones with no recent ping (gps.js:38-67), so offline techs show as active.
 
 ### `dashboard.job-map`
-- **label:** Job/Tech Map + "Full Map"
+- **label:** Job/Tech Map + full-map icon
 - **section:** map
 - **actors:** office, owner
 - **purpose:** See active jobs and live techs geographically.
 - **visibility:** web: when Maps SDK ready and there are active jobs. Android: always (map fills remaining space).
 - **precondition:** n/a
 - **confirm:** n/a
-- **route_chain:** marker / InfoWindow "Open Job" → `/jobs/:id`; "Full Map" → `/live-map`. Tech pins from `GET /gps/live`.
+- **route_chain:** marker / InfoWindow "Open Job" → `/jobs/:id`; map icon on the map (top right, framed, spoken "Full map") → `/live-map` (Android `Route.LIVE_MAP`). Tech pins from `GET /gps/live`. 2026-12-23 (David: "put the icon on the map instead of the button, so we'll have no duplicates"): the "Full Map" text button and Android's top-bar map icon are gone; one icon on the map, same on both. Web: the map now sits right under the cards like Android (the "Job Map" heading row is gone; "N active jobs" shows top left on the map like Android).
 - **request_body:** n/a
 - **side_effects:** `navigate`
 - **end_state:** Job Detail / Live Map.

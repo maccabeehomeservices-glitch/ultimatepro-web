@@ -5,8 +5,8 @@ import { useAuth } from '../hooks/useAuth';
 import { useSnackbar } from '../components/ui/Snackbar';
 import { Card, Badge, LoadingSpinner, EmptyState, Modal, Button } from '../components/ui';
 import api, { timesheetsApi, jobsApi, statusColor, statusLabel } from '../lib/api';
-import { DollarSign, Receipt, Star, ChevronRight, Mic } from 'lucide-react';
-import { UpRefresh, UpPasteTicket, UpJobs, UpCalendar, UpPhone } from '../components/ui/icons';
+import { DollarSign, ChevronRight, Mic, CheckCircle2, Play, Percent, Map as MapIcon } from 'lucide-react';
+import { UpRefresh, UpPasteTicket, UpJobs, UpPhone } from '../components/ui/icons';
 import MyOffersBanner from '../components/MyOffersBanner';
 import FitText, { useFitGroup } from '../components/ui/FitText';
 import MicButton, { speechSupported } from '../components/MicButton';
@@ -258,9 +258,14 @@ export default function Dashboard() {
   // No invoices block today; the "Open Invoices" card has been replaced
   // with completion rate (which the endpoint already returns).
   const monthRevenue    = raw?.revenue?.this_month || raw?.revenue?.total_collected || 0;
-  const totalJobs       = raw?.jobs?.total || 0;
-  const completionRate  = raw?.jobs?.completion_rate_pct || 0;
-  const scheduledToday  = raw?.jobs?.scheduled || 0;
+  // David 2026-12-23: Jobs Today = the jobs on today's list in the Jobs tab; Completed and
+  // Completion Rate = this month (from the 1st), like Reports. Server: reports/dashboard "home".
+  const home            = raw?.home;
+  const jobsToday       = home ? home.jobs_today : (raw?.jobs?.total || 0);
+  const completedMonth  = home ? home.completed_this_month : (raw?.jobs?.completed || 0);
+  const ratePct         = home ? home.completion_rate_this_month_pct : raw?.jobs?.completion_rate_pct;
+  const completionRate  = `${ratePct == null ? 0 : Number(ratePct) % 1 === 0 ? Number(ratePct) : Number(ratePct).toFixed(1)}%`;
+  const inProgress      = raw?.jobs?.in_progress || 0;
   const missedCalls     = raw?.calls?.missed || 0;
   const secondChance    = raw?.second_chance?.total || 0;
 
@@ -361,61 +366,29 @@ export default function Dashboard() {
       {dashLoading ? (
         <LoadingSpinner />
       ) : (
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-          <Card>
-            <div className="flex flex-col gap-1">
-              <div className="p-2 bg-blue-50 rounded-lg w-fit">
-                <UpJobs size={18} className="text-blue" />
+        // David 2026-12-23: the same six cards as Android, same order and names; small, 3 per row on a
+        // phone too, so the map sits right under them. Desktop keeps its size (md: classes).
+        // At most 3 per row; a column is never narrower than 4.8rem, so only very large phone text on a
+        // small phone drops to 2 per row instead of cutting a word. Normal and larger text keep 3.
+        <div data-testid="home-cards" className="grid grid-cols-[repeat(auto-fit,minmax(max(4.8rem,calc((100%_-_1rem)/3)),1fr))] md:grid-cols-3 gap-2 md:gap-3">
+          {[
+            { label: 'Revenue', value: raw?.money_hidden ? 'Hidden' : formatCurrency(monthRevenue), icon: DollarSign, bg: 'bg-green-50', fg: 'text-green-600' },
+            { label: 'Jobs Today', value: jobsToday, icon: UpJobs, bg: 'bg-blue-50', fg: 'text-blue' },
+            { label: 'Completed', value: completedMonth, icon: CheckCircle2, bg: 'bg-emerald-50', fg: 'text-emerald-600' },
+            { label: 'In Progress', value: inProgress, icon: Play, bg: 'bg-orange-50', fg: 'text-orange-500' },
+            { label: 'Missed Calls', value: missedCalls, icon: UpPhone, bg: 'bg-red-50', fg: 'text-red-500', to: '/phone' },
+            { label: 'Completion Rate', value: completionRate, icon: Percent, bg: 'bg-amber-50', fg: 'text-amber-600' },
+          ].map(({ label, value, icon: Icon, bg, fg, to }) => (
+            <Card key={label} onClick={to ? () => navigate(to) : undefined} className="!p-3 md:!p-4">
+              <div className="flex flex-col gap-0.5 md:gap-1 min-w-0">
+                <div className={`p-1.5 md:p-2 ${bg} rounded-lg w-fit`}>
+                  <Icon size={16} className={fg} />
+                </div>
+                <FitText group={kpiValues} minScale={0.4} className="text-lg md:text-2xl font-bold text-ink mt-1">{value}</FitText>
+                <FitText group={kpiTitles} className="text-xs text-muted">{label}</FitText>
               </div>
-              <FitText group={kpiValues} minScale={0.4} className="text-2xl font-bold text-ink mt-1">{totalJobs}</FitText>
-              <FitText group={kpiTitles} className="text-xs text-muted">Total Jobs</FitText>
-            </div>
-          </Card>
-          <Card>
-            <div className="flex flex-col gap-1">
-              <div className="p-2 bg-green-50 rounded-lg w-fit">
-                <DollarSign size={18} className="text-green-600" />
-              </div>
-              <FitText group={kpiValues} minScale={0.4} className="text-2xl font-bold text-ink mt-1">{raw?.money_hidden ? "Hidden" : formatCurrency(monthRevenue)}</FitText>
-              <FitText group={kpiTitles} className="text-xs text-muted">This Month</FitText>
-            </div>
-          </Card>
-          <Card>
-            <div className="flex flex-col gap-1">
-              <div className="p-2 bg-purple-50 rounded-lg w-fit">
-                <Receipt size={18} className="text-purple-600" />
-              </div>
-              <FitText group={kpiValues} minScale={0.4} className="text-2xl font-bold text-ink mt-1">{completionRate}%</FitText>
-              <FitText group={kpiTitles} className="text-xs text-muted">Completion Rate</FitText>
-            </div>
-          </Card>
-          <Card>
-            <div className="flex flex-col gap-1">
-              <div className="p-2 bg-amber-50 rounded-lg w-fit">
-                <UpCalendar size={18} className="text-amber-600" />
-              </div>
-              <FitText group={kpiValues} minScale={0.4} className="text-2xl font-bold text-ink mt-1">{scheduledToday}</FitText>
-              <FitText group={kpiTitles} className="text-xs text-muted">Scheduled Today</FitText>
-            </div>
-          </Card>
-          <Card onClick={() => navigate('/phone')}>
-            <div className="flex flex-col gap-1">
-              <div className="p-2 bg-red-50 rounded-lg w-fit">
-                <UpPhone size={18} className="text-red-500" />
-              </div>
-              <FitText group={kpiValues} minScale={0.4} className="text-2xl font-bold text-ink mt-1">{missedCalls}</FitText>
-              <FitText group={kpiTitles} className="text-xs text-muted">Missed Calls</FitText>
-            </div>
-          </Card>
-          <Card onClick={() => navigate('/phone')}>
-            <div className="flex flex-col gap-1">
-              <div className="p-2 bg-orange-50 rounded-lg w-fit">
-                <Star size={18} className="text-orange-500" />
-              </div>
-              <FitText group={kpiValues} minScale={0.4} className="text-2xl font-bold text-ink mt-1">{secondChance}</FitText>
-              <FitText group={kpiTitles} className="text-xs text-muted">2nd Chance</FitText>
-            </div>
-          </Card>
+            </Card>
+          ))}
         </div>
       )}
 
@@ -453,6 +426,24 @@ export default function Dashboard() {
         </div>
       )}
 
+      {/* Map: always shown, like Android (David 2026-12-17: a tech's Home had no map). It holds the
+          active jobs he can see: his own, or every job with "See all jobs". David 2026-12-23: right
+          under the cards like Android, and one way to the full map, the map icon on the map. */}
+      {mapsReady && (
+        <div className="relative" data-testid="home-map">
+          <JobMap jobs={activeJobs} techs={activeTechs} />
+          {activeJobs.length > 0 && (
+            <span className="absolute top-2 left-2 rounded-lg bg-card/90 px-2 py-1 text-sm font-medium text-ink pointer-events-none">
+              {activeJobs.length} active job{activeJobs.length !== 1 ? 's' : ''}
+            </span>
+          )}
+          <Button variant="outlined" onClick={() => navigate('/live-map')} aria-label="Full map" title="Full map"
+            className="!absolute top-1 right-1 !px-3">
+            <MapIcon size={20} aria-hidden="true" />
+          </Button>
+        </div>
+      )}
+
       {/* Active Techs */}
       {activeTechs.length > 0 && (
         <div>
@@ -472,20 +463,6 @@ export default function Dashboard() {
               );
             })}
           </div>
-        </div>
-      )}
-
-      {/* Map: always shown, like Android (David 2026-12-17: a tech's Home had no map). It holds the
-          active jobs he can see: his own, or every job with "See all jobs". */}
-      {mapsReady && (
-        <div>
-          <div className="flex items-center justify-between mb-3">
-            <h3 className="font-semibold text-ink">Job Map</h3>
-            <Button variant="outlined" onClick={() => navigate('/live-map')}>
-              Full Map
-            </Button>
-          </div>
-          <JobMap jobs={activeJobs} techs={activeTechs} />
         </div>
       )}
 
