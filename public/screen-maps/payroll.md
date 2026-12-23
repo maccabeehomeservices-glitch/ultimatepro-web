@@ -340,7 +340,7 @@
 - Reports > Technician reports lists the same people as By Tech (see reports.md).
 
 ## 2026-12-23 David: closed-job pay fix (staging only)
-- A paid job moved to someone else: the paid mark never carries. The old tech's payment stays in the period it was paid, and his next pay shows **"Job moved to NAME, JOB-x"** (`moved-line`) taking back exactly what was settled (pay and money he held). It counts in balance owed and all-time unpaid; Mark Paid settles it.
+- A paid job moved to someone else: the paid mark never carries. The old tech's payment stays in the period it was paid, and their next pay shows **"Job moved to NAME, JOB-x"** (`moved-line`) taking back exactly what was settled (pay and money they held). It counts in balance owed and all-time unpaid; Mark Paid settles it.
 - **Let them keep it** (`keep-moved` on Android; button on the moved line on web; accounting earnings Full) asks "Let them keep the money?" and calls `POST /payroll/earnings/moved/:id/keep`: the line goes, nothing is taken back. 409 when already kept or already settled.
 - If the job moves back to him before the line is settled, the line goes and the job reads paid again. After it was settled he earns it fresh, unpaid.
 - Job Report, Tech report and Profit by source count jobs by close date (`COALESCE(jobs.closed_on, finish day)`).

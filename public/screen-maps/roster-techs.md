@@ -175,4 +175,4 @@ Both: `GET /roster-techs` → `SELECT * FROM roster_techs WHERE company_id = $1 
 
 ## 2026-12-23 David: closed-job pay fix (staging only)
 - Roster tech job link: no close date field; it closes today and a re-close keeps the original date.
-- A job moved to or from a roster tech follows the same rules as a team member: pay at the new person's rate, unpaid; a roster tech already paid gets a "Job moved to NAME, JOB-x" line on his pay link / statement (Changes after paid).
+- A job moved to or from a roster tech follows the same rules as a team member: pay at the new person's rate, unpaid; a roster tech already paid gets a "Job moved to NAME, JOB-x" line on their pay link / statement (Changes after paid).

@@ -66,7 +66,7 @@ function TechPayCard({ tech, canWrite, onBonus, onDeduct, onSettings, unpaid, on
 
       {/* Refund on a job that was already paid: comes off this pay as a minus line.
           David 2026-12-23: a paid job moved to someone else: "Job moved to NAME, JOB-x"; the owner
-          can remove the line so he keeps the money. */}
+          can remove the line so they keep the money. */}
       {(tech.adjustments || []).length > 0 && (
         <div className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2" data-testid="pay-adjustments">
           {tech.adjustments.map(a => (

@@ -1496,8 +1496,12 @@ export default function JobDetail() {
                       <span className="text-ink">{formatCurrency(split.tech_profit)}</span>
                     </div>
                     <div className="flex justify-between"><span className="text-muted">Company</span><span className="text-ink">{formatCurrency(split.company_profit)}</span></div>
-                    <p className={`text-xs font-semibold ${split.paid ? 'text-green-700' : 'text-orange-700'}`} data-testid="job-split-paid">
-                      {split.paid ? 'Paid' : 'Not paid yet'}{split.overridden ? ' (custom split)' : ''}
+                    {Number(split.tech_collected) > 0 && (
+                      <div className="flex justify-between"><span className="text-muted">The tech collected</span><span className="text-ink">{formatCurrency(split.tech_collected)}</span></div>
+                    )}
+                    {/* David 2026-12-23: who owes whom, worked out on the server from the tech report's balance. */}
+                    <p className={`text-xs font-semibold ${split.paid || split.direction === 'even' ? 'text-green-700' : 'text-orange-700'}`} data-testid="job-split-paid">
+                      {split.settle_text || (split.paid ? 'Paid' : 'Not paid yet')}{split.overridden ? ' (custom split)' : ''}
                     </p>
                   </div>
                 )}
