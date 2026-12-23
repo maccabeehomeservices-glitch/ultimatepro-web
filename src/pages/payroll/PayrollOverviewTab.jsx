@@ -16,7 +16,7 @@ function payLine(t) {
   return `Commission ${Math.trunc(num(t.commission_pct))}%`;
 }
 
-function TechPayCard({ tech, canWrite, onBonus, onDeduct, onSettings, unpaid }) {
+function TechPayCard({ tech, canWrite, onBonus, onDeduct, onSettings, unpaid, onKeepMoved }) {
   const navigate = useNavigate();
   const name = actorName(tech);
   const color = tech.color || COLORS.blue;
@@ -64,15 +64,23 @@ function TechPayCard({ tech, canWrite, onBonus, onDeduct, onSettings, unpaid }) 
         <MiniStat label="Deducts" value={`-${money(tech.pending_deductions)}`} color={COLORS.red} />
       </div>
 
-      {/* Refund on a job that was already paid: comes off this pay as a minus line. */}
+      {/* Refund on a job that was already paid: comes off this pay as a minus line.
+          David 2026-12-23: a paid job moved to someone else: "Job moved to NAME, JOB-x"; the owner
+          can remove the line so he keeps the money. */}
       {(tech.adjustments || []).length > 0 && (
         <div className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2" data-testid="pay-adjustments">
           {tech.adjustments.map(a => (
-            <div key={a.job_id} className="flex justify-between text-[12px]">
+            <div key={a.earning_id || a.job_id} className="flex justify-between items-center gap-2 text-[12px]" data-testid={a.moved ? 'moved-line' : undefined}>
               <span className="text-ink truncate">
-                {num(a.amount) < 0 ? 'Refund' : 'Change'} on paid job {a.job_number || ''}
-                {a.refunded_at ? ` (${new Date(a.refunded_at).toLocaleDateString()})` : ''}
+                {a.moved ? a.label : <>{num(a.amount) < 0 ? 'Refund' : 'Change'} on paid job {a.job_number || ''}
+                {a.refunded_at ? ` (${new Date(a.refunded_at).toLocaleDateString()})` : ''}</>}
               </span>
+              {a.moved && canWrite && onKeepMoved && (
+                <button type="button" onClick={() => onKeepMoved(tech, a)}
+                  className="flex-shrink-0 rounded-lg border border-hairline bg-card px-2 min-h-[44px] text-[12px] font-semibold text-blue">
+                  Let them keep it
+                </button>
+              )}
               <span className="font-semibold flex-shrink-0 ml-2" style={{ color: num(a.amount) < 0 ? COLORS.red : COLORS.green }}>
                 {num(a.amount) < 0 ? `-${money(Math.abs(num(a.amount)))}` : `+${money(num(a.amount))}`}
               </span>
@@ -152,7 +160,7 @@ function BalancesCard({ data }) {
   );
 }
 
-export default function PayrollOverviewTab({ summary, canWrite, onBonus, onDeduct, onSettings }) {
+export default function PayrollOverviewTab({ summary, canWrite, onBonus, onDeduct, onSettings, onKeepMoved }) {
   const totals = summary?.totals || {};
   const techs = summary?.techs || [];
   const [unpaid, setUnpaid] = useState({});
@@ -202,6 +210,7 @@ export default function PayrollOverviewTab({ summary, canWrite, onBonus, onDeduc
             onBonus={onBonus}
             onDeduct={onDeduct}
             onSettings={onSettings}
+            onKeepMoved={onKeepMoved}
             unpaid={unpaid[t.id] ?? null}
           />
         ))

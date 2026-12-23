@@ -193,3 +193,8 @@ Android: dedicated screen loads job summary + (partner jobs) builds a live split
 - Stored on job_completion_details.fee_sender / fee_receiver (migration 0071). Old rows above that mention CC absorption by cc_fee_paid_by are superseded.
 - QA: JOB-00038 TEST $500, $60 sending part, $15 fee collected by the receiver: Net $425, $315 / $185 on web and Android (TEST data removed).
 - JOB-00035 left as is ($30 fee, $435 / $535), at David's request. A money event on it would recompute it under this rule.
+
+## 2026-12-23 David: closed-job pay fix (staging only)
+- **Close date** field (`close-date`) on Complete Job, web and Android (DatePickerDialog, weeks start Monday, no future days, company time zone on the server). First close opens on today; completing again opens on the original date and keeps it unless changed. Sent as `close_date`.
+- Server (`POST /jobs/:id/complete`, `/manual-close`): bad date 400, future 400, a different date on an already closed job needs "Can reopen jobs" (403 `toggle: reopen_jobs`). A roster tech's job link sends no date: it closes today, re-closing keeps the original. `POST /jobs/:id/status completed` sets today when the job has no close date.
+- Every money report counts the job on the close date (earning rows stamped noon of that day in the company zone). The invoice due date is the close date; a signed billing agreement's own due date wins.

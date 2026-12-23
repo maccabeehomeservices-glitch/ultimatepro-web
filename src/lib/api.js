@@ -281,6 +281,10 @@ export const jobsApi = {
   updateReminderMethod: (id, reminder_method) =>
     api.patch(`/jobs/${id}/reminder-method`, { reminder_method }),
 
+  // David 2026-12-23: change the close date of a closed job ("Can reopen jobs").
+  setCloseDate: (id, close_date) =>
+    api.patch(`/jobs/${id}/close-date`, { close_date }),
+
   complete: (id, data) =>
     api.post(`/jobs/${id}/complete`, data),
 

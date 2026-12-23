@@ -263,3 +263,7 @@
 - **Web gained (from Android):** tab "Jobs and Calls" (GET /reports/dashboard?from&to): Jobs card (Total, Completed, Cancelled, Rate, Export = /reports/jobs/export), Calls card (Total, Missed), Top Technicians (top 5 by completed jobs, Export = /reports/earnings/export, only with accounting View). Job Sources grouped like Android: Network Partners, Source Contacts, Ad Channels, each row with revenue, jobs, avg ticket, allocation %.
 - **Android gains (from web, built by the Android helper):** Revenue tiles (Total Revenue, Payments, Cash, Card + Online) with the period, the Partners report (per partner settlement, export, send), Technician reports.
 - Web Reports tabs now: Revenue, Jobs and Calls, Technician reports, Job Sources, Timesheets, Partners (each shown only with the permission its server route needs).
+
+## 2026-12-23 David: closed-job pay fix (staging only)
+- Every money report counts a closed job on its **close date** (jobs.closed_on): earnings rows, tech / roster / source / partner pages, PDFs, CSV, pay link, Mark Paid by date range. Refunds still count on the refund day. Calendar and Jobs schedule views keep the scheduled date.
+- Partner report: jobs by `COALESCE(close date, approval day)`. New `taken_back` list and `taken_back_owed` (+ = the partner owes you): jobs the sending company took back, with money the partner had collected.

@@ -8,6 +8,7 @@ import api, { jobsApi } from '../lib/api';
 import { Button, Modal } from './ui';
 import usePaymentMethods from '../hooks/usePaymentMethods';
 import { useAuth } from '../hooks/useAuth';
+import CloseDateField, { todayLocal } from './CloseDateField';
 
 const PROVIDER_LABEL = { company: 'Company', tech: 'Tech', source: 'Job source' };
 const inputCls = 'w-full rounded-[11px] border border-hairline bg-card px-3 py-2.5 min-h-[44px] text-base text-ink';
@@ -23,12 +24,14 @@ function Chip({ selected, onClick, children, testId }) {
 
 const blank = () => ({ amount: '', collected_by: 'tech', method: '', parts: [], fees: '', fees_by: 'company', notes: '', tax_on: false, tax_rate: '' });
 
-export default function ManualCloseModal({ isOpen, onClose, jobId, onDone }) {
+export default function ManualCloseModal({ isOpen, onClose, jobId, closedOn, onDone }) {
   const { options: methods } = usePaymentMethods();
   const [form, setForm] = useState(blank);
   const [providers, setProviders] = useState(['company', 'tech']);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
+  // David 2026-12-23: close date. First close opens on today; a re-close opens on the original date.
+  const [closeDate, setCloseDate] = useState(todayLocal());
   // David 2026-12-19: the amount includes tax. Starts with the company's tax for a company-money job
   // (Add tax automatically); for a tech who charges on his own the office sets it. Server applies it.
   const { canChangeTax } = useAuth();
@@ -37,7 +40,7 @@ export default function ManualCloseModal({ isOpen, onClose, jobId, onDone }) {
 
   useEffect(() => {
     if (!isOpen || !jobId) return;
-    setForm(blank()); setError(null); setTaxInfo(null);
+    setForm(blank()); setError(null); setTaxInfo(null); setCloseDate(closedOn || todayLocal());
     jobsApi.partOptions(jobId).then(r => { if (r.data?.providers?.length) setProviders(r.data.providers); }).catch(() => {});
     api.get('/company/tax-default', { params: { job_id: jobId } }).then(r => {
       setTaxInfo(r.data || null);
@@ -68,6 +71,7 @@ export default function ManualCloseModal({ isOpen, onClose, jobId, onDone }) {
         fees: form.fees === '' ? null : Number(form.fees),
         fees_by: form.fees_by,
         notes: form.notes.trim() || undefined,
+        close_date: closeDate || undefined,
         ...(canTax ? { tax_enabled: !!form.tax_on, ...(form.tax_on && !taxInfo?.decision && !taxInfo?.area ? { tax_rate: Number(form.tax_rate) } : {}) } : {}),
       });
       onDone?.(res.data?.message || 'Job closed');
@@ -162,6 +166,8 @@ export default function ManualCloseModal({ isOpen, onClose, jobId, onDone }) {
           <Chip selected={form.fees_by === 'company'} onClick={() => set('fees_by', 'company')} testId="manual-close-fee-company">Company</Chip>
           <Chip selected={form.fees_by === 'tech'} onClick={() => set('fees_by', 'tech')} testId="manual-close-fee-tech">Tech</Chip>
         </div>
+
+        <CloseDateField value={closeDate} onChange={setCloseDate} />
 
         <label className="block">
           <span className="block text-[12px] font-medium text-muted mb-1">Notes</span>

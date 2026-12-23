@@ -20,6 +20,7 @@ import PartnerClosingCard from '../components/PartnerClosingCard';
 import SourceNoticeCard from '../components/SourceNoticeCard';   // David's 102
 import AutoSaveField from '../components/AutoSaveField';
 import ManualCloseModal from '../components/ManualCloseModal';
+import CloseDateField, { todayLocal } from '../components/CloseDateField';
 import ScheduleChangeModal from '../components/ScheduleChangeModal';
 import QueuedPhotoTile from '../components/QueuedPhotoTile';   // David 2026-12-22
 import { addPhoto, subscribe as subscribePhotos } from '../lib/photoQueue';   // David 2026-12-22   // David 2026-12-18 (2)
@@ -99,6 +100,7 @@ function Lightbox({ photos, startIndex, onClose }) {
     </div>
   );
 }
+
 
 export default function JobDetail() {
   const { id } = useParams();
@@ -209,6 +211,10 @@ export default function JobDetail() {
   // Complete / delete
   const [showComplete, setShowComplete]     = useState(false);
   const [completionNotes, setCompletionNotes] = useState('');
+  // David 2026-12-23: the close date. First close: today. Closing again: the original date, kept unless changed.
+  const [closeDate, setCloseDate] = useState('');
+  const [closeDateEdit, setCloseDateEdit] = useState(null);   // change the date of a closed job
+  const [savingCloseDate, setSavingCloseDate] = useState(false);
   const [completing, setCompleting]         = useState(false);
   const [approvingEarnings, setApprovingEarnings] = useState(false);
   // Partner-split form (mirrors Android CompleteJobScreen). Only used when job.agreement_id != null.
@@ -253,6 +259,7 @@ export default function JobDetail() {
   useEffect(() => { if (id) loadPhotos(); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   // David's 102 item 23: the partner closing reads the job's parts list per side (server numbers).
   useEffect(() => { if (id && showComplete) jobsApi.partnerParts(id).then(r => setPartnerParts(r.data)).catch(() => setPartnerParts(null)); }, [id, showComplete]);
+  useEffect(() => { if (showComplete) setCloseDate(jobData?.closed_on || todayLocal()); }, [showComplete]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // QA#73: partner completion banner + Confirm (Android parity: GET /jobs/:id/completion).
   const [completion, setCompletion] = useState(null);
@@ -498,6 +505,7 @@ export default function JobDetail() {
             ...(completionNotes ? { notes: completionNotes } : {}),
           }
         : (completionNotes ? { notes: completionNotes } : {});
+      if (closeDate) body.close_date = closeDate;
       const res = await jobsApi.complete(id, body);
       setShowComplete(false);
       showSnack(res?.data?.message || res?.message || 'Job completed', 'success');
@@ -957,6 +965,16 @@ export default function JobDetail() {
             <Button onClick={handleApproveEarnings} disabled={approvingEarnings} className="shrink-0">
               {approvingEarnings ? 'Approving…' : 'Approve Earnings'}
             </Button>
+          )}
+        </div>
+      )}
+
+      {/* David 2026-12-23: the close date (reports and pay count the job on it). */}
+      {jobData.closed_on && ['completed', 'holding'].includes(jobData.status) && (
+        <div className="mb-3 flex items-center justify-between gap-2 rounded-xl border border-hairline bg-card px-4 py-2" data-testid="closed-on">
+          <p className="text-sm text-ink">Closed on <span className="font-semibold">{new Date(jobData.closed_on + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</span></p>
+          {canDo('reopen_jobs') && !isPartnerReceiver && (
+            <Button variant="outlined" className="!px-3" onClick={() => setCloseDateEdit(jobData.closed_on)}>Change</Button>
           )}
         </div>
       )}
@@ -2078,6 +2096,9 @@ export default function JobDetail() {
             </>
           )}
 
+          {/* David 2026-12-23: close date (no future dates; reports count the job on this day). */}
+          <CloseDateField value={closeDate} onChange={setCloseDate} />
+
           {/* Completion Notes (always) */}
           <div>
             <label className="block text-xs font-semibold text-ink mb-1">Completion Notes</label>
@@ -2175,7 +2196,25 @@ export default function JobDetail() {
           end: jobData.scheduled_end && jobData.scheduled_end !== jobData.scheduled_start ? formatInJobZone(jobData.scheduled_end, jobData, 'HH:mm') : '',
         }}
         onSave={async (body) => { await jobsApi.update(id, body); showSnack('Schedule saved', 'success'); refetch(); }} />}
-      <ManualCloseModal isOpen={manualClose} onClose={() => setManualClose(false)} jobId={id} onDone={afterManualClose} />
+      <ManualCloseModal isOpen={manualClose} onClose={() => setManualClose(false)} jobId={id} closedOn={jobData?.closed_on} onDone={afterManualClose} />
+
+      {/* David 2026-12-23: change the close date of a closed job (needs "Can reopen jobs"). Pay stays
+          paid or unpaid; reports move the job to the new day. */}
+      <Modal isOpen={closeDateEdit != null} onClose={() => setCloseDateEdit(null)} title="Change close date"
+        footer={<>
+          <Button variant="outlined" onClick={() => setCloseDateEdit(null)}>Cancel</Button>
+          <Button loading={savingCloseDate} onClick={async () => {
+            setSavingCloseDate(true);
+            try {
+              await jobsApi.setCloseDate(id, closeDateEdit);
+              showSnack('Close date changed', 'success'); setCloseDateEdit(null); refetch();
+            } catch (err) { showSnack(err.response?.data?.error || 'Could not change the close date', 'error'); }
+            finally { setSavingCloseDate(false); }
+          }}>Save</Button>
+        </>}>
+        <CloseDateField value={closeDateEdit || ''} onChange={setCloseDateEdit} />
+        <p className="text-xs text-muted mt-2">Paid or unpaid stays the same. Reports and pay count the job on the new date.</p>
+      </Modal>
 
       {/* Collect Deposit */}
       <Modal isOpen={depositModal} onClose={() => setDepositModal(false)} title="Collect Payment"

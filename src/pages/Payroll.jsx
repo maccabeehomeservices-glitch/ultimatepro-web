@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { CheckCircle, Receipt, Calculator } from 'lucide-react';
 import { UpRefresh } from '../components/ui/icons';
 import { Card, LoadingSpinner, Button, Modal, Tabs } from '../components/ui';
-import { reportsApi, payrollApi } from '../lib/api';
+import api, { reportsApi, payrollApi } from '../lib/api';
 import { payrollExtraApi } from '../lib/api-payroll-extra';
 import { buildPeriods, periodChipLabel } from '../lib/reportPeriods';
 import PeriodChips from '../components/PeriodChips';
@@ -61,6 +61,9 @@ export default function Payroll() {
   const [paySettingsFor, setPaySettingsFor] = useState(null); // QA#45: { id, name }
   const [bonusFor, setBonusFor] = useState(null);
   const [deductFor, setDeductFor] = useState(null);
+  // David 2026-12-23: remove a "Job moved to NAME" line so the tech keeps the money.
+  const [keepFor, setKeepFor] = useState(null);
+  const [keeping, setKeeping] = useState(false);
 
   // Every chip sends its own from / to (the server only knows a few period names).
   const bounds = period === 'custom' ? custom : (buildPeriods()[period] || buildPeriods().this_month);
@@ -205,8 +208,27 @@ export default function Payroll() {
           onBonus={(t) => setBonusFor({ id: t.id, name: actorName(t) })}
           onDeduct={(t) => setDeductFor({ id: t.id, name: actorName(t) })}
           onSettings={(t) => setPaySettingsFor({ id: t.id, name: actorName(t) })}
+          onKeepMoved={(t, a) => setKeepFor({ tech: t, line: a })}
         />
       )}
+
+      <Modal isOpen={!!keepFor} onClose={() => setKeepFor(null)} title="Let them keep the money?"
+        footer={<>
+          <Button variant="outlined" onClick={() => setKeepFor(null)}>Cancel</Button>
+          <Button loading={keeping} onClick={async () => {
+            setKeeping(true);
+            try {
+              await api.post(`/payroll/earnings/moved/${keepFor.line.earning_id}/keep`);
+              showSnack('Line removed. They keep the money.', 'success');
+              setKeepFor(null); loadSummary();
+            } catch (err) { showSnack(err?.response?.data?.error || 'Could not remove the line', 'error'); }
+            finally { setKeeping(false); }
+          }}>Remove line</Button>
+        </>}>
+        <p className="text-base text-ink">
+          {keepFor ? `${keepFor.line.label}. ${actorName(keepFor.tech)} was already paid for it. Remove this line and nothing is taken back from the next pay.` : ''}
+        </p>
+      </Modal>
 
       <TechPaySettingsModal
         userId={paySettingsFor?.id}

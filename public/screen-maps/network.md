@@ -227,3 +227,7 @@ The partner RECEIVER-side flow now functions end-to-end (was largely unbuilt/bro
 
 ## 2026-12-16 David: deduct parts / card fees switches, who has them
 - Partners have no deduct switch: partnerSplit always takes card fee, then parts, off the top before the %. See payroll.md.
+
+## 2026-12-23 David: closed-job pay fix (staging only)
+- **Take back** a job from a partner (sending company, both apps, partner closing card). Before both sides approve: at once. After: the partner approves it. The partner is notified both ways. The split comes off both accounts; money the partner already collected (or an approved closing) is kept in `partner_takebacks` and shown as owed on the partner report.
+- Sending a job to a partner takes our tech off it (and his pay; paid = "Job moved to PARTNER (partner)" line).

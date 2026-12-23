@@ -172,3 +172,7 @@ Both: `GET /roster-techs` → `SELECT * FROM roster_techs WHERE company_id = $1 
 
 - 2026-12-19: the /rr Zelle box lists each filled line (Zelle email, Zelle phone, Zelle tag) plus the QR; empty ones are not shown. Zelle counts as set up when any of email, phone, tag or QR is filled.
 - **2026-12-19 who charges (David, both apps):** new switch **"Charges through the company"** above "Their job link can also", with the line under it (same wording as the team member switch). Stored as link_perms.change_tax (false = through the company). Default: off (a roster tech charges on his own and sets his own tax on his job link). On: his job link has no Add tax, the company's tax applies (GET /job-link/info can.change_tax).
+
+## 2026-12-23 David: closed-job pay fix (staging only)
+- Roster tech job link: no close date field; it closes today and a re-close keeps the original date.
+- A job moved to or from a roster tech follows the same rules as a team member: pay at the new person's rate, unpaid; a roster tech already paid gets a "Job moved to NAME, JOB-x" line on his pay link / statement (Changes after paid).
