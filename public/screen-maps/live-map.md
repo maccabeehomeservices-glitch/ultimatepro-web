@@ -19,7 +19,7 @@
 | `last_verified` | 2026-12-04 · re-verified vs staging code (QA pass). Added QA#115 (OPEN). Corrected: `GET /gps/live` now returns every active technician (null coords when offline), not only those who pinged in 5 min. Prior: 2026-05-31 · Stage-1 read-only audit · commit: 6147cd1 |
 
 ### load_sequence
-Both surfaces load two feeds: **jobs** `GET /jobs?status=scheduled,en_route,in_progress,unscheduled` (web `limit=200`; Android `page=1`) and **techs** `GET /gps/live` (a **bare array** of technicians who pinged within the last 5 min, role `technician`, `is_active`, each joined to their current `in_progress` job). Pins with stored `lat/lng` are placed directly; otherwise the client geocodes the full address. **Poll intervals differ: web reloads both feeds every 30 s; Android polls techs every 15 s and loads jobs once (re-loads on resume / manual refresh).**
+Both surfaces load two feeds: **jobs** `GET /jobs?status=scheduled,en_route,in_progress,unscheduled`  and **techs** `GET /gps/live` (a **bare array** of technicians who pinged within the last 5 min, role `technician`, `is_active`, each joined to their current `in_progress` job). **2026-12-23 (David: pins must match the job's address; same count on both):** both load `has_pin=true&limit=500` and draw each job at its stored pin; no lookups in the app. The server is the only one that sets a job pin (utils/job-geocode.js), from the address the job has now. The jobs count is the server's `total`. **Poll intervals differ: web reloads both feeds every 30 s; Android polls techs every 15 s and loads jobs once (re-loads on resume / manual refresh).**
 
 ### entry_points
 - Web: Dashboard map tile / back button returns to `/dashboard`.
@@ -41,9 +41,9 @@ Both surfaces load two feeds: **jobs** `GET /jobs?status=scheduled,en_route,in_p
 - **confirm:** n/a
 - **route_chain:** `GET /jobs?status=scheduled,en_route,in_progress,unscheduled` (web `limit=200`; Android `page=1`, then filters `isActive`)
 - **request_body:** n/a
-- **side_effects:** read; client may geocode (see `geocode-fallback`).
+- **side_effects:** read only (stored pins; see `geocode-fallback`, removed 2026-12-23).
 - **end_state:** Colored circle pins; tap opens job detail.
-- **failure_modes:** jobs without coords AND without a geocodable address are silently dropped.
+- **failure_modes:** jobs with no pin (partial address, street not found) are not on the map and not in the count.
 - **parity:** MATCH, same endpoint + status filter. Web reloads jobs every 30 s with the tech poll; Android loads jobs once on open and on resume / refresh (not on the 15 s tech timer).
 - **status:** OK
 - **status_note:** Color mapping: web `statusColor(status)`; Android `jobStatusHue(status)`, both keyed off the same status vocab.
@@ -102,6 +102,7 @@ Both surfaces load two feeds: **jobs** `GET /jobs?status=scheduled,en_route,in_p
 - **label:** Geocode address when no coords
 - **section:** map
 - **actors:** office, owner
+- **status_note:** **REMOVED 2026-12-23** (David: "the pins on the map must match the address of the job"). The app-side lookup put pins in the middle of town for a partial address and is gone on both apps. Server rule: a pin needs a street plus ZIP or city + state, must be found on the street (not only the town) and in the job's state; every save that changes the address (typed, picked, copied from the customer, a site) looks it up again and never keeps the old pin; the coordinates an app sends are ignored. Bookings, membership jobs and leads get a pin the same way. Owner/admin `POST /jobs/pins/recheck` (dry run unless apply) fixes old pins.
 - **purpose:** Place a pin even when the job/tech row has no stored `lat/lng`.
 - **visibility:** automatic.
 - **precondition:** job has an address/city.

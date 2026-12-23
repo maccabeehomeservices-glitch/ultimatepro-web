@@ -1122,17 +1122,17 @@ export default function JobForm() {
               className="w-full rounded-xl border border-hairline px-3 py-2.5 min-h-[44px] text-[16px] focus:outline-none focus:ring-2 focus:ring-blue"
               placeholder="Start typing address..."
               value={form.address}
-              onChange={e => setForm(prev => ({ ...prev, address: e.target.value, service_location_id: '' }))} />
+              onChange={e => setForm(prev => ({ ...prev, address: e.target.value, service_location_id: '', lat: null, lng: null }))} />
           </div>
           <div className="grid grid-cols-3 gap-2 mt-3">
             <div className="col-span-1">
               <Input label="City" name="city" value={form.city}
-                onChange={e => setForm(prev => ({ ...prev, city: e.target.value, service_location_id: '' }))} placeholder="Tampa" />
+                onChange={e => setForm(prev => ({ ...prev, city: e.target.value, service_location_id: '', lat: null, lng: null }))} placeholder="Tampa" />
             </div>
             <Input label="State" name="state" value={form.state}
-              onChange={e => setForm(prev => ({ ...prev, state: e.target.value, service_location_id: '' }))} placeholder="FL" />
+              onChange={e => setForm(prev => ({ ...prev, state: e.target.value, service_location_id: '', lat: null, lng: null }))} placeholder="FL" />
             <Input label="ZIP" name="zip" value={form.zip}
-              onChange={e => setForm(prev => ({ ...prev, zip: e.target.value, service_location_id: '' }))} placeholder="33601" />
+              onChange={e => setForm(prev => ({ ...prev, zip: e.target.value, service_location_id: '', lat: null, lng: null }))} placeholder="33601" />
           </div>
         </Card>
 

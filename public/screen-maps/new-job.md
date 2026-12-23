@@ -196,7 +196,7 @@ The form's **fields** are inventoried at the bottom (they don't each call a rout
 | 3d | Send Via | checkboxes SMS/Email/Push | AppSwitch | `notify_*` (NOT job columns) | shown only when not-self |
 | 4 | Customer | search + dropdown / pill | name text (✓ when matched) | `customer_id` | web required; Android auto-creates |
 | 4a/b | Extra phones / emails | repeatable text | repeatable text | customer record (post-save) | persistence path UNVERIFIED |
-| 5 | Street Address | text + Google Places | PlacesAddressField | `address` | P2.18: see note |
+| 5 | Street Address | text + Google Places | PlacesAddressField | `address` | P2.18: see note. 2026-12-23: the pin is set by the server from the saved address; typing in any address field clears the picked coordinates (both apps), and the server ignores coordinates sent by the app |
 | 5a | City / State / ZIP | text | text | `city`/`state`(→abbr)/`zip` | |
 | 5b | Address-inaccurate warning | banner (edit + `address_verified===false`) | n/a | n/a | web-only |
 | 6 | Job Notes | textarea | text (3 lines) | `notes` (web also `description`) | |

@@ -58,7 +58,6 @@ function JobMap({ jobs, techs }) {
     markersRef.current.forEach(m => m.setMap(null));
     markersRef.current = [];
 
-    const geocoder = new window.google.maps.Geocoder();
     const bounds = new window.google.maps.LatLngBounds();
     let placed = 0;
 
@@ -103,27 +102,11 @@ function JobMap({ jobs, techs }) {
       if (placed === 1) mapInstance.current.setCenter(pos);
     }
 
-    // Job markers (up to 20) — prefer stored coords, fall back to full-address geocoding
-    const jobsToShow = jobs.slice(0, 20);
-    jobsToShow.forEach(job => {
-      if (job.lat && job.lng) {
-        // Use stored coordinates — no geocoding needed
-        placeJobMarker(job, { lat: parseFloat(job.lat), lng: parseFloat(job.lng) });
-      } else {
-        // Fallback: geocode with full address
-        const addr = [
-          job.address || job.service_address,
-          job.city,
-          job.state,
-          job.zip,
-        ].filter(Boolean).join(', ');
-        if (!addr || addr.trim().length < 3) return;
-        geocoder.geocode({ address: addr }, (results, status) => {
-          if (status === 'OK' && results[0]) {
-            placeJobMarker(job, results[0].geometry.location);
-          }
-        });
-      }
+    // David 2026-12-23: every job with a pin, at its stored pin. The server sets pins from the job's
+    // address (no lookups here: a guess from part of an address put pins in the wrong place).
+    jobs.forEach(job => {
+      if (job.lat == null || job.lng == null) return;
+      placeJobMarker(job, { lat: parseFloat(job.lat), lng: parseFloat(job.lng) });
     });
 
     // Tech markers (from GPS live) — always use stored coords
@@ -193,6 +176,11 @@ export default function Dashboard() {
   const { data: jobsData, loading: jobsLoading, refetch: refetchJobs } = useGet(
     '/jobs?status=scheduled,en_route,in_progress,unscheduled&page=1&limit=50'
   );
+  // David 2026-12-23: the map = active jobs with a pin (the server sets pins from the address);
+  // its label is the server's count, the same number Android shows.
+  const { data: mapData, refetch: refetchMap } = useGet(
+    '/jobs?status=scheduled,en_route,in_progress,unscheduled&has_pin=true&page=1&limit=500'
+  );
   const { data: gpsData, refetch: refetchGps } = useGet('/gps/live');
   const { data: dueSoonData, refetch: refetchDueSoon } = useGet('/memberships/due-soon');
 
@@ -205,7 +193,7 @@ export default function Dashboard() {
   // Auto-refresh every 60 seconds
   useEffect(() => {
     const interval = setInterval(() => {
-      refetchDash(); refetchJobs(); refetchGps(); refetchDueSoon();
+      refetchDash(); refetchJobs(); refetchMap(); refetchGps(); refetchDueSoon();
     }, 60000);
     return () => clearInterval(interval);
   }, []);
@@ -222,7 +210,7 @@ export default function Dashboard() {
 
   function handleRefresh() {
     setRefreshing(true);
-    refetchDash(); refetchJobs(); refetchGps(); refetchDueSoon();
+    refetchDash(); refetchJobs(); refetchMap(); refetchGps(); refetchDueSoon();
     setTimeout(() => setRefreshing(false), 1500);
   }
 
@@ -265,11 +253,14 @@ export default function Dashboard() {
   const completedMonth  = home ? home.completed_this_month : (raw?.jobs?.completed || 0);
   const ratePct         = home ? home.completion_rate_this_month_pct : raw?.jobs?.completion_rate_pct;
   const completionRate  = `${ratePct == null ? 0 : Number(ratePct) % 1 === 0 ? Number(ratePct) : Number(ratePct).toFixed(1)}%`;
-  const inProgress      = raw?.jobs?.in_progress || 0;
+  // David 2026-12-23: jobs being worked on right now (no date window); older servers: the old field.
+  const inProgress      = raw?.home?.in_progress_now ?? raw?.jobs?.in_progress ?? 0;
   const missedCalls     = raw?.calls?.missed || 0;
   const secondChance    = raw?.second_chance?.total || 0;
 
   const activeJobs  = jobsData?.jobs  || (Array.isArray(jobsData) ? jobsData : []);
+  const mapJobs     = mapData?.jobs || [];
+  const mapCount    = Number(mapData?.total ?? mapJobs.length);
   // QA#115: /gps/live lists every active technician; "active" here = has a ping in the last
   // 5 minutes (lat/lng present), same as Android.
   const activeTechs = (gpsData?.techs  || gpsData?.technicians || (Array.isArray(gpsData) ? gpsData : []))
@@ -431,10 +422,10 @@ export default function Dashboard() {
           under the cards like Android, and one way to the full map, the map icon on the map. */}
       {mapsReady && (
         <div className="relative" data-testid="home-map">
-          <JobMap jobs={activeJobs} techs={activeTechs} />
-          {activeJobs.length > 0 && (
-            <span className="absolute top-2 left-2 rounded-lg bg-card/90 px-2 py-1 text-sm font-medium text-ink pointer-events-none">
-              {activeJobs.length} active job{activeJobs.length !== 1 ? 's' : ''}
+          <JobMap jobs={mapJobs} techs={activeTechs} />
+          {mapCount > 0 && (
+            <span data-testid="map-count" className="absolute top-2 left-2 rounded-lg bg-card/90 px-2 py-1 text-sm font-medium text-ink pointer-events-none">
+              {mapCount} active job{mapCount !== 1 ? 's' : ''}
             </span>
           )}
           <Button variant="outlined" onClick={() => navigate('/live-map')} aria-label="Full map" title="Full map"

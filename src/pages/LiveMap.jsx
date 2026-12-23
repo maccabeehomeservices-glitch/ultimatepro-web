@@ -51,7 +51,7 @@ export default function LiveMap() {
   async function fetchData() {
     try {
       const [jobsRes, gpsRes] = await Promise.all([
-        jobsApi.list({ status: 'scheduled,en_route,in_progress,unscheduled', limit: 200 }),
+        jobsApi.list({ status: 'scheduled,en_route,in_progress,unscheduled', has_pin: 'true', limit: 500 }),   // David 2026-12-23: jobs with a pin
         gpsApi.getLive().catch(() => ({ data: [] })),
       ]);
       const jobsList = jobsRes.data?.jobs || jobsRes.data || [];
@@ -66,7 +66,6 @@ export default function LiveMap() {
   function plotMarkers(jobsList, techsList) {
     const map = mapInstance.current;
     if (!map) return;
-    const geocoder = new window.google.maps.Geocoder();
     const bounds = new window.google.maps.LatLngBounds();
 
     // Clear old markers
@@ -117,20 +116,10 @@ export default function LiveMap() {
       }
     }
 
+    // David 2026-12-23: stored pins only; the server sets them from the job's address.
     jobsList.forEach(job => {
-      if (job.lat && job.lng) {
-        // Use stored coordinates — no geocoding needed
-        placeJobPin(job, { lat: parseFloat(job.lat), lng: parseFloat(job.lng) });
-      } else {
-        // Fallback: geocode with full address
-        if (!job.address && !job.city) return;
-        const addr = [job.address, job.city, job.state, job.zip].filter(Boolean).join(', ');
-        if (!addr || addr.trim().length < 3) return;
-        geocoder.geocode({ address: addr }, (results, geocodeStatus) => {
-          if (geocodeStatus !== 'OK' || !results[0]) return;
-          placeJobPin(job, results[0].geometry.location);
-        });
-      }
+      if (job.lat == null || job.lng == null) return;
+      placeJobPin(job, { lat: parseFloat(job.lat), lng: parseFloat(job.lng) });
     });
 
     // Plot tech markers (blue)
