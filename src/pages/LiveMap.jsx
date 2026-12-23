@@ -76,7 +76,7 @@ export default function LiveMap() {
     function placeJobPin(job, pos) {
       bounds.extend(pos);
       const color = statusColor(job.status);
-      const mismatch = job.address_verified === false;
+      const mismatch = job.address_verified === false || !!job.pin_approx;
       const marker = new window.google.maps.Marker({
         position: pos,
         map,
@@ -102,7 +102,7 @@ export default function LiveMap() {
             <div style="font-size:11px;color:#999;margin-top:4px">
               ${job.scheduled_start ? formatDate(job.scheduled_start) + ' ' + formatTime(job.scheduled_start) : 'Not scheduled'}
             </div>
-            ${mismatch ? '<div style="font-size:10px;color:#D97706;margin-top:4px">⚠️ Address may be inaccurate</div>' : ''}
+            ${job.pin_approx ? '<div style="font-size:10px;color:#D97706;margin-top:4px" data-testid="pin-approx">Approximate: on the street, not the house</div>' : mismatch ? '<div style="font-size:10px;color:#D97706;margin-top:4px">⚠️ Address may be inaccurate</div>' : ''}
             <div style="margin-top:8px">
               <a href="/jobs/${job.id || job._id}" style="color:#1A73E8;font-size:12px;font-weight:600;text-decoration:none">View Job →</a>
             </div>

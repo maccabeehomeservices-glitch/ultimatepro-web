@@ -63,7 +63,7 @@ function JobMap({ jobs, techs }) {
 
     function placeJobMarker(job, pos) {
       const color = statusColor(job.status);
-      const mismatch = job.address_verified === false;
+      const mismatch = job.address_verified === false || !!job.pin_approx;
       const customerName = `${job.cust_first || ''} ${job.cust_last || ''}`.trim() || 'No customer';
       const marker = new window.google.maps.Marker({
         position: pos,
@@ -88,7 +88,7 @@ function JobMap({ jobs, techs }) {
               <div style="display:inline-block;padding:2px 6px;border-radius:10px;font-size:10px;font-weight:600;color:white;background:${color};margin-top:4px">
                 ${statusLabel(job.status)}
               </div>
-              ${mismatch ? '<div style="font-size:10px;color:#D97706;margin-top:4px">⚠️ Address may be inaccurate</div>' : ''}
+              ${job.pin_approx ? '<div style="font-size:10px;color:#D97706;margin-top:4px" data-testid="pin-approx">Approximate: on the street, not the house</div>' : mismatch ? '<div style="font-size:10px;color:#D97706;margin-top:4px">⚠️ Address may be inaccurate</div>' : ''}
               <div style="margin-top:6px">
                 <a href="/jobs/${job.id || job._id}" style="color:#1A73E8;font-size:11px;font-weight:600;text-decoration:none">Open Job →</a>
               </div>
@@ -181,6 +181,11 @@ export default function Dashboard() {
   const { data: mapData, refetch: refetchMap } = useGet(
     '/jobs?status=scheduled,en_route,in_progress,unscheduled&has_pin=true&page=1&limit=500'
   );
+  // David 2026-12-23: "N jobs need an address fix" under the map: active jobs with no pin.
+  const { data: fixData, refetch: refetchFix } = useGet(
+    '/jobs?status=scheduled,en_route,in_progress,unscheduled&has_pin=false&page=1&limit=500'
+  );
+  const [showFix, setShowFix] = useState(false);
   const { data: gpsData, refetch: refetchGps } = useGet('/gps/live');
   const { data: dueSoonData, refetch: refetchDueSoon } = useGet('/memberships/due-soon');
 
@@ -193,7 +198,7 @@ export default function Dashboard() {
   // Auto-refresh every 60 seconds
   useEffect(() => {
     const interval = setInterval(() => {
-      refetchDash(); refetchJobs(); refetchMap(); refetchGps(); refetchDueSoon();
+      refetchDash(); refetchJobs(); refetchMap(); refetchFix(); refetchGps(); refetchDueSoon();
     }, 60000);
     return () => clearInterval(interval);
   }, []);
@@ -210,7 +215,7 @@ export default function Dashboard() {
 
   function handleRefresh() {
     setRefreshing(true);
-    refetchDash(); refetchJobs(); refetchMap(); refetchGps(); refetchDueSoon();
+    refetchDash(); refetchJobs(); refetchMap(); refetchFix(); refetchGps(); refetchDueSoon();
     setTimeout(() => setRefreshing(false), 1500);
   }
 
@@ -261,6 +266,8 @@ export default function Dashboard() {
   const activeJobs  = jobsData?.jobs  || (Array.isArray(jobsData) ? jobsData : []);
   const mapJobs     = mapData?.jobs || [];
   const mapCount    = Number(mapData?.total ?? mapJobs.length);
+  const fixJobs     = fixData?.jobs || [];
+  const fixCount    = Number(fixData?.pagination?.total ?? fixData?.total ?? fixJobs.length);
   // QA#115: /gps/live lists every active technician; "active" here = has a ping in the last
   // 5 minutes (lat/lng present), same as Android.
   const activeTechs = (gpsData?.techs  || gpsData?.technicians || (Array.isArray(gpsData) ? gpsData : []))
@@ -434,6 +441,25 @@ export default function Dashboard() {
           </Button>
         </div>
       )}
+      {mapsReady && fixCount > 0 && (
+        <button type="button" onClick={() => setShowFix(true)} data-testid="address-fix-line"
+          className="-mt-3 text-left text-sm font-medium text-orange-700 underline underline-offset-2 min-h-[44px]">
+          {fixCount} job{fixCount !== 1 ? 's need' : ' needs'} an address fix
+        </button>
+      )}
+      <Modal isOpen={showFix} onClose={() => setShowFix(false)} title="Jobs that need an address fix">
+        <p className="text-sm text-muted mb-3">These active jobs are not on the map. Fix the address and the pin appears.</p>
+        <div className="divide-y divide-hairline" data-testid="address-fix-list">
+          {fixJobs.map(j => (
+            <button key={j.id} type="button" onClick={() => { setShowFix(false); navigate(`/jobs/${j.id}`); }}
+              className="w-full text-left py-3 min-h-[44px]">
+              <div className="font-semibold text-ink">{j.job_number}{j.cust_first || j.cust_last ? ` · ${[j.cust_first, j.cust_last].filter(Boolean).join(' ')}` : ''}</div>
+              <div className="text-sm text-muted">{[j.address, j.city, j.state, j.zip].filter(Boolean).join(', ') || 'No address'}</div>
+              <div className="text-xs text-orange-700">{j.address_issue === 'incomplete' ? 'Address is missing a part (street, city or ZIP)' : 'Address not found'}</div>
+            </button>
+          ))}
+        </div>
+      </Modal>
 
       {/* Active Techs */}
       {activeTechs.length > 0 && (
