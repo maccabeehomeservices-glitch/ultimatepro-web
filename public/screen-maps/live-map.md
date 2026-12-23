@@ -180,3 +180,6 @@ Both surfaces load two feeds: **jobs** `GET /jobs?status=scheduled,en_route,in_p
 ## 2026-12-17 technician permissions (David: "what he can SEE, what he can EDIT, what he can EXPORT, each on or off")
 - Every switch is per person, set by the owner on the profile (Team Members, permission package). Defaults: team technician = own data only (Can create new jobs, Inventory: see/change own truck ON; everything else OFF). Dispatcher and Billing get the company-wide switches that fit them; owner/admin/manager get all. The server enforces every one; screens hide what it refuses.
 - `GET /gps/live` and `/gps/history/:id` return only himself without "See all jobs"; the socket joins the company room only for people who see all jobs.
+
+## 2026-12-23 David: street-level pins (staging)
+- A pin placed on the job's street because the house was not found (`pin_approx`) shows "Approximate: on the street, not the house" in the web popup (`pin-approx`) and on the Android job card (`pin-approx`), and "Approximate" in the Android marker text. Directions keep using the written address.
