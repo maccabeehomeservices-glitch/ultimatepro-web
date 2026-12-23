@@ -8,6 +8,7 @@ import api, { timesheetsApi, jobsApi, statusColor, statusLabel } from '../lib/ap
 import { DollarSign, Receipt, Star, ChevronRight, Mic } from 'lucide-react';
 import { UpRefresh, UpPasteTicket, UpJobs, UpCalendar, UpPhone } from '../components/ui/icons';
 import MyOffersBanner from '../components/MyOffersBanner';
+import FitText, { useFitGroup } from '../components/ui/FitText';
 import MicButton, { speechSupported } from '../components/MicButton';
 
 const MAPS_KEY = 'AIzaSyDtSGWBuiTFR5BbomG8ZFNYeiwUszkJiNQ';
@@ -174,6 +175,8 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const { showSnack } = useSnackbar();
   const [pasteModal, setPasteModal] = useState(false);
+  const kpiValues = useFitGroup();   // the stat card numbers end up one size
+  const kpiTitles = useFitGroup();   // and so do their labels
   const [pasteText, setPasteText] = useState('');
   const [pasteLoading, setPasteLoading] = useState(false);
   const [pasteError, setPasteError] = useState(null);
@@ -314,13 +317,13 @@ export default function Dashboard() {
       <MyOffersBanner />
       {/* Greeting */}
       <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-xl font-bold text-ink">
+        <div className="min-w-0 flex-1">
+          <FitText as="h2" className="text-xl font-bold text-ink">
             Hello, {user?.first_name || 'there'} 👋
-          </h2>
-          <p className="text-muted text-sm">{raw?.scope === 'own' ? 'Your numbers and your jobs.' : "Here's what's happening today."}</p>
+          </FitText>
+          <FitText className="text-muted text-sm">{raw?.scope === 'own' ? 'Your numbers and your jobs.' : "Here's what's happening today."}</FitText>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           <button
             onClick={toggleClock}
             disabled={clockLoading}
@@ -364,8 +367,8 @@ export default function Dashboard() {
               <div className="p-2 bg-blue-50 rounded-lg w-fit">
                 <UpJobs size={18} className="text-blue" />
               </div>
-              <p className="text-2xl font-bold text-ink mt-1">{totalJobs}</p>
-              <p className="text-xs text-muted">Total Jobs</p>
+              <FitText group={kpiValues} minScale={0.4} className="text-2xl font-bold text-ink mt-1">{totalJobs}</FitText>
+              <FitText group={kpiTitles} className="text-xs text-muted">Total Jobs</FitText>
             </div>
           </Card>
           <Card>
@@ -373,8 +376,8 @@ export default function Dashboard() {
               <div className="p-2 bg-green-50 rounded-lg w-fit">
                 <DollarSign size={18} className="text-green-600" />
               </div>
-              <p className="text-2xl font-bold text-ink mt-1">{raw?.money_hidden ? "Hidden" : formatCurrency(monthRevenue)}</p>
-              <p className="text-xs text-muted">This Month</p>
+              <FitText group={kpiValues} minScale={0.4} className="text-2xl font-bold text-ink mt-1">{raw?.money_hidden ? "Hidden" : formatCurrency(monthRevenue)}</FitText>
+              <FitText group={kpiTitles} className="text-xs text-muted">This Month</FitText>
             </div>
           </Card>
           <Card>
@@ -382,8 +385,8 @@ export default function Dashboard() {
               <div className="p-2 bg-purple-50 rounded-lg w-fit">
                 <Receipt size={18} className="text-purple-600" />
               </div>
-              <p className="text-2xl font-bold text-ink mt-1">{completionRate}%</p>
-              <p className="text-xs text-muted">Completion Rate</p>
+              <FitText group={kpiValues} minScale={0.4} className="text-2xl font-bold text-ink mt-1">{completionRate}%</FitText>
+              <FitText group={kpiTitles} className="text-xs text-muted">Completion Rate</FitText>
             </div>
           </Card>
           <Card>
@@ -391,8 +394,8 @@ export default function Dashboard() {
               <div className="p-2 bg-amber-50 rounded-lg w-fit">
                 <UpCalendar size={18} className="text-amber-600" />
               </div>
-              <p className="text-2xl font-bold text-ink mt-1">{scheduledToday}</p>
-              <p className="text-xs text-muted">Scheduled Today</p>
+              <FitText group={kpiValues} minScale={0.4} className="text-2xl font-bold text-ink mt-1">{scheduledToday}</FitText>
+              <FitText group={kpiTitles} className="text-xs text-muted">Scheduled Today</FitText>
             </div>
           </Card>
           <Card onClick={() => navigate('/phone')}>
@@ -400,8 +403,8 @@ export default function Dashboard() {
               <div className="p-2 bg-red-50 rounded-lg w-fit">
                 <UpPhone size={18} className="text-red-500" />
               </div>
-              <p className="text-2xl font-bold text-ink mt-1">{missedCalls}</p>
-              <p className="text-xs text-muted">Missed Calls</p>
+              <FitText group={kpiValues} minScale={0.4} className="text-2xl font-bold text-ink mt-1">{missedCalls}</FitText>
+              <FitText group={kpiTitles} className="text-xs text-muted">Missed Calls</FitText>
             </div>
           </Card>
           <Card onClick={() => navigate('/phone')}>
@@ -409,8 +412,8 @@ export default function Dashboard() {
               <div className="p-2 bg-orange-50 rounded-lg w-fit">
                 <Star size={18} className="text-orange-500" />
               </div>
-              <p className="text-2xl font-bold text-ink mt-1">{secondChance}</p>
-              <p className="text-xs text-muted">2nd Chance</p>
+              <FitText group={kpiValues} minScale={0.4} className="text-2xl font-bold text-ink mt-1">{secondChance}</FitText>
+              <FitText group={kpiTitles} className="text-xs text-muted">2nd Chance</FitText>
             </div>
           </Card>
         </div>

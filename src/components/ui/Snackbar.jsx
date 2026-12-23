@@ -39,7 +39,7 @@ export function SnackbarProvider({ children }) {
                 className={`${style.bg} text-white rounded-xl px-4 py-3 shadow-lg flex items-center gap-2 w-full animate-fade-in`}
               >
                 <Icon size={18} className="flex-shrink-0" />
-                <span className="flex-1 text-sm font-medium">{snack.message}</span>
+                <span className="flex-1 min-w-0 text-sm font-medium">{keepNumbersWhole(snack.message)}</span>
                 <button
                   onClick={() => dismiss(snack.id)}
                   className="p-1 rounded hover:bg-white/20 transition-colors"
@@ -54,6 +54,13 @@ export function SnackbarProvider({ children }) {
       )}
     </SnackbarContext.Provider>
   );
+}
+
+// David 2026-12-23: a word must not break. A number like JOB-00154 or INV-00175 stays on one line
+// (the browser was splitting it at the dash); the rest of the message wraps between words as usual.
+function keepNumbersWhole(msg) {
+  if (typeof msg !== 'string') return msg;
+  return msg.split(/([A-Z]{2,5}-\d+)/).map((part, i) => (i % 2 ? <span key={i} className="whitespace-nowrap">{part}</span> : part));
 }
 
 export function useSnackbar() {

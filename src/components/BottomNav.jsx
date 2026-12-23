@@ -20,6 +20,7 @@ import {
 import { notificationsApi } from '../lib/api';
 import { useAuth } from '../hooks/useAuth';
 import Button from './ui/Button';
+import FitText, { useFitGroup } from './ui/FitText';
 
 const mainItems = [
   { to: '/dashboard', icon: UpDashboard, label: 'Home' },
@@ -47,6 +48,7 @@ const moreItems = [
 export default function BottomNav() {
   const { can, canPartners, seesAllJobs, logout } = useAuth();
   const [showMore, setShowMore] = useState(false);
+  const tabLabels = useFitGroup();   // David 2026-12-23: the menu words end up one size
   // David 2026-12-14: phones had no way to sign out (only the desktop sidebar had it). Same as
   // Android: More, Sign Out (red), then "Sign Out?" to confirm.
   const [askSignOut, setAskSignOut] = useState(false);
@@ -126,19 +128,19 @@ export default function BottomNav() {
             key={to}
             to={to}
             className={({ isActive }) =>
-              `flex-1 flex flex-col items-center justify-center gap-0.5 h-full text-center transition-colors ${
+              `flex-1 min-w-0 px-0.5 flex flex-col items-center justify-center gap-0.5 h-full text-center transition-colors ${
                 isActive ? 'text-blue' : 'text-muted'
               }`
             }
           >
             <Icon size={22} />
-            <span className="text-[10px] leading-[14px] font-medium whitespace-nowrap">{label}</span>
+            <FitText as="span" group={tabLabels} className="w-full text-[10px] leading-[14px] font-medium">{label}</FitText>
           </NavLink>
         ))}
         <NavLink
           to="/notifications"
           className={({ isActive }) =>
-            `flex-1 flex flex-col items-center justify-center gap-0.5 h-full text-center transition-colors ${
+            `flex-1 min-w-0 px-0.5 flex flex-col items-center justify-center gap-0.5 h-full text-center transition-colors ${
               isActive ? 'text-blue' : 'text-muted'
             }`
           }
@@ -151,14 +153,14 @@ export default function BottomNav() {
               </span>
             )}
           </div>
-          <span className="text-[10px] leading-[14px] font-medium whitespace-nowrap">Alerts</span>
+          <FitText as="span" group={tabLabels} className="w-full text-[10px] leading-[14px] font-medium">Alerts</FitText>
         </NavLink>
         <button
           onClick={() => setShowMore(!showMore)}
-          className={`flex-1 flex flex-col items-center justify-center gap-0.5 h-full text-center transition-colors ${showMore ? 'text-blue' : 'text-muted'}`}
+          className={`flex-1 min-w-0 px-0.5 flex flex-col items-center justify-center gap-0.5 h-full text-center transition-colors ${showMore ? 'text-blue' : 'text-muted'}`}
         >
           <UpMore size={22} />
-          <span className="text-[10px] leading-[14px] font-medium whitespace-nowrap">More</span>
+          <FitText as="span" group={tabLabels} className="w-full text-[10px] leading-[14px] font-medium">More</FitText>
         </button>
       </div>
     </>
