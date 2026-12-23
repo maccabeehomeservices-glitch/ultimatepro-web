@@ -8,6 +8,15 @@ import axios from 'axios';
 const API = (import.meta.env.VITE_API_URL || 'http://localhost:3000') + '/api';
 const UPDATED = 'December 18, 2026';
 
+// David 2026-12-23: say only the ways this company's customers really agree to texts
+// (consent_methods from the page row: 'phone' = by phone or in person, 'form', 'online').
+const ways = (c) => (Array.isArray(c.consent_methods) && c.consent_methods.length ? c.consent_methods : ['phone', 'form', 'online']);
+function joinWays(c) {
+  const w = ways(c);
+  const parts = [w.includes('phone') && 'by phone or in person', w.includes('form') && 'on a signed form', w.includes('online') && 'by ticking the box on our online booking form'].filter(Boolean);
+  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} or ${parts[parts.length - 1]}` : parts[0];
+}
+
 function Section({ title, children }) {
   return (
     <section className="mb-8">
@@ -62,7 +71,7 @@ function Terms({ c }) {
     <>
       <Section title="Text message terms">
         <p><strong>Program:</strong> {n} texts its customers about their service: {c.use_case_text}. UltimatePro provides messaging for {n}.</p>
-        <p><strong>How you join:</strong> you agree when you give {n} your number to request service and say yes to texts (by phone, in person, on a signed form or by ticking the box on our online booking form). See <Link className="text-blue hover:underline" to={`/texting/${c.slug}/opt-in`}>how you agree to texts</Link>. Agreeing is not a condition of any purchase.</p>
+        <p><strong>How you join:</strong> you agree when you give {n} your number to request service and say yes to texts ({joinWays(c)}). See <Link className="text-blue hover:underline" to={`/texting/${c.slug}/opt-in`}>how you agree to texts</Link>. Agreeing is not a condition of any purchase.</p>
         <p><strong>Frequency:</strong> message frequency varies, typically 1 to 5 messages per job.</p>
         <p><strong>Cost:</strong> message and data rates may apply.</p>
         <p><strong>Opt out:</strong> reply <strong>STOP</strong> at any time. You will receive one message confirming you are unsubscribed. Reply <strong>START</strong> to join again.</p>
@@ -80,13 +89,13 @@ function OptIn({ c }) {
   return (
     <>
       <Section title={`How customers agree to texts from ${n}`}>
-        <p>{n} texts only customers who agreed. Customers agree in one of these ways, and {n} keeps a record of the date, the method and the staff member:</p>
+        <p>{n} texts only customers who agreed. {ways(c).length > 1 ? 'Customers agree in one of these ways' : 'Customers agree this way'}, and {n} keeps a record of the date, the method and the staff member:</p>
         <ul className="list-disc pl-6 space-y-2">
-          <li><strong>By phone or in person:</strong> when you call or meet {n} to request service, our staff reads this and records your answer:
+          {ways(c).includes('phone') && <li><strong>By phone or in person:</strong> when you call or meet {n} to request service, our staff reads this and records your answer:
             <blockquote className="border-l-4 border-blue bg-blue-50 px-4 py-3 my-2 rounded-r-lg italic">"Is it okay if {n} texts you at this number about your service: {c.use_case_text}? Message frequency varies, about 1 to 5 messages per job. Message and data rates may apply. Reply STOP anytime to opt out, HELP for help."</blockquote>
-            Only a clear yes is recorded.</li>
-          <li><strong>On a signed form:</strong> our service agreement has an unticked box with the same words.</li>
-          <li><strong>Online:</strong> our online booking form has an unticked box: "I agree to receive text messages from {n} about my appointment, technician arrival, estimates, invoices and payments. Message frequency varies (about 1 to 5 per job). Message and data rates may apply. Reply STOP to opt out, HELP for help. Consent is not required to book."</li>
+            Only a clear yes is recorded.</li>}
+          {ways(c).includes('form') && <li><strong>On a signed form:</strong> our service agreement has an unticked box with the same words.</li>}
+          {ways(c).includes('online') && <li><strong>Online:</strong> our online booking form has an unticked box: "I agree to receive text messages from {n} about my appointment, technician arrival, estimates, invoices and payments. Message frequency varies (about 1 to 5 per job). Message and data rates may apply. Reply STOP to opt out, HELP for help. Consent is not required to book."</li>}
         </ul>
         <p>Reply <strong>STOP</strong> to opt out at any time; {n}'s record changes to opted out. Reply <strong>HELP</strong> for help.</p>
         <p>See the <Link className="text-blue hover:underline" to={`/texting/${c.slug}/terms`}>text message terms</Link> and <Link className="text-blue hover:underline" to={`/texting/${c.slug}/privacy`}>privacy policy</Link>. Opt-in data and consent are never shared with third parties.</p>
