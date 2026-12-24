@@ -231,3 +231,6 @@ The partner RECEIVER-side flow now functions end-to-end (was largely unbuilt/bro
 ## 2026-12-23 David: closed-job pay fix (staging only)
 - **Take back** a job from a partner (sending company, both apps, partner closing card). Before both sides approve: at once. After: the partner approves it. The partner is notified both ways. The split comes off both accounts; money the partner already collected (or an approved closing) is kept in `partner_takebacks` and shown as owed on the partner report.
 - Sending a job to a partner takes our tech off it (and their pay; paid = "Job moved to PARTNER (partner)" line).
+
+## 2026-12-24: partner report "Taken back" list (both apps)
+- My Network > partner > Partner Reports (Android) and Reports > Partners > View Report (web) list the jobs taken back between the two companies: "JOB-x · title · taken back by you|your partner · they owe you $X | you owe them $X | nothing owed", and a total line. Kept out of the headline balance; lists every take back, not just the dates picked; not in the sent report or PDF. Source: `taken_back[]`, `taken_back_owed` on GET /reports/partner/:id. See reports.md.
