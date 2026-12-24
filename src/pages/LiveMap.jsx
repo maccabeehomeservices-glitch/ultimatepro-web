@@ -1,4 +1,5 @@
 import { Button } from '../components/ui';
+import CompanySwitcher from '../components/CompanySwitcher'
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { jobsApi, gpsApi, statusColor, statusLabel, formatDate, formatTime } from '../lib/api';
@@ -193,7 +194,10 @@ export default function LiveMap() {
       <div className="absolute top-0 left-0 right-0 z-10 bg-card/90 backdrop-blur-sm p-3 flex items-center justify-between border-b border-hairline">
         <div className="flex items-center gap-3">
           <button onClick={() => navigate('/dashboard')} className="text-muted text-xl">←</button>
-          <h1 className="font-bold text-ink">Live Map</h1>
+          <div className="min-w-0">
+            <h1 className="font-bold text-ink">Live Map</h1>
+            <CompanySwitcher size={20} nameClass="text-xs text-muted" />
+          </div>
         </div>
         <div className="flex items-center gap-2 text-xs">
           <span className="flex items-center gap-1">

@@ -1,13 +1,10 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import api from '../lib/api';
-import { setToken, setStoredUser, setStoredCompany } from '../lib/auth';
-import { useAuth } from '../hooks/useAuth';
+import { saveSession } from '../lib/session';
 import { Button, Input, Card } from '../components/ui';
 
 export default function Register() {
-  const navigate = useNavigate();
-  const { login } = useAuth();
   const [form, setForm] = useState({
     company_name: '',
     first_name: '',
@@ -30,12 +27,8 @@ export default function Register() {
     setLoading(true);
     try {
       const res = await api.post('/auth/register', form);
-      const { token, refresh_token, user, company } = res.data;
-      setToken(token);
-      if (refresh_token) localStorage.setItem('up_refresh_token', refresh_token);
-      setStoredUser(user);
-      setStoredCompany(company);
-      navigate('/dashboard');
+      saveSession(res.data);
+      window.location.assign('/dashboard');
     } catch (err) {
       setError(err?.response?.data?.error || 'Registration failed. Please try again.');
     } finally {

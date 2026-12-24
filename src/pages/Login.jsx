@@ -1,8 +1,10 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { loginErrorMessage } from '../lib/auth';
 import { Button, Input, Card } from '../components/ui';
+import { CompanyList } from '../components/CompanySwitcher';
+import { switchCompany } from '../lib/session';
 
 export default function Login() {
   const { login } = useAuth();
@@ -11,19 +13,51 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  // One login, several companies: with two or more, choose which one to open.
+  const [choose, setChoose] = useState(null);     // { companies, currentId }
+  const [opening, setOpening] = useState(null);
+  const [params] = useSearchParams();
+  const next = /^\/(?!\/)/.test(params.get('next') || '') ? params.get('next') : null;
 
   async function handleSubmit(e) {
     e.preventDefault();
     setError('');
     setLoading(true);
     try {
-      await login(email, password);
-      navigate('/dashboard');
+      const data = await login(email, password);
+      if (next) navigate(next);                    // from an alert: that link knows its company
+      else if (data.companies?.length > 1) setChoose({ companies: data.companies, currentId: data.company.id });
+      else navigate('/dashboard');
     } catch (err) {
       setError(loginErrorMessage(err));
     } finally {
       setLoading(false);
     }
+  }
+
+  async function open(c) {
+    if (c.id === choose.currentId) { navigate('/dashboard'); return; }
+    setOpening(c.id);
+    setError('');
+    try { await switchCompany(c.id); }
+    catch (err) { setOpening(null); setError(err?.response?.data?.error || 'Could not open that company. Please try again.'); }
+  }
+
+  if (choose) {
+    return (
+      <div className="min-h-dvh bg-background flex flex-col items-center justify-center px-4 py-8">
+        <div className="w-full max-w-md">
+          <div className="text-center mb-6">
+            <h1 className="text-2xl font-bold text-ink">Choose a company</h1>
+            <p className="text-muted mt-2">You can switch later from the company name at the top.</p>
+          </div>
+          <Card>
+            {error && <p role="alert" className="mb-3 text-sm text-red-600">{error}</p>}
+            <CompanyList companies={choose.companies} busyId={opening} onPick={open} />
+          </Card>
+        </div>
+      </div>
+    );
   }
 
   return (

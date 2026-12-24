@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
+import axios from 'axios';
 import { Link, Outlet } from 'react-router-dom';
 import { UpBell } from './ui/icons';
-import { useAuth } from '../hooks/useAuth';
+import CompanySwitcher from './CompanySwitcher';
 import Sidebar from './Sidebar';
 import BottomNav from './BottomNav';
 import api, { notificationsApi } from '../lib/api';
@@ -26,10 +27,14 @@ function readInitialCollapsed() {
 
 export default function Layout() {
   // David 2026-12-22: job photos kept in this browser upload from any page of the signed-in app.
-  useEffect(() => registerSender('app', ({ jobId, purpose, clientId, form }) =>
-    api.post('/uploads', form, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 120000,
-      params: { entity_type: 'job', entity_id: jobId, purpose, client_id: clientId } })), []);
-  const { company } = useAuth();
+  useEffect(() => registerSender('app', ({ jobId, purpose, clientId, form, pass }) => {
+    const opts = { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 120000,
+      params: { entity_type: 'job', entity_id: jobId, purpose, client_id: clientId } };
+    // pass = the photo was taken in another of this person's companies: it goes up there.
+    return pass
+      ? axios.post(`${api.defaults.baseURL}/uploads`, form, { ...opts, headers: { ...opts.headers, Authorization: `Bearer ${pass}` } })
+      : api.post('/uploads', form, opts);
+  }), []);
   const [unreadCount, setUnreadCount] = useState(0);
   const [collapsed, setCollapsed] = useState(readInitialCollapsed);
   const [vw, setVw] = useState(() => (typeof window !== 'undefined' ? window.innerWidth : 1024));
@@ -82,10 +87,8 @@ export default function Layout() {
 
       {/* Mobile top bar — P3.1d: brass shine hairline instead of a plain border */}
       <div className="md:hidden fixed top-0 left-0 right-0 h-12 bg-card flex items-center px-4 z-20">
-        <div className="flex-1 flex items-center justify-center">
-          <span className="font-semibold text-ink text-base">
-            {company?.name || 'UltimatePro'}
-          </span>
+        <div className="flex-1 min-w-0 flex items-center justify-center">
+          <CompanySwitcher size={28} nameClass="font-semibold text-ink text-base" />
         </div>
         <Link to="/notifications" className="relative p-2 text-muted hover:text-blue transition-colors">
           <UpBell size={20} />

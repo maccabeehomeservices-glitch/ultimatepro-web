@@ -1,10 +1,17 @@
 import axios from 'axios';
+import { clearSession, recover, tokenIsForThisTab } from './session';
+import { clearTyped } from './unsaved';
 
 const api = axios.create({
   baseURL: (import.meta.env.VITE_API_URL || 'http://localhost:3000') + '/api',
 });
 
 api.interceptors.request.use((config) => {
+  // Another tab switched to another company: this page's requests must not go out with that pass
+  // (CompanyGate shows the choice to go on).
+  if (!tokenIsForThisTab()) {
+    return Promise.reject(Object.assign(new Error('This page belongs to another company'), { otherCompany: true, config }));
+  }
   const token = localStorage.getItem('up_token');
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
@@ -31,17 +38,19 @@ api.interceptors.request.use((config) => {
 //    token six times and five of them would lose the race.
 //  - One retry, never a loop: the retried request is flagged, so if it 401s
 //    again we log out instead of refreshing forever.
-const AUTH_PATHS = ['/auth/login', '/auth/register', '/auth/refresh'];
+const AUTH_PATHS = ['/auth/login', '/auth/register', '/auth/refresh', '/auth/recover'];
+// These go out by themselves; they do not mean the person saved what they typed.
+const BACKGROUND = ['/uploads', '/notifications', '/gps', '/auth/switch', '/auth/recover', '/auth/refresh', '/auth/logout'];
+const isSave = (c) => ['post', 'put', 'patch'].includes(c?.method) && !BACKGROUND.some((p) => (c.url || '').includes(p));
 const isAuthPath = (url = '') => AUTH_PATHS.some((p) => url.includes(p));
 
 const endSession = () => {
-  localStorage.removeItem('up_token');
-  localStorage.removeItem('up_refresh_token');
-  localStorage.removeItem('up_user');
-  localStorage.removeItem('up_company');
+  clearSession();
   // Guard against redirect loops when a 401 happens on the login page itself.
   if (!window.location.pathname.startsWith('/login')) {
-    window.location.href = '/login';
+    // A link from an alert is kept: it opens after sign-in.
+    const { pathname, search } = window.location;
+    window.location.href = /[?&]co=/.test(search) ? `/login?next=${encodeURIComponent(pathname + search)}` : '/login';
   }
 };
 
@@ -59,7 +68,8 @@ function refreshAccessToken() {
     .post(api.defaults.baseURL + '/auth/refresh', { refresh_token: refreshToken })
     .then((res) => {
       const { token, refresh_token: rotated } = res.data || {};
-      if (!token) return null;
+      // Another tab switched company while this was on its way: its pass stays.
+      if (!token || localStorage.getItem('up_refresh_token') !== refreshToken) return null;
       localStorage.setItem('up_token', token);
       if (rotated) localStorage.setItem('up_refresh_token', rotated);
       return token;
@@ -70,10 +80,17 @@ function refreshAccessToken() {
   return refreshInFlight;
 }
 
+let recovering = null;
+const recoverOnce = () => (recovering ||= recover());
+
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    if (isSave(response.config)) clearTyped();
+    return response;
+  },
   async (error) => {
     const { response, config } = error;
+    if (error.otherCompany) return Promise.reject(error);
 
     // No response at all = network/offline. Keep the session; the user is not
     // logged out because their wifi dropped.
@@ -84,7 +101,10 @@ api.interceptors.response.use(
     }
 
     const newToken = await refreshAccessToken();
+    if (!tokenIsForThisTab()) return Promise.reject(Object.assign(error, { otherCompany: true }));
     if (!newToken) {
+      // Removed from this company only: the person goes on in another of their companies.
+      if (response.data?.reason === 'not_active' && await recoverOnce()) return new Promise(() => {});
       endSession();
       return Promise.reject(error);
     }
@@ -170,7 +190,9 @@ export const authApi = {
   updateProfile: (data) =>
     api.put('/auth/me', data),
   changePassword: (current_password, new_password) =>
-    api.put('/auth/change-password', { current_password, new_password }),
+    api.put('/auth/change-password', { current_password, new_password, device_token: localStorage.getItem('up_web_push_token') || undefined }),
+  changeEmail: (email, current_password) =>
+    api.put('/auth/email', { email, current_password }),
 };
 
 // ─── JOBS ─────────────────────────────────────────────────────────────────────

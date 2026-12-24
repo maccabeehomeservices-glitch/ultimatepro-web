@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { notificationsApi } from '../lib/api';
 import { useSnackbar } from '../components/ui/Snackbar';
 import { startPush } from '../lib/webPush';
+import { getStoredCompany } from '../lib/auth';
 
 // QA#145 / QA#146: when a new alert lands (customer text, lead, job...), the open web app says so:
 // a short message on screen, the count in the tab title, and the app icon badge where supported.
@@ -33,7 +34,12 @@ export default function useNewAlerts(unreadCount, refresh) {
   useEffect(() => {
     let stop = () => {};
     let alive = true;
-    startPush(() => refresh?.()).then(fn => { if (alive) stop = fn; else fn?.(); }).catch(() => {});
+    startPush((p) => {
+      refresh?.();
+      // From another of this person's companies: the count above does not show it, so say it here.
+      const d = p?.data || {};
+      if (d.company_id && d.company_id !== getStoredCompany()?.id) showSnack(`${d.title || 'New notification'}. ${d.body || ''}`.trim(), 'info');
+    }).then(fn => { if (alive) stop = fn; else fn?.(); }).catch(() => {});
     return () => { alive = false; try { stop(); } catch { /* ignore */ } };
-  }, [refresh]);
+  }, [refresh, showSnack]);
 }

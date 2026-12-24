@@ -1,14 +1,7 @@
 import { createContext, useContext, useState, useEffect } from 'react';
 import api from '../lib/api';
-import {
-  getToken,
-  setToken,
-  clearToken,
-  getStoredUser,
-  setStoredUser,
-  getStoredCompany,
-  setStoredCompany,
-} from '../lib/auth';
+import { getToken, getStoredUser, setStoredUser, getStoredCompany, setStoredCompany } from '../lib/auth';
+import { clearSession, getCompanies, saveSession, setCompanies as storeCompanies, tokenIsForThisTab } from '../lib/session';
 
 export const AuthContext = createContext(null);
 
@@ -18,6 +11,8 @@ const RANK = { none: 0, view: 1, edit_self: 2, full: 3 };
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => getStoredUser());
   const [company, setCompany] = useState(() => getStoredCompany());
+  // Companies this person accepted (one login, several companies). One company = no picker anywhere.
+  const [companies, setCompanies] = useState(() => getCompanies());
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -41,12 +36,15 @@ export function AuthProvider({ children }) {
     const refreshMe = async () => {
       try {
         const res = await api.get('/auth/me');
-        const { user: u, company: c, permissions_resolved, toggles_resolved } = res.data;
+        const { user: u, company: c, companies: list, permissions_resolved, toggles_resolved } = res.data;
+        if (!tokenIsForThisTab()) return;       // another tab switched company meanwhile
         const up = { ...u, permissions_resolved, toggles_resolved };
         setUser(up);
         setCompany(c);
         setStoredUser(up);
         setStoredCompany(c);
+        setCompanies(list || []);
+        storeCompanies(list || []);
       } catch (err) {
         // A 401 here has ALREADY been through the interceptor's refresh-and-retry,
         // so reaching this branch with a 401 means the session is truly dead and
@@ -54,11 +52,11 @@ export function AuthProvider({ children }) {
         // transient server/network condition: keep the session and the cached user,
         // and let the next foreground attempt pick up fresh permissions.
         if (err?.response?.status === 401) {
-          clearToken();
-          localStorage.removeItem('up_user');
-          localStorage.removeItem('up_company');
+          if (err.otherCompany) return;
+          clearSession();
           setUser(null);
           setCompany(null);
+          setCompanies([]);
         }
       }
     };
@@ -88,15 +86,11 @@ export function AuthProvider({ children }) {
 
   async function login(email, password) {
     const res = await api.post('/auth/login', { email, password });
-    const { token, refresh_token, user: u, company: c, permissions_resolved, toggles_resolved } = res.data;
-    setToken(token);
-    if (refresh_token) localStorage.setItem('up_refresh_token', refresh_token);
     // Carry the resolved permission levels immediately at login (no reload needed).
-    const up = { ...u, permissions_resolved, toggles_resolved };
-    setStoredUser(up);
-    setStoredCompany(c);
+    const up = saveSession(res.data);
     setUser(up);
-    setCompany(c);
+    setCompany(res.data.company);
+    setCompanies(res.data.companies || []);
     return res.data;
   }
 
@@ -130,22 +124,23 @@ export function AuthProvider({ children }) {
 
   async function logout() {
     try {
+      // Signed out = no more alerts here, from any company. Signing in again turns them back on.
+      const pushToken = localStorage.getItem('up_web_push_token');
+      if (pushToken) await api.delete('/notifications/fcm-token', { data: { token: pushToken } }).catch(() => {});
       await api.post('/auth/logout');
     } catch {
       // best effort
     }
-    clearToken();
-    localStorage.removeItem('up_user');
-    localStorage.removeItem('up_company');
-    localStorage.removeItem('up_refresh_token');
+    clearSession();
     setUser(null);
     setCompany(null);
+    setCompanies([]);
   }
 
   const isAuthenticated = !!user && !!getToken();
 
   return (
-    <AuthContext.Provider value={{ user, company, loading, login, logout, isAuthenticated, can, canDo, canPartners, seesAllJobs, canChangeTax }}>
+    <AuthContext.Provider value={{ user, company, companies, loading, login, logout, isAuthenticated, can, canDo, canPartners, seesAllJobs, canChangeTax }}>
       {children}
     </AuthContext.Provider>
   );

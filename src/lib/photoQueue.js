@@ -5,6 +5,9 @@
 // What a browser cannot do: upload while the site is closed. A kept photo goes up the next time the
 // app (or that job link) is open in this browser.
 
+import { getStoredCompany, getStoredUser } from './auth'
+import { getCompanies, passFor } from './session'
+
 const DB = 'ultimatepro-photos'
 const STORE = 'queue'
 const MAX_SIDE = 2048
@@ -62,7 +65,10 @@ const newId = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}${M
 /** Keep a photo and start its upload. Returns at once after it is stored. */
 export async function addPhoto({ scope = 'app', jobId, purpose, file }) {
   const blob = await shrinkImage(file)
-  await put({ id: newId(), scope, jobId: String(jobId), purpose, blob, createdAt: Date.now(), failed: null })
+  // A photo stays with the company it was taken in, also when the person switches before it is up.
+  const co = getStoredCompany()
+  const from = scope === 'app' ? { userId: getStoredUser()?.id, email: getStoredUser()?.email, companyId: co?.id, companyName: co?.name } : {}
+  await put({ id: newId(), scope, jobId: String(jobId), purpose, blob, createdAt: Date.now(), failed: null, ...from })
   await refresh()
   run()
 }
@@ -105,9 +111,18 @@ async function pass() {
       if (it.failed) continue
       const send = senders.get(it.scope); if (!send) continue
       if (typeof navigator !== 'undefined' && navigator.onLine === false) { retryLater(); return false }
+      let pass = null
+      if (it.companyId && it.companyId !== getStoredCompany()?.id) {
+        if (!getCompanies().some(c => c.id === it.companyId)) {
+          // Someone else's photo (another person signed in here) waits for that person.
+          if (it.email && it.email === getStoredUser()?.email) { await put({ ...it, failed: `You are no longer in ${it.companyName || 'that company'}` }); await refresh() }
+          continue
+        }
+        try { pass = await passFor(it.companyId) } catch { retryLater(); return false }
+      }
       const fd = new FormData(); fd.append('file', it.blob, 'photo.jpg')
       try {
-        await send({ jobId: it.jobId, purpose: it.purpose, clientId: it.id, form: fd })
+        await send({ jobId: it.jobId, purpose: it.purpose, clientId: it.id, form: fd, pass })
         await del(it.id); retryDelay = 15000
         await refresh()
       } catch (e) {

@@ -41,7 +41,7 @@ function messaging() {
 }
 
 async function swRegistration() {
-  const q = new URLSearchParams({ apiKey: cfg.apiKey, appId: cfg.appId, projectId: cfg.projectId, messagingSenderId: cfg.messagingSenderId });
+  const q = new URLSearchParams({ api: api.defaults.baseURL, apiKey: cfg.apiKey, appId: cfg.appId, projectId: cfg.projectId, messagingSenderId: cfg.messagingSenderId });
   return navigator.serviceWorker.register(`/firebase-messaging-sw.js?${q}`, { scope: '/firebase-cloud-messaging-push-scope' });
 }
 
@@ -51,7 +51,7 @@ async function fetchToken() {
 }
 
 async function saveToken(token) {
-  await api.post('/notifications/fcm-token', { token, device_info: `web: ${navigator.userAgent.slice(0, 180)}` });
+  await api.post('/notifications/fcm-token', { token, device_info: `web: ${navigator.userAgent.slice(0, 180)}`, data_only: true });
   localStorage.setItem(ON_KEY, token);
 }
 
@@ -78,7 +78,8 @@ export async function startPush(onForeground) {
   if ((await pushState()) !== 'on') return () => {};
   try {
     const token = await fetchToken();
-    if (token && token !== localStorage.getItem(ON_KEY)) await saveToken(token);
+    // Every load: the device belongs to the company and sign-in that are open now.
+    if (token) await saveToken(token);
   } catch { /* keep the old token; the backend drops dead ones */ }
   return onMessage(messaging(), p => onForeground?.(p));
 }

@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import Avatar from './ui/Avatar';
+import CompanySwitcher from './CompanySwitcher';
 import { notificationsApi } from '../lib/api';
 
 const navItems = [
@@ -39,7 +40,7 @@ const navItems = [
 ];
 
 export default function Sidebar({ collapsed = false, onToggle }) {
-  const { user, company, logout, can, canPartners, seesAllJobs } = useAuth();
+  const { user, logout, can, canPartners, seesAllJobs } = useAuth();
   const navigate = useNavigate();
   const [unreadCount, setUnreadCount] = useState(0);
 
@@ -91,22 +92,22 @@ export default function Sidebar({ collapsed = false, onToggle }) {
       {/* Logo / Brand + Bell + Toggle */}
       {collapsed ? (
         <div className="px-2 py-3 border-b border-white/10 flex flex-col items-center gap-2">
-          <div className="w-9 h-9 rounded-md bg-white/10 flex items-center justify-center font-bold text-pearl text-base">U</div>
+          <CompanySwitcher size={36} iconOnly />
           {bellButton}
           {toggleButton}
         </div>
       ) : (
-        <div className="px-5 py-5 border-b border-white/10 flex items-start justify-between">
+        <div className="px-5 py-5 border-b border-white/10">
+          <div className="flex items-start justify-between">
           <div className="min-w-0 flex-1">
             <h1 className="text-xl font-bold text-pearl">UltimatePro</h1>
-            {company && (
-              <p className="text-xs text-pearl/50 mt-0.5 truncate">{company.name}</p>
-            )}
           </div>
           <div className="flex items-center gap-1 ml-2">
             {bellButton}
             {toggleButton}
           </div>
+          </div>
+          <CompanySwitcher size={32} className="mt-3 w-full text-pearl" nameClass="flex-1 text-left text-sm font-medium text-pearl" />
         </div>
       )}
 

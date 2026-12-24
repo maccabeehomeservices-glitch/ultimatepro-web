@@ -8,6 +8,7 @@ import PermissionPackage, { resolvePackage, diffPackage } from '../../components
 import { PayFields, payFormFrom, payPayload } from '../../components/TechPaySettingsModal'
 import { payrollApi } from '../../lib/api'
 import { reminderLine } from '../../lib/techReminder'
+import { clearTyped } from '../../lib/unsaved'
 
 // Permissions build (David, 2026-12-13): Add opens a role list; picking a role opens that role's
 // setup screen with its package pre-filled (summary per section, tap to adjust), pay, map color,
@@ -31,12 +32,14 @@ export default function UserManagement() {
   const [loading, setLoading] = useState(true)
   const [picker, setPicker] = useState(false)
   const [showForm, setShowForm] = useState(false)
+  const closeForm = () => { setShowForm(false); clearTyped() }   // cancelled: nothing left to save
   const [mode, setMode] = useState('person')          // person | newrole
   const [editingUser, setEditingUser] = useState(null)
   const [techMin, setTechMin] = useState(0)
   const [showDelete, setShowDelete] = useState(null)
   const [saving, setSaving] = useState(false)
   const [snack, setSnack] = useState(null)
+  const [formError, setFormError] = useState('')   // shown inside the form, next to Save
   const [form, setForm] = useState(EMPTY)
   const [schema, setSchema] = useState(null)
   const [pkg, setPkg] = useState(null)
@@ -74,11 +77,13 @@ export default function UserManagement() {
     const base = customRole?.base_role || (role === 'newrole' ? 'technician' : role)
     setForm({ ...EMPTY, role: base, custom_role_id: customRole?.id || null })
     setPkg(resolvePackage(schema, base, customRole?.permissions || {}))
+    setFormError('')
     setShowForm(true)
   }
 
   function openEdit(user) {
     setEditingUser(user)
+    setFormError('')
     setMode('person')
     setForm({
       ...EMPTY,
@@ -111,7 +116,7 @@ export default function UserManagement() {
 
   async function saveRole(name) {
     const n = String(name || '').trim()
-    if (!n) { setSnack({ msg: 'Give the role a name', type: 'error' }); return null }
+    if (!n) { setFormError('Give the role a name'); return null }
     const r = await api.post('/users/custom-roles', { name: n, base_role: form.role, permissions: diffPackage(schema, form.role, pkg) || {} })
     await fetchSchema()
     return r.data
@@ -119,6 +124,7 @@ export default function UserManagement() {
 
   async function handleSave() {
     setSaving(true)
+    setFormError('')
     try {
       if (mode === 'newrole') {
         const role = await saveRole(form.role_name)
@@ -135,20 +141,19 @@ export default function UserManagement() {
       }
       if (editingUser) {
         await api.put(`/users/${editingUser.id}`, {
-          first_name: form.first_name, last_name: form.last_name, email: form.email, phone: form.phone,
+          first_name: form.first_name, last_name: form.last_name, phone: form.phone,
           // QA#126: the owner row is editable by the owner; its role and package are not.
           ...(editingUser.role !== 'owner' ? { role: form.role, permissions, custom_role_id: form.custom_role_id } : {}),
           color: form.color, ...pay,
-          ...(form.password ? { password: form.password } : {}),
         })
         if (canPay && payForm && JSON.stringify(payForm) !== payLoaded) {
           try { await payrollApi.updateTechSettings(editingUser.id, payPayload(payForm)) }
-          catch (e) { setSnack({ msg: 'Details saved, but pay setup failed: ' + (e.response?.data?.error || 'error'), type: 'error' }); fetchUsers(); return }
+          catch (e) { setFormError('Details saved, but pay setup failed: ' + (e.response?.data?.error || 'error')); fetchUsers(); return }
         }
         setSnack({ msg: 'Saved', type: 'success' })
       } else {
         if (!form.send_invite && !form.password) {
-          setSnack({ msg: 'Set a password or send a login invite', type: 'error' })
+          setFormError('Set a password or send a login invite')
           return
         }
         const r = await api.post('/users', {
@@ -156,12 +161,13 @@ export default function UserManagement() {
           role: form.role, permissions, custom_role_id: form.custom_role_id, color: form.color, ...pay,
           ...(form.send_invite ? { send_invite: true } : { password: form.password }),
         })
-        setSnack({ msg: form.send_invite ? (r.data?.invite_sent ? 'Added. Login invite sent.' : 'Added, but the invite email failed. Use Resend invite.') : 'Added', type: r.data?.invite_sent === false && form.send_invite ? 'error' : 'success' })
+        const failed = form.send_invite && r.data?.invite_sent === false
+        setSnack({ msg: failed ? 'Added, but the invite email failed. Use Resend invite.' : form.send_invite ? 'Added. The invite was sent.' : 'Added. If they already sign in to UltimatePro, they got an invite by email and keep their own password.', type: failed ? 'error' : 'success' })
       }
       setShowForm(false)
       fetchUsers()
     } catch (err) {
-      setSnack({ msg: err.response?.data?.error || 'Could not save', type: 'error' })
+      setFormError(err.response?.data?.error || (err.response ? 'Could not save' : 'Cannot reach the server. Check your connection and try again.'))
     } finally {
       setSaving(false)
     }
@@ -173,6 +179,16 @@ export default function UserManagement() {
       setSnack({ msg: r.data?.invite_sent ? 'Invite sent' : 'The invite email failed', type: r.data?.invite_sent ? 'success' : 'error' })
       fetchUsers()
     } catch (err) { setSnack({ msg: err.response?.data?.error || 'Could not send the invite', type: 'error' }) }
+  }
+
+  // David 2026-12-24: only the person changes their password; the company can send the link for it.
+  async function sendResetLink(u) {
+    setFormError('')
+    try {
+      const r = await api.post(`/users/${u.id}/reset-link`)
+      if (r.data?.sent) setSnack({ msg: `Reset link sent to ${u.email}`, type: 'success' })
+      else setFormError('The email could not be sent. Please try again.')
+    } catch (err) { setFormError(err.response?.data?.error || 'Could not send the link') }
   }
 
   async function deleteRole(cr) {
@@ -265,7 +281,7 @@ export default function UserManagement() {
                 {u.is_active === false && (
                   <Badge status="inactive" label="Inactive" className="flex-shrink-0" />
                 )}
-                {u.invite_pending && <Badge status="pending" label="Invite sent" className="flex-shrink-0" />}
+                {u.invite_pending && <Badge status="pending" label="Not signed in yet" className="flex-shrink-0" />}
                 {u.on_team === false && (
                   <Badge status="inactive" label="Not on team" className="flex-shrink-0" />
                 )}
@@ -353,7 +369,7 @@ export default function UserManagement() {
       </Modal>
 
       {/* Role setup screen */}
-      <Modal isOpen={showForm} onClose={() => setShowForm(false)}
+      <Modal isOpen={showForm} onClose={closeForm}
         title={mode === 'newrole' ? 'New role' : editingUser ? `Edit ${editingUser.first_name || ''}`.trim() : `New ${customRoles.find(c => c.id === form.custom_role_id)?.name || labels[form.role] || ''}`}>
         <div className="space-y-4">
           {mode === 'newrole' ? (
@@ -386,9 +402,17 @@ export default function UserManagement() {
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-ink mb-1">Email *</label>
-                <input type="email" className="w-full border border-hairline rounded-xl px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-blue"
-                  value={form.email} onChange={e => setForm(p => ({ ...p, email: e.target.value }))} placeholder="email@company.com" />
+                <label className="block text-xs font-semibold text-ink mb-1">{editingUser ? 'Email' : 'Email *'}</label>
+                {editingUser ? (
+                  <>
+                    <p className="text-base text-ink break-words">{editingUser.email}</p>
+                    <p className="text-xs text-muted mt-0.5">Their own sign-in. Only they can change their email and password, in My Account.</p>
+                    {me?.id !== editingUser.id && !editingUser.invite_pending && editingUser.is_active !== false && canDo('invite_team') && (
+                      <Button variant="outlined" className="mt-2" onClick={() => sendResetLink(editingUser)}>Send password reset link</Button>
+                    )}
+                  </>
+                ) : <input type="email" className="w-full border border-hairline rounded-xl px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-blue"
+                  value={form.email} onChange={e => setForm(p => ({ ...p, email: e.target.value }))} placeholder="email@company.com" />}
               </div>
               <div>
                 <label className="block text-xs font-semibold text-ink mb-1">Phone</label>
@@ -423,7 +447,7 @@ export default function UserManagement() {
                   : <div className="flex gap-2 mt-2">
                       <input className="flex-1 border border-hairline rounded-xl px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-blue"
                         value={saveAsName} onChange={e => setSaveAsName(e.target.value)} placeholder="Role name, e.g. Senior tech" />
-                      <Button onClick={async () => { try { const r = await saveRole(saveAsName); if (r) { setForm(p => ({ ...p, custom_role_id: r.id })); setSaveAsName(null); setSnack({ msg: `Role "${r.name}" saved`, type: 'success' }) } } catch (e) { setSnack({ msg: e.response?.data?.error || 'Could not save the role', type: 'error' }) } }}>Save role</Button>
+                      <Button onClick={async () => { try { const r = await saveRole(saveAsName); if (r) { setForm(p => ({ ...p, custom_role_id: r.id })); setSaveAsName(null); setSnack({ msg: `Role "${r.name}" saved`, type: 'success' }) } } catch (e) { setFormError(e.response?.data?.error || 'Could not save the role') } }}>Save role</Button>
                     </div>
               )}
             </div>
@@ -491,19 +515,21 @@ export default function UserManagement() {
                   <Toggle checked={form.send_invite} onChange={() => setForm(p => ({ ...p, send_invite: !p.send_invite }))} />
                 </div>
               )}
-              {(editingUser || !form.send_invite) && (
+              {!editingUser && !form.send_invite && (
                 <div>
-                  <label className="block text-xs font-semibold text-ink mb-1">{editingUser ? 'Password' : 'Password *'}</label>
+                  <label className="block text-xs font-semibold text-ink mb-1">First password *</label>
                   <input type="password" className="w-full border border-hairline rounded-xl px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-blue"
                     value={form.password} onChange={e => setForm(p => ({ ...p, password: e.target.value }))}
-                    placeholder={editingUser ? 'Leave blank to keep current' : 'Set password'} />
+                    placeholder="At least 8 characters" />
+                  <p className="text-xs text-muted mt-1">Only for a brand-new sign-in. After that, only they can change it.</p>
                 </div>
               )}
             </>
           )}
 
+          {formError && <p role="alert" data-testid="form-error" className="rounded-xl border border-red-300 bg-red-50 text-red-700 px-4 py-3 text-sm">{formError}</p>}
           <div className="flex gap-3 pt-2">
-            <Button variant="outlined" className="flex-1" onClick={() => setShowForm(false)}>Cancel</Button>
+            <Button variant="outlined" className="flex-1" onClick={closeForm}>Cancel</Button>
             <Button onClick={handleSave} disabled={saving} className="flex-1">
               {saving ? 'Saving...' : mode === 'newrole' ? 'Save role' : editingUser ? 'Save' : 'Add'}
             </Button>
