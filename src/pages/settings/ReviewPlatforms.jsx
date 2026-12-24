@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { settingsApi } from '../../lib/api';
 import { Button, Toggle } from '../../components/ui';
+import TimeField from '../../components/ui/TimeField';
 import { useAuth } from '../../hooks/useAuth';
 
 const PLATFORM_TEMPLATES = [
@@ -32,7 +33,8 @@ export default function ReviewPlatforms() {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(null);
   const [saving, setSaving] = useState(false);
   const [snack, setSnack] = useState(null);
-  const [ask, setAsk] = useState(null);   // { enabled, has_link, review_site }: the review request rule
+  const [ask, setAsk] = useState(null);   // the review request rule and the company's own limits
+  const [days, setDays] = useState('');
   const [askSaving, setAskSaving] = useState(false);
 
   useEffect(() => { load(); }, []);
@@ -46,7 +48,8 @@ export default function ReviewPlatforms() {
     try {
       const res = await settingsApi.getReviewPlatforms();
       setPlatforms(res.data || []);
-      setAsk((await settingsApi.getReviewRequest()).data);
+      const a = (await settingsApi.getReviewRequest()).data;
+      setAsk(a); setDays(a.max_age_days ? String(a.max_age_days) : '');
     } catch {
       setSnack({ msg: 'Failed to load platforms', error: true });
     } finally {
@@ -54,13 +57,14 @@ export default function ReviewPlatforms() {
     }
   }
 
-  async function toggleAsk() {
+  async function saveAsk(changes) {
     if (askSaving || !ask) return;
     setAskSaving(true);
     try {
-      const res = await settingsApi.setReviewRequest(!ask.enabled);
-      setAsk(res.data);
+      const res = await settingsApi.setReviewRequest(changes);
+      setAsk(res.data); setDays(res.data.max_age_days ? String(res.data.max_age_days) : '');
     } catch (e) {
+      setDays(ask.max_age_days ? String(ask.max_age_days) : '');
       setSnack({ msg: e.response?.data?.error || 'Failed to update', error: true });
     } finally {
       setAskSaving(false);
@@ -164,7 +168,7 @@ export default function ReviewPlatforms() {
         <div className="bg-card rounded-2xl shadow-sm border border-hairline p-4 mb-6" data-testid="review-request">
           <div className="flex items-center justify-between gap-3">
             <span className="font-semibold text-ink">Ask for a review when a job is completed</span>
-            <Toggle checked={!!ask.enabled} onChange={toggleAsk} disabled={!can('team_settings','full')} />
+            <Toggle checked={!!ask.enabled} onChange={() => saveAsk({ enabled: !ask.enabled })} disabled={!can('team_settings','full')} />
           </div>
           <p className="text-sm text-muted mt-1" data-testid="review-request-note">
             {!ask.enabled ? 'Off. Customers get no review request.'
@@ -174,6 +178,48 @@ export default function ReviewPlatforms() {
           <button onClick={() => navigate('/settings/automation')} className="text-sm text-blue font-semibold mt-1 min-h-[44px]">
             Edit the message in Ailot
           </button>
+          {/* David 2026-12-24: no fixed limits; each company sets its own. Both off to start. */}
+          <div className="border-t border-hairline mt-2 pt-3" data-testid="review-night">
+            <div className="flex items-center justify-between gap-3">
+              <span className="font-semibold text-ink text-sm">Hold messages at night</span>
+              <Toggle checked={!!ask.night_hold} onChange={() => saveAsk({ night_hold: !ask.night_hold })} disabled={!can('team_settings','full')} />
+            </div>
+            {ask.night_hold ? (
+              <>
+                <div className="flex items-center gap-2 mt-2 text-sm text-ink">
+                  <span>From</span>
+                  <TimeField value={ask.night_from} aria-label="Night starts" testId="review-night-from" disabled={!can('team_settings','full')}
+                    onChange={e => e.target.value && saveAsk({ night_from: e.target.value })}
+                    className="flex-1 min-w-0 rounded-xl border border-hairline px-2 py-2 text-sm bg-card min-h-[44px]" />
+                  <span>to</span>
+                  <TimeField value={ask.night_until} aria-label="Night ends" testId="review-night-until" disabled={!can('team_settings','full')}
+                    onChange={e => e.target.value && saveAsk({ night_until: e.target.value })}
+                    className="flex-1 min-w-0 rounded-xl border border-hairline px-2 py-2 text-sm bg-card min-h-[44px]" />
+                </div>
+                <p className="text-sm text-muted mt-1">Messages from these hours go out when they end, in the job's local time.</p>
+              </>
+            ) : <p className="text-sm text-muted mt-1">Off. Messages go out at any hour.</p>}
+          </div>
+          <div className="border-t border-hairline mt-3 pt-3" data-testid="review-age">
+            <div className="flex items-center justify-between gap-3">
+              <span className="font-semibold text-ink text-sm">Skip old visits</span>
+              <Toggle checked={!!ask.max_age_days} onChange={() => saveAsk({ max_age_days: ask.max_age_days ? null : 7 })} disabled={!can('team_settings','full')} />
+            </div>
+            {ask.max_age_days ? (
+              <>
+                <div className="flex items-center gap-2 mt-2 text-sm text-ink">
+                  <span>Older than</span>
+                  <input type="number" inputMode="numeric" min="1" max="365" value={days} aria-label="Days" data-testid="review-age-days" disabled={!can('team_settings','full')}
+                    onChange={e => setDays(e.target.value)}
+                    onKeyDown={e => { if (e.key === 'Enter') e.target.blur(); }}
+                    onBlur={() => { if (days !== String(ask.max_age_days)) saveAsk({ max_age_days: Number(days) }); }}
+                    className="w-20 rounded-xl border border-hairline px-2 py-2 text-sm bg-card min-h-[44px]" />
+                  <span>days</span>
+                </div>
+                <p className="text-sm text-muted mt-1">No message when the visit was longer ago than this. A job never scheduled counts from the day it was made.</p>
+              </>
+            ) : <p className="text-sm text-muted mt-1">Off. Old jobs get the message too when they are completed.</p>}
+          </div>
         </div>
       )}
 

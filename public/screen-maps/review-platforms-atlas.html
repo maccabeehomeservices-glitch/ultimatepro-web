@@ -157,12 +157,16 @@
 
 <script>
 const SECTIONS=[
- {idx:"00",title:"Review request",items:["ask-switch"]},
+ {idx:"00",title:"Review request",items:["ask-switch","ask-night","ask-age"]},
  {idx:"01",title:"List",items:["list","quick-add"]},
  {idx:"02",title:"Manage",items:["add","edit","toggle-active","set-default","delete"]},
  {idx:"03",title:"Nav",items:["back"]},
 ];
 const A={
+"ask-night":{label:"Hold messages at night",status:"ok",route:"PUT /settings/review-request {night_hold, night_from, night_until}",fires:"companies.review_night_*",result:"the review request waits until the hours end",caveat:"off until the company turns it on",
+ d:{purpose:"Each company decides whether the review request waits for the morning, and its own hours.",actors:["owner","admin"],vis:"under the switch, web and Android",chain:[["PUT","/settings/review-request"]],parity:"MATCH. The job's local hours. Checked when the job is completed and again when a waiting message is due. Only the review request waits. Added 2026-12-24."}},
+"ask-age":{label:"Skip old visits",status:"ok",route:"PUT /settings/review-request {max_age_days}",fires:"companies.review_max_age_days",result:"old visits are not asked",caveat:"off until the company sets a number",
+ d:{purpose:"Each company decides whether closing an old job still asks for a review.",actors:["owner","admin"],vis:"under the switch, web and Android",chain:[["PUT","/settings/review-request"]],parity:"MATCH. More than that many days after the scheduled day: not asked. Never scheduled: counted from the day the job was made. Added 2026-12-24."}},
 "ask-switch":{label:"Ask for a review when a job is completed",status:"ok",route:"PUT /settings/review-request {enabled}",fires:"joby_rules.active on the one review rule",result:"customers are asked, or not",caveat:"same switch as in Ailot",
  d:{purpose:"Each company decides whether customers get the review request after a completed job.",actors:["owner","admin"],vis:"card at the top, web and Android",chain:[["GET","/settings/review-request"],["PUT","/settings/review-request"]],parity:"MATCH. Same rule and same switch as Settings, Ailot, so never two sends. Asked once per job, with the link Send Receipt uses. No link: the message goes out without the review line. Added 2026-12-24."}},
 "list":{label:"List platforms",status:"partial",route:"GET /settings/review-platforms",fires:"SELECT review_platforms",result:"platform cards (Android: blank names)",caveat:"QA#87: Android reads name, B sends platform_name",

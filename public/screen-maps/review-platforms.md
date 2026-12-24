@@ -168,12 +168,34 @@ The request body key is **`name`** but the DB column is **`platform_name`**, the
 - **actors:** owner, admin (`team_settings:full` to change, `view` to see)
 - **purpose:** Each company decides whether customers get the review request after a completed job.
 - **visibility:** card at the top of the screen, web and Android.
-- **route_chain:** `GET /settings/review-request` → `{enabled, rule_id, has_link, review_site}`; `PUT /settings/review-request` `{enabled: true|false}`
+- **route_chain:** `GET /settings/review-request` → `{enabled, rule_id, has_link, review_site, night_hold, night_from, night_until, max_age_days}`; `PUT /settings/review-request` `{enabled: true|false}`
 - **side_effects:** sets `joby_rules.active` on the company's one review rule (`is_review_request`). It is the SAME rule and the same switch as in Settings, Ailot, so there is never a second send. Turned on with no rule there (it was deleted), the standard one is made again.
 - **end_state:** The line under the switch says one of: "Each customer is asked once per job, with your X link." / "No review link yet, so the message goes out without the review line. Add a platform below." / "Off. Customers get no review request."
 - **parity:** MATCH.
 - **status:** OK
 - **status_note:** "Edit the message in Ailot" opens the Ailot screen (automation.md, 2026-12-24).
+
+### `review-platforms.ask-night`
+- **label:** Hold messages at night (from, until)
+- **section:** ask
+- **actors:** owner, admin (`team_settings:full` to change, `view` to see)
+- **purpose:** Each company decides whether the review request waits for the morning, and its own hours.
+- **visibility:** under the switch, web and Android. The hours show when it is on. OFF for every company until it turns it on (suggested hours 9:00 PM to 9:00 AM).
+- **route_chain:** `PUT /settings/review-request` `{night_hold, night_from, night_until}` (HH:mm, any one of them alone; 400 on a bad time or equal times)
+- **side_effects:** `companies.review_night_hold / review_night_from / review_night_until`. A job completed inside the hours, or a waiting message whose turn comes inside them, waits (`notifications.scheduled_at`) and goes out at the first 5-minute check after they end. Hours are the job's local time. Only the review request waits; other messages do not.
+- **parity:** MATCH.
+- **status:** OK
+
+### `review-platforms.ask-age`
+- **label:** Skip old visits (Older than N days)
+- **section:** ask
+- **actors:** owner, admin (`team_settings:full` to change, `view` to see)
+- **purpose:** Each company decides whether closing an old job still asks for a review.
+- **visibility:** under the switch, web and Android. OFF for every company until it turns it on (starts at 7 days, then its own number).
+- **route_chain:** `PUT /settings/review-request` `{max_age_days: 1 to 365, or null for off}`
+- **side_effects:** `companies.review_max_age_days`. When a job is completed more than that many days after its scheduled day, the customer is not asked. Exactly that many days still asks. A job that was never scheduled counts from the day it was made. Nothing is recorded on the job.
+- **parity:** MATCH.
+- **status:** OK
 ---
 
 ## SCREEN-LEVEL DRIFT FLAGS

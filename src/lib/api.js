@@ -640,8 +640,9 @@ export const settingsApi = {
   getReviewRequest: () =>
     api.get('/settings/review-request'),
 
-  setReviewRequest: (enabled) =>
-    api.put('/settings/review-request', { enabled }),
+  // changes: enabled, night_hold, night_from, night_until, max_age_days (null = off)
+  setReviewRequest: (changes) =>
+    api.put('/settings/review-request', changes),
 
   getReviewPlatforms: () =>
     api.get('/settings/review-platforms'),

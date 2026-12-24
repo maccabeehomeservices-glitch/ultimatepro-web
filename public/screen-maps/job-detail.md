@@ -247,18 +247,18 @@ Each action carries: label · section · actors · purpose · visibility · prec
 - **label:** Reminder method selector (dropdown)
 - **section:** reminder-row
 - **actors:** owner, office
-- **purpose:** Choose how the customer reminder is sent for a scheduled job (default/email/sms/both/none).
-- **visibility:** Android: `scheduled_start != null && reminder_sent_at == null`. Web: always shown in details.
+- **purpose:** Choose how the customer appointment reminder is sent (default/email/sms/both/none). None also stops the review request (text and email) this customer would get when the job is completed.
+- **visibility:** 2026-12-24, both apps: shown until the job is completed, cancelled or deleted, also with no date and after the reminder was sent. (Before: Android only when scheduled and not yet sent.)
 - **precondition:** Backend validates value ∈ [default, email, sms, both, none].
 - **confirm:** n/a
 - **route_chain:** `PATCH /jobs/:id/reminder-method` (jobs.js 1545)
 - **request_body:** `{reminder_method}` ∈ [default,email,sms,both,none]. Both surfaces now send the correct key; web maps its `''` Default option → `'default'`.
 - **side_effects:** `update-record`
-- **end_state:** Reminder method saved.
-- **failure_modes:** none
+- **end_state:** Reminder method saved. With None a line says no reminder and no review request go out.
+- **failure_modes:** save refused: the choice goes back and a message shows.
 - **parity:** MATCH
-- **status:** PARTIAL (visibility, QA#103)
-- **status_note:** **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#1 fixed in code 2026-12-04 (not yet deployed): joby.js skips negative-delay rules at the trigger, so only the cron sends the reminder; not tested: needs deploy. QA#2 fixed in code 2026-12-04 (not yet deployed): cron formats the reminder time in the job time zone, with a zone label; not tested: needs deploy. Phase 2 (2026-06-01): web now sends `{reminder_method: value || 'default'}` (JobDetail.jsx:513), fixing the wrong key + the `''` value. Minor remaining (not a defect): web shows the selector even without a scheduled date. **2026-12-04 QA pass:** Save still works. **QA#103 (OPEN, low):** web shows the selector always (JobDetail.jsx:852); Android only when scheduled and not yet sent. The reminder itself is broken, see `job-detail.qa1-double-reminder` and `job-detail.qa2-reminder-utc`.
+- **status:** OK
+- **status_note:** **2026-12-24:** QA#103 closed (same visibility on both apps). Not affected by None: booking confirmation, on the way, invoice, receipt, estimate. **UPDATE 2026-12-04 (QA#1-57 fix pass, in code, not deployed):** QA#1 fixed in code 2026-12-04 (not yet deployed): joby.js skips negative-delay rules at the trigger, so only the cron sends the reminder; not tested: needs deploy. QA#2 fixed in code 2026-12-04 (not yet deployed): cron formats the reminder time in the job time zone, with a zone label; not tested: needs deploy. Phase 2 (2026-06-01): web now sends `{reminder_method: value || 'default'}` (JobDetail.jsx:513), fixing the wrong key + the `''` value. Minor remaining (not a defect): web shows the selector even without a scheduled date. **2026-12-04 QA pass:** Save still works. **QA#103 (OPEN, low):** web shows the selector always (JobDetail.jsx:852); Android only when scheduled and not yet sent. The reminder itself is broken, see `job-detail.qa1-double-reminder` and `job-detail.qa2-reminder-utc`.
 
 ### `job-detail.scheduled-display`
 - **label:** Scheduled date/time

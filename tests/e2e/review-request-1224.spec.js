@@ -28,7 +28,7 @@ test('review request switch and the Ailot rule stay the same thing', async ({ br
     await expect(card.getByText('Ask for a review when a job is completed')).toBeVisible({ timeout: 20_000 });
     await expect(note).toContainText(/asked once per job|No review link yet/);
     await shot('web_on');
-    const toggle = card.locator('label');
+    const toggle = card.locator('label').first();
     await toggle.click();
     await expect(note).toHaveText('Off. Customers get no review request.');
     await expect.poll(async () => (await state()).enabled).toBe(false);
@@ -42,6 +42,30 @@ test('review request switch and the Ailot rule stay the same thing', async ({ br
     const on = await rules();
     expect(on.map(r => r.active)).toEqual([true]);
     expect(on[0].id).toBe(before.rule_id);
+    // The company's own limits: saved, kept after a reload, and turned off again.
+    const night = page.getByTestId('review-night'), age = page.getByTestId('review-age');
+    await request.put(`${API_BASE}/settings/review-request`, { headers, data: { night_hold: false, max_age_days: null } });
+    await page.reload();
+    await expect(night).toContainText('Off. Messages go out at any hour.', { timeout: 20_000 });
+    await expect(age).toContainText('Off. Old jobs get the message too');
+    await night.locator('label').first().click();
+    await expect(page.getByTestId('review-night-from')).toBeVisible();
+    await expect.poll(async () => (await state()).night_hold).toBe(true);
+    await age.locator('label').first().click();
+    await expect.poll(async () => (await state()).max_age_days).toBe(7);
+    await page.getByTestId('review-age-days').fill('3');
+    await page.getByTestId('review-age-days').press('Enter');
+    await expect.poll(async () => (await state()).max_age_days).toBe(3);
+    await page.getByTestId('review-age-days').fill('0');
+    await page.getByTestId('review-age-days').press('Enter');
+    await expect(page.getByTestId('review-age-days')).toHaveValue('3');
+    await page.reload();
+    await expect(page.getByTestId('review-age-days')).toHaveValue('3', { timeout: 20_000 });
+    await shot('web_limits');
+    await night.locator('label').first().click();
+    await expect.poll(async () => (await state()).night_hold).toBe(false);
+    await age.locator('label').first().click();
+    await expect.poll(async () => (await state()).max_age_days).toBe(null);
     await card.getByText('Edit the message in Ailot').click();
     await expect(page).toHaveURL(/settings\/automation/);
     await page.getByText(on[0].name).first().click();   // open the rule to see what it can use
@@ -50,7 +74,7 @@ test('review request switch and the Ailot rule stay the same thing', async ({ br
     await expect(page.getByText('{{review_site}}')).toHaveCount(0);
     await shot('web_ailot');
   } finally {
-    await request.put(`${API_BASE}/settings/review-request`, { headers, data: { enabled: before.enabled } });
+    await request.put(`${API_BASE}/settings/review-request`, { headers, data: { enabled: before.enabled, night_hold: before.night_hold, night_from: before.night_from, night_until: before.night_until, max_age_days: before.max_age_days } });
     await ctx.close();
   }
 });

@@ -645,9 +645,10 @@ export default function JobDetail() {
   }
 
   async function handleReminderChange(e) {
-    const method = e.target.value;
+    const method = e.target.value, before = reminderMethod;
     setReminderMethod(method);
-    try { await api.patch(`/jobs/${id}/reminder-method`, { reminder_method: method || 'default' }); } catch {}
+    try { await api.patch(`/jobs/${id}/reminder-method`, { reminder_method: method || 'default' }); }
+    catch { setReminderMethod(before); showSnack('Failed to change notifications', 'error'); }
   }
 
   async function handleNotesBlur() {
@@ -1020,9 +1021,10 @@ export default function JobDetail() {
             {/* Section 3: Compact reminder + schedule row */}
             <Card>
               <div className="flex items-center gap-3 flex-wrap">
-                {jobData.scheduled_start && !jobData.reminder_sent_at && (
-                <div className="flex items-center gap-2 flex-1 min-w-[180px]">
-                  <span className="text-base">🔔</span>
+                {/* David 2026-12-24: shown until the job is completed; None also stops the review request. */}
+                {!['completed', 'cancelled', 'deleted'].includes(jobData.status) && (
+                <div className="flex items-center gap-2 flex-1 min-w-[180px]" data-testid="job-notifications">
+                  <span className="text-base">{reminderMethod === 'none' ? '🔕' : '🔔'}</span>
                   {/* David 2026-12-17: changing it is the "Change customer notifications" switch (server enforced). */}
                   <select value={reminderMethod} onChange={handleReminderChange} disabled={!canDo('customer_alerts')}
                     className="flex-1 rounded-xl border border-hairline px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue bg-card min-h-[36px] disabled:opacity-60">
@@ -1045,6 +1047,11 @@ export default function JobDetail() {
                   )}
                 </div>
               </div>
+              {!['completed', 'cancelled', 'deleted'].includes(jobData.status) && (reminderMethod === 'none' || jobData.reminder_sent_at) && (
+                <p className="text-xs text-muted mt-2" data-testid="job-notifications-note">
+                  {reminderMethod === 'none' ? 'No appointment reminder and no review request for this job.' : 'Appointment reminder sent. Choose None to skip the review request.'}
+                </p>
+              )}
             </Card>
 
             {/* Section 4: Compact source | type | assigned row */}
