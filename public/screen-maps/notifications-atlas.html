@@ -157,12 +157,17 @@
 
 <script>
 const SECTIONS=[
+ {idx:"00",title:"Alerts from several companies",items:["company-alert","offer-buttons"]},
  {idx:"01",title:"Preferences (device-local)",items:["load-prefs","toggle-pref"]},
  {idx:"02",title:"Backend",items:["server-endpoints"]},
  {idx:"03",title:"Nav",items:["back"]},
  {idx:"04",title:"Feed (separate screen, cross-ref)",items:["qa114-feed-parity"]},
 ];
 const A={
+"company-alert":{label:"Tap an alert",status:"ok",route:"POST /auth/switch when it is from another company",fires:"opens the job",result:"right company, 'Switched to X'",caveat:"asks first with unsaved work",
+ d:{purpose:"Alerts of all the person's companies, each with the company's name and logo.",actors:["everyone"],vis:"web push and Android",chain:[["POST","/auth/switch"]],parity:"MATCH. Android folds several alerts per company; the folded line opens that company. Added 2026-12-24 (staging)."}},
+"offer-buttons":{label:"Accept / Decline on the offer alert",status:"ok",route:"POST /api/offer-answer/<token> {action}",fires:"answers the offer",result:"job taken or passed on, no switch",caveat:"offers only",
+ d:{purpose:"Answer an offer without opening the app.",actors:["technician"],vis:"on the alert",chain:[["POST","/api/offer-answer/:token"]],parity:"MATCH. Works while another company is open. Added 2026-12-24 (staging)."}},
 "load-prefs":{label:"Load preferences",status:"ok",route:", localStorage read",fires:"read up_notification_prefs",result:"5 toggles rendered",
  d:{purpose:"Show the five toggle states.",actors:["owner","admin","office"],vis:"on open",chain:[],parity:"DIVERGENT, web reads localStorage on a dedicated sub-page; Android reads inline toggle states from its local NotificationPreferences on the Settings landing. Same five concepts, different surface + local store. Defaults all-true if localStorage empty/corrupt."}},
 "toggle-pref":{label:"Toggle a preference ×5",status:"partial",route:", localStorage write",fires:"write up_notification_prefs",result:"'Saved' (no effect)",caveat:"QA#118 OPEN · no consumer · no server",

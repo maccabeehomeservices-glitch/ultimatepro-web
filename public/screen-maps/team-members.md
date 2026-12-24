@@ -233,3 +233,28 @@ Single source of truth: `backend/utils/permissions.js`. **9 sections** (`jobs, c
 
 - **2026-12-19 new permission switch (reworded the same day, see below)** under Estimates & invoices: "Can add or change tax on estimates and invoices" (key change_tax). On by default for every role (everyone could add tax before); the owner turns it off per person. Roster techs on a job link keep adding tax. Not the pay setting "Tax in the split" (Take tax off / Keep tax in), which stays in the tech's pay settings.
 - **2026-12-19 who charges (David, both apps):** the same switch (key change_tax) shows for a Team technician as **"Charges through the company"** (on = change_tax off), with one line under it: on "Card, ScanPay and checks go to the company. The company's tax rules apply."; off "Charges on his own system and pays the company its share on his report. He sets his own tax." A W2 (Employee in Pay setup) shows it on and locked with "W2 employees always charge through the company." (server forces it). Default for a Team technician: through the company. Office roles keep "Can add or change tax on estimates and invoices" (on). GET /users and /users/:id now return worker_type (null = employee).
+
+## 2026-12-24: one login, several companies (David: "build the full plan for one login in several companies"), staging, both apps
+
+### `team-members.one-login`
+- **Rule:** one person has one login (table `logins`, migration 0089: email, password, session version). Each company keeps its own `users` row for that person (role, permissions, pay, `login_id`, `accepted_at`). Every existing user got a login by itself; nobody signs up again and nobody's password changes. Two old accounts with different emails stay two logins.
+- **Only companies the person accepted.** A company that invites an email already in the system gets the same answer as for a new email; the company is never told the person works elsewhere. The person accepts from the link in the email.
+- **Pass:** a sign-in or a switch gives a pass for ONE company (`POST /auth/switch {company_id}`). The server takes the company from the pass, never from the request. Switching to a company the person is not in: refused.
+- **Removed from one company:** that pass stops at once, the others keep working. The open app moves to another of the person's companies ("Switched to X"), or to the sign-in page when none is left.
+
+### `team-members.company-picker`
+- After sign-in, only with two or more companies: "Choose a company" (logo and name). One company: no picker, no switch arrow, anywhere.
+- Later: tap the company name at the top (Android: bar on every screen; web: top of the side menu, top bar on a phone) → "Your companies".
+- Then a short "Switched to X" line with the logo. No logo: initials in a colored circle, the same color on web, Android and in alerts.
+- Typed work that is not saved: "Unsaved changes", Stay here / Switch.
+
+### `team-members.create` and `team-members.edit`, changed
+- **The server's error shows inside the form** (red line at the top, both apps), for example "This email is already on your team".
+- **Password rule:** the company types a first password only for a brand-new login. After that no company can change anyone's password or email; the email is read-only on Edit. **Send reset link** (`POST /users/:id/reset-link`) emails the person's own address.
+- "Not signed in yet" shows until the person's first sign-in.
+- My Account (web /account, Android More > My Account): **Change password** (`PUT /auth/change-password`: current, new, new again) and **Change email** (`PUT /auth/email`: a link goes to the new address, the email changes when it is opened). After a password change the other signed-in devices keep only the company they had open and cannot switch.
+
+### Separation, tested on the server (company_isolation_1224, one_login_1224)
+- A person in A cannot read or change B's jobs, customers, pay or files, by link or direct request, also after being removed. Two sweeps: 90 write routes without an id, 37 edit routes.
+- Closed on the way (older holes): a record in A could name a person, technician, customer, job, invoice, estimate, lead or lead source of B and then show its name; a payment recorded in A could land on B's invoice (`utils/own-refs.js`, `routes/payments.js`).
+- **Known:** a photo or file opens for anyone who has its exact link (public file storage), also after removal. Older behavior, not changed.

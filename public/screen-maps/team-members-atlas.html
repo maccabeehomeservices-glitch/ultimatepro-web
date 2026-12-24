@@ -158,11 +158,20 @@
 
 <script>
 const SECTIONS=[
+ {idx:"00",title:"One login, several companies",items:["one-login","company-picker","reset-link","own-password"]},
  {idx:"01",title:"List",items:["list"]},
  {idx:"02",title:"Manage Users",items:["create","edit","permissions-grid","qa45-tech-pay","delete","reactivate"]},
  {idx:"03",title:"Nav",items:["back"]},
 ];
 const A={
+"one-login":{label:"One login, several companies",status:"ok",route:"POST /auth/login, POST /auth/switch {company_id}",fires:"logins + users.login_id (0089)",result:"a pass for one company",caveat:"only companies the person accepted",
+ d:{purpose:"A person signs in once and works in each company that added them.",actors:["everyone"],vis:"web and Android",chain:[["POST","/auth/login"],["POST","/auth/switch"]],parity:"MATCH. Each company keeps its own record of the person (role, pay, permissions). No company is told about the others. Removed from one: the others keep working and the open app moves on. Added 2026-12-24 (staging)."}},
+"company-picker":{label:"Choose / switch company",status:"ok",route:"POST /auth/switch",fires:"new pass, app starts fresh",result:"'Switched to X' with the logo",caveat:"not shown with one company",
+ d:{purpose:"Pick after sign-in, switch later from the name at the top.",actors:["people in 2+ companies"],vis:"top of every screen",chain:[["POST","/auth/switch"]],parity:"MATCH. Logo or initials in the same color on both apps. Unsaved typing: asks first. Added 2026-12-24 (staging)."}},
+"reset-link":{label:"Send reset link",status:"ok",route:"POST /users/:id/reset-link",fires:"email to the person's own address",result:"the person sets a new password",caveat:"replaces typing a password for someone",
+ d:{purpose:"Help a team member who forgot the password.",actors:["owner","admin"],vis:"Edit, people who already signed in",chain:[["POST","/users/:id/reset-link"]],parity:"MATCH. A company sets a password only when it creates a brand-new login; the email is read-only on Edit. Added 2026-12-24 (staging)."}},
+"own-password":{label:"Change my password / email",status:"ok",route:"PUT /auth/change-password, PUT /auth/email",fires:"logins",result:"changed; email after opening the link",caveat:"only the person",
+ d:{purpose:"The person's own sign-in.",actors:["everyone"],vis:"My Account",chain:[["PUT","/auth/change-password"],["PUT","/auth/email"]],parity:"MATCH. Other signed-in devices keep only their open company after a password change. Added 2026-12-24 (staging)."}},
 "list":{label:"List users",status:"ok",route:"GET /users",fires:"SELECT users",result:"user cards",caveat:"fixed Tier 2.1",
  d:{purpose:"Show all team members with role badges.",actors:["owner","admin"],vis:"on open",chain:[["GET","/users"]],parity:"MATCH (FIXED Tier 2.1, re-checked 2026-12-04): web now renders first_name/last_name, avatar from first_name[0] and an Inactive badge (UserManagement.jsx:210-216). Old note kept for history: DIVERGENT, Android renders '${first_name} ${last_name}', email, phone, role badge + an Inactive badge for deactivated users. Web reads u.name / u.name?.[0] but the API returns first_name/last_name and NO name field → blank names, avatar '?'; web also doesn't distinguish inactive users. Endpoint itself is fine."}},
 "create":{label:"Add / invite user",status:"ok",route:"POST /users",fires:"validate + INSERT",result:"user created",caveat:"fixed Tier 2.1",

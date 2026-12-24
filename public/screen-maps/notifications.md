@@ -141,3 +141,11 @@
 ## 2026-12-17 technician permissions (David: "what he can SEE, what he can EDIT, what he can EXPORT, each on or off")
 - Every switch is per person, set by the owner on the profile (Team Members, permission package). Defaults: team technician = own data only (Can create new jobs, Inventory: see/change own truck ON; everything else OFF). Dispatcher and Billing get the company-wide switches that fit them; owner/admin/manager get all. The server enforces every one; screens hide what it refuses.
 - Without "All job alerts" a person gets company alerts (new job, status, estimate signed, booking, partner job) only for jobs assigned to him. Applied when the alert is created (`notifyCompany`) and when the list / unread count is read (older rows too). Delete removes only his own rows.
+
+## 2026-12-24: alerts for a person in several companies (staging, both apps)
+- Alerts come from **all** of the person's companies, whichever is open. Each names the company and shows its logo (or initials).
+- Tapping opens the job **in the right company**, with "Switched to X". Unsaved work: asks first (Stay here / Open it). Signed out: after sign-in the job opens, in its company. No longer in that company: nothing of it opens.
+- **Job offer alert: Accept and Decline on the alert** (`POST /api/offer-answer/<token>`), without opening the app or switching company.
+- **Android:** several alerts fold per company; tapping the folded line opens that company. Offers are not folded, so their buttons stay visible.
+- Signing out stops the alerts on that device.
+- **Text replies:** "yes" or "ACCEPT 1234" counts only for the company whose number was texted.
