@@ -157,3 +157,12 @@ _2026-12-04 line refs: estimates.js:723; jobs.js:516, 924, 1011 (status map), 14
 
 ## 2026-12-14 Voice estimates card
 - **New read-only card "Voice estimates"** under Auto dispatch (both apps): "N of 200 free used this month, M left" with a bar, from `GET /ai/usage`. The allowance is per company per calendar month (company time zone), set on the server (`AI_VOICE_FREE_MONTHLY`, default 200). Past it, Speak items is refused unless the company's voice add-on is on (`companies.voice_ai_addon`, set by UltimatePro; no app screen or route changes it). Each call's real cost is logged in `ai_usage`.
+
+
+## 2026-12-24: Review request after a completed job
+- **One rule per company** (`joby_rules.is_review_request`, migration 0086). Its on/off here and the switch on Settings, Review Platforms are the same value. Changing the rule's "When" away from Job completed makes it an ordinary rule.
+- **New placeholders, any rule to the customer:** `{{review_link}}` (a button in emails, a plain link in texts), `{{review_site}}` (Google, Yelp...), `{{customer_first_name}}`. Listed in the rule editor on both apps. No active review link: the paragraph or line with the link or the site is left out. A missing name or phone leaves no gap.
+- **Standard text** asks how the service was, then for the review, then says to reply if something is not right. New companies start with it; rules whose text was still exactly the old standard were moved to it. Edited text is never touched.
+- **Once per job** (`jobs.review_asked_at`): completing again, or reopening and completing, sends nothing more. Switched off while a message waits: it is not sent.
+- **When it goes out:** any time the job becomes completed, also when nothing was sold (an estimate visit). Not when a partner closes the job. Send Receipt keeps its own review block, so a customer can see both.
+- **Delay:** a rule with a delay is really sent at the next 5-minute check, not after the delay (the wait is saved but not used). Old behavior, all delayed rules, OPEN.

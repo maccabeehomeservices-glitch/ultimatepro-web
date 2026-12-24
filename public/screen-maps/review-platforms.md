@@ -161,6 +161,19 @@ The request body key is **`name`** but the DB column is **`platform_name`**, the
 - **parity:** MATCH.
 - **status:** OK
 - **status_note:** n/a
+
+### `review-platforms.ask-switch`
+- **label:** Ask for a review when a job is completed
+- **section:** ask
+- **actors:** owner, admin (`team_settings:full` to change, `view` to see)
+- **purpose:** Each company decides whether customers get the review request after a completed job.
+- **visibility:** card at the top of the screen, web and Android.
+- **route_chain:** `GET /settings/review-request` → `{enabled, rule_id, has_link, review_site}`; `PUT /settings/review-request` `{enabled: true|false}`
+- **side_effects:** sets `joby_rules.active` on the company's one review rule (`is_review_request`). It is the SAME rule and the same switch as in Settings, Ailot, so there is never a second send. Turned on with no rule there (it was deleted), the standard one is made again.
+- **end_state:** The line under the switch says one of: "Each customer is asked once per job, with your X link." / "No review link yet, so the message goes out without the review line. Add a platform below." / "Off. Customers get no review request."
+- **parity:** MATCH.
+- **status:** OK
+- **status_note:** "Edit the message in Ailot" opens the Ailot screen (automation.md, 2026-12-24).
 ---
 
 ## SCREEN-LEVEL DRIFT FLAGS
@@ -174,3 +187,7 @@ The request body key is **`name`** but the DB column is **`platform_name`**, the
 
 ## 2026-12-11 batch (G7)
 - **QA#87 FIXED (Android):** list names come from platform_name (GET returns the column; POST/PUT take name), so names and the edit sheet are no longer blank.
+
+
+## 2026-12-24: Review request switch
+- New card at the top, web and Android: `review-platforms.ask-switch`. The link in the message is the same one Send Receipt uses: the default active platform, else the first active one (one shared lookup, backend utils/review-request.js).

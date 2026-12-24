@@ -157,11 +157,14 @@
 
 <script>
 const SECTIONS=[
+ {idx:"00",title:"Review request",items:["ask-switch"]},
  {idx:"01",title:"List",items:["list","quick-add"]},
  {idx:"02",title:"Manage",items:["add","edit","toggle-active","set-default","delete"]},
  {idx:"03",title:"Nav",items:["back"]},
 ];
 const A={
+"ask-switch":{label:"Ask for a review when a job is completed",status:"ok",route:"PUT /settings/review-request {enabled}",fires:"joby_rules.active on the one review rule",result:"customers are asked, or not",caveat:"same switch as in Ailot",
+ d:{purpose:"Each company decides whether customers get the review request after a completed job.",actors:["owner","admin"],vis:"card at the top, web and Android",chain:[["GET","/settings/review-request"],["PUT","/settings/review-request"]],parity:"MATCH. Same rule and same switch as Settings, Ailot, so never two sends. Asked once per job, with the link Send Receipt uses. No link: the message goes out without the review line. Added 2026-12-24."}},
 "list":{label:"List platforms",status:"partial",route:"GET /settings/review-platforms",fires:"SELECT review_platforms",result:"platform cards (Android: blank names)",caveat:"QA#87: Android reads name, B sends platform_name",
  d:{purpose:"Show configured review platforms (default first).",actors:["owner","admin"],vis:"on open",chain:[["GET","/settings/review-platforms"]],parity:"MATCH, web settingsApi.getReviewPlatforms(); Android repo.getReviewPlatforms(). Order is_default DESC, created_at ASC. Cards show name (platform_name), url, Default badge, active toggle. QA#87 (2026-12-04, OPEN): Android maps name = m[\"name\"] (CrmRepository.kt:772) but B returns SELECT * with platform_name only (settings.js:28-35), so every Android card has a blank name. Web reads platform_name || name (ReviewPlatforms.jsx:18). Std: W."}},
 "quick-add":{label:"Quick-add template",status:"ok",route:", prefill form",fires:"prefill name+url",result:"add form prefilled",caveat:"web 6 / Android 4 templates",
