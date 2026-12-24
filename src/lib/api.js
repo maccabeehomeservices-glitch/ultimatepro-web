@@ -198,8 +198,6 @@ export const authApi = {
   protection: () => api.get('/auth/protection'),
   phoneCode: (phone, current_password) => api.post('/auth/phone/code', { phone, current_password }),
   savePhone: (code) => api.put('/auth/phone', { code }),
-  backupCodes: (current_password) => api.post('/auth/backup-codes', { current_password }),
-  approveDevice: (number) => api.post('/auth/confirm/approve', { number }),
 };
 
 // ─── JOBS ─────────────────────────────────────────────────────────────────────

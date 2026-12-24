@@ -556,7 +556,7 @@ export default function UserManagement() {
       <Modal isOpen={!!confirmThem} onClose={() => setConfirmThem(null)} title="Confirm it is them">
         {confirmThem && (
           <form onSubmit={sendConfirm} className="space-y-3">
-            <p className="text-sm text-ink">For someone who reset their password and has no phone for the code. Speak with {confirmThem.u.first_name} yourself, in person or on a number you know, and ask for the number on their screen. It opens only your company for them.</p>
+            <p className="text-sm text-ink">Lost phone? Make sure you are speaking with {confirmThem.u.first_name}, then type the number on their screen. Only your company opens.</p>
             {confirmThem.error && <p role="alert" className="text-sm text-red-600">{confirmThem.error}</p>}
             <Input label="Number on their screen" inputMode="numeric" value={confirmThem.number} onChange={e => setConfirmThem(c => ({ ...c, number: e.target.value }))} required />
             <div className="flex gap-2 justify-end">

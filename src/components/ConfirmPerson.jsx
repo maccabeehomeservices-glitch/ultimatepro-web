@@ -1,5 +1,5 @@
 // "Confirm it is you" after a password reset (David 2026-12-24): a code texted to the person's own
-// phone, or without that phone: a backup code, a device that is still signed in, or a company.
+// phone, or without that phone: a company confirms it is them, which opens only that company.
 // It never says which companies wait, or how many. Same as Android ui/company/ConfirmPerson.kt.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { confirmCall } from '../lib/session'
@@ -9,7 +9,7 @@ const message = (e) => e?.response?.data?.error || 'Something went wrong. Please
 
 export default function ConfirmPerson({ pending = null, onOpened, skipLabel, onSkip }) {
   const [phones, setPhones] = useState(null)
-  const [step, setStep] = useState('phone')         // phone | code | backup | number
+  const [step, setStep] = useState('phone')         // phone | code | number
   const [sent, setSent] = useState(null)
   const [phoneId, setPhoneId] = useState(null)
   const [code, setCode] = useState('')
@@ -37,7 +37,7 @@ export default function ConfirmPerson({ pending = null, onOpened, skipLabel, onS
     const t = setTimeout(() => setWait(w => w - 1), 1000)
     return () => clearTimeout(t)
   }, [wait])
-  // Somebody types the number on another device or in the office: this screen opens by itself.
+  // Somebody types the number in the office: this screen opens by itself.
   useEffect(() => {
     if (step !== 'number' || !number) return undefined
     const t = setInterval(() => call('/session').then(r => { if (!r.waiting) { clearInterval(t); opened.current(r) } }).catch(() => {}), 4000)
@@ -48,7 +48,7 @@ export default function ConfirmPerson({ pending = null, onOpened, skipLabel, onS
     setPhoneId(id)
     setSent(await call('/code', { phone_id: id })); setCode(''); setStep('code'); setWait(60)
   })
-  const check = (e) => { e.preventDefault(); run(async () => opened.current(await call('', step === 'backup' ? { backup_code: code } : { code }))) }
+  const check = (e) => { e.preventDefault(); run(async () => opened.current(await call('', { code }))) }
   const ask = () => run(async () => { setNumber((await call('/ask')).number); go('number') })
 
   return (
@@ -56,38 +56,29 @@ export default function ConfirmPerson({ pending = null, onOpened, skipLabel, onS
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
       {step === 'phone' && (
         <>
-          <p className="text-sm text-muted">{phones?.length ? 'Your password was reset. To protect you, enter a code we text to your own phone.' : phones ? 'Your password was reset. Confirm it is you to go on.' : 'Loading...'}</p>
+          <p className="text-sm text-muted">{phones ? 'Your password was reset. Confirm it is you.' : 'Loading...'}</p>
           {phones?.map(p => <Button key={p.id} className="w-full" disabled={busy} onClick={() => send(p.id)}>Text a code to {p.hint}</Button>)}
+          {phones && <Button variant="outlined" className="w-full" disabled={busy} onClick={ask}>{phones.length ? 'I lost this phone' : 'Ask my company'}</Button>}
         </>
       )}
-      {(step === 'code' || step === 'backup') && (
+      {step === 'code' && (
         <form onSubmit={check} className="space-y-3">
-          {step === 'code' && <p className="text-sm text-muted">We texted a code to {sent?.hint}. It works for {sent?.minutes} minutes.</p>}
-          {step === 'code' && sent?.test_code && <p className="text-sm text-ink">Test site: no text is sent. The code is {sent.test_code}.</p>}
-          <Input label={step === 'code' ? 'Code' : 'Backup code'} value={code} onChange={e => setCode(e.target.value)} autoComplete="one-time-code"
-            inputMode={step === 'code' ? 'numeric' : 'text'} autoFocus required />
+          <p className="text-sm text-muted">Enter the code we texted to {sent?.hint}.</p>
+          {sent?.test_code && <p className="text-sm text-ink">Test site: no text is sent. The code is {sent.test_code}.</p>}
+          <Input label="Code" value={code} onChange={e => setCode(e.target.value)} autoComplete="one-time-code" inputMode="numeric" autoFocus required />
           <Button type="submit" className="w-full" loading={busy} disabled={busy || !code.trim()}>Confirm</Button>
-          {step === 'code' && <Button type="button" variant="outlined" className="w-full" disabled={busy || wait > 0} onClick={() => send(phoneId)}>{wait > 0 ? `Send a new code in ${wait} s` : 'Send a new code'}</Button>}
+          <Button type="button" variant="outlined" className="w-full" disabled={busy || wait > 0} onClick={() => send(phoneId)}>{wait > 0 ? `Send a new code in ${wait} s` : 'Send a new code'}</Button>
         </form>
       )}
       {step === 'number' && (
         <div className="space-y-3 text-sm text-ink">
+          <p>Call your company and read them this number. Only their company opens.</p>
           <p className="text-center text-3xl font-bold tracking-widest" data-testid="ask-number">{number}</p>
-          <p><b>A device where you are still signed in:</b> open My Account there, choose Approve another device, and type this number.</p>
-          <p><b>Or call someone who manages the team in your company.</b> They open your name on the Team page, choose Confirm it is them, and type this number. That opens their company only.</p>
-          <p className="text-muted">Give this number only to someone you called yourself. It works for 15 minutes, and this page opens by itself.</p>
-          <Button variant="outlined" className="w-full" disabled={busy} onClick={ask}>Show a new number</Button>
+          <p className="text-muted">Only owner of your company? Contact UltimatePro support: <a className="text-blue break-all" href="mailto:support@ultimatepro.pro">support@ultimatepro.pro</a></p>
         </div>
       )}
-      {phones && (
-        <div className="border-t border-hairline pt-3 space-y-2">
-          {step !== 'phone' && <Button variant="outlined" className="w-full" onClick={() => go('phone')}>Back</Button>}
-          {step === 'phone' && <p className="text-xs text-muted">No access to that phone?</p>}
-          {step === 'phone' && <Button variant="outlined" className="w-full" onClick={() => go('backup')}>Use a backup code</Button>}
-          {step === 'phone' && <Button variant="outlined" className="w-full" disabled={busy} onClick={ask}>Ask another device or my company</Button>}
-          {onSkip && <Button variant="outlined" className="w-full" onClick={onSkip}>{skipLabel}</Button>}
-        </div>
-      )}
+      {step !== 'phone' && <Button variant="outlined" className="w-full" onClick={() => go('phone')}>Back</Button>}
+      {step === 'phone' && phones && onSkip && <Button variant="outlined" className="w-full" onClick={onSkip}>{skipLabel}</Button>}
     </div>
   )
 }
