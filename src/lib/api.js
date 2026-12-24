@@ -40,7 +40,7 @@ api.interceptors.request.use((config) => {
 //    again we log out instead of refreshing forever.
 const AUTH_PATHS = ['/auth/login', '/auth/register', '/auth/refresh', '/auth/recover'];
 // These go out by themselves; they do not mean the person saved what they typed.
-const BACKGROUND = ['/uploads', '/notifications', '/gps', '/auth/switch', '/auth/recover', '/auth/refresh', '/auth/logout'];
+const BACKGROUND = ['/uploads', '/notifications', '/gps', '/auth/switch', '/auth/recover', '/auth/refresh', '/auth/logout', '/auth/confirm'];
 const isSave = (c) => ['post', 'put', 'patch'].includes(c?.method) && !BACKGROUND.some((p) => (c.url || '').includes(p));
 const isAuthPath = (url = '') => AUTH_PATHS.some((p) => url.includes(p));
 
@@ -191,8 +191,15 @@ export const authApi = {
     api.put('/auth/me', data),
   changePassword: (current_password, new_password) =>
     api.put('/auth/change-password', { current_password, new_password, device_token: localStorage.getItem('up_web_push_token') || undefined }),
-  changeEmail: (email, current_password) =>
-    api.put('/auth/email', { email, current_password }),
+  changeEmail: (email, current_password, code) =>
+    api.put('/auth/email', { email, current_password, code }),
+  forgot: (email) => api.post('/auth/forgot', { email }),
+  // Phone code protection (one login, several companies)
+  protection: () => api.get('/auth/protection'),
+  phoneCode: (phone, current_password) => api.post('/auth/phone/code', { phone, current_password }),
+  savePhone: (code) => api.put('/auth/phone', { code }),
+  backupCodes: (current_password) => api.post('/auth/backup-codes', { current_password }),
+  approveDevice: (number) => api.post('/auth/confirm/approve', { number }),
 };
 
 // ─── JOBS ─────────────────────────────────────────────────────────────────────

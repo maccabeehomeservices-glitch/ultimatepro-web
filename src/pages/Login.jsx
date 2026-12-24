@@ -5,9 +5,14 @@ import { loginErrorMessage } from '../lib/auth';
 import { Button, Input, Card } from '../components/ui';
 import { CompanyList } from '../components/CompanySwitcher';
 import { switchCompany } from '../lib/session';
+import { authApi } from '../lib/api';
+import ConfirmPerson from '../components/ConfirmPerson';
 
 export default function Login() {
-  const { login } = useAuth();
+  const { login, accept } = useAuth();
+  const [confirm, setConfirm] = useState(null);   // { pending } or { open: company } after a password reset
+  const [forgot, setForgot] = useState(false);
+  const [notice, setNotice] = useState('');
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -24,15 +29,23 @@ export default function Login() {
     setError('');
     setLoading(true);
     try {
+      if (forgot) { setNotice((await authApi.forgot(email)).data.message); return; }
       const data = await login(email, password);
-      if (next) navigate(next);                    // from an alert: that link knows its company
-      else if (data.companies?.length > 1) setChoose({ companies: data.companies, currentId: data.company.id });
-      else navigate('/dashboard');
+      if (data.more_locked) { setConfirm({ data }); return; }
+      proceed(data);
     } catch (err) {
-      setError(loginErrorMessage(err));
+      const d = err?.response?.data;
+      if (d?.reason === 'confirm_phone' && d.pending) setConfirm({ pending: d.pending });
+      else setError(loginErrorMessage(err));
     } finally {
       setLoading(false);
     }
+  }
+
+  function proceed(data) {
+    if (next) navigate(next);                    // from an alert: that link knows its company
+    else if (data.companies?.length > 1) { setChoose({ companies: data.companies, currentId: data.company.id }); setConfirm(null); }
+    else navigate('/dashboard');
   }
 
   async function open(c) {
@@ -41,6 +54,21 @@ export default function Login() {
     setError('');
     try { await switchCompany(c.id); }
     catch (err) { setOpening(null); setError(err?.response?.data?.error || 'Could not open that company. Please try again.'); }
+  }
+
+  if (confirm) {
+    const here = confirm.data?.company;
+    return (
+      <div className="min-h-dvh bg-background flex flex-col items-center justify-center px-4 py-8">
+        <div className="w-full max-w-md">
+          <h1 className="text-2xl font-bold text-ink text-center mb-6">Confirm it is you</h1>
+          <Card>
+            <ConfirmPerson pending={confirm.pending} onOpened={(s) => proceed(accept(s))}
+              skipLabel={here ? `Open only ${here.name}` : 'Back to sign in'} onSkip={() => (here ? proceed({ ...confirm.data, companies: [here] }) : setConfirm(null))} />
+          </Card>
+        </div>
+      </div>
+    );
   }
 
   if (choose) {
@@ -66,7 +94,7 @@ export default function Login() {
         {/* Logo */}
         <div className="text-center mb-8">
           <h1 className="text-3xl font-bold text-ink">UltimatePro</h1>
-          <p className="text-muted mt-2">Sign in to your account</p>
+          <p className="text-muted mt-2">{forgot ? 'Enter your email and we send you a message' : 'Sign in to your account'}</p>
         </div>
 
         <Card>
@@ -85,7 +113,7 @@ export default function Login() {
               autoComplete="email"
               required
             />
-            <Input
+            {!forgot && <Input
               label="Password"
               type="password"
               value={password}
@@ -93,14 +121,18 @@ export default function Login() {
               placeholder="••••••••"
               autoComplete="current-password"
               required
-            />
+            />}
+            {notice && <p role="status" className="text-sm text-ink">{notice}</p>}
             <Button
               type="submit"
               loading={loading}
               disabled={loading}
               className="w-full"
             >
-              Sign In
+              {forgot ? 'Send' : 'Sign In'}
+            </Button>
+            <Button type="button" variant="outlined" className="w-full" onClick={() => { setForgot(!forgot); setError(''); setNotice(''); }}>
+              {forgot ? 'Back to sign in' : 'Forgot password?'}
             </Button>
           </form>
         </Card>

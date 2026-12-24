@@ -8,6 +8,7 @@ import api from '../lib/api';
 import { useAuth } from '../hooks/useAuth';
 import { Card, Button, Input, Modal, Badge } from '../components/ui';
 import CompanySwitcher from '../components/CompanySwitcher';
+import ProtectionCard from '../components/ProtectionCard';
 import { authApi } from '../lib/api';
 import { setToken } from '../lib/auth';
 import { clearTyped } from '../lib/unsaved';
@@ -17,12 +18,13 @@ import { useSnackbar } from '../components/ui/Snackbar';
 // counts in every company they are in.
 function SignInCard({ email }) {
   const [open, setOpen] = useState(null);          // 'password' | 'email'
-  const [f, setF] = useState({ current: '', next: '', again: '', email: '' });
+  const [f, setF] = useState({ current: '', next: '', again: '', email: '', code: '' });
+  const [sent, setSent] = useState(null);          // changing the email in several companies: a texted code
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState('');
   const set = k => e => setF(p => ({ ...p, [k]: e.target.value }));
-  const show = what => { setOpen(what); setError(''); setDone(''); setF({ current: '', next: '', again: '', email: '' }); };
+  const show = what => { setOpen(what); setError(''); setDone(''); setSent(null); setF({ current: '', next: '', again: '', email: '', code: '' }); };
 
   async function submit(e) {
     e.preventDefault();
@@ -37,7 +39,9 @@ function SignInCard({ email }) {
         if (token) setToken(token);
         setDone('Your password was changed. Use it the next time you sign in.');
       } else {
-        setDone((await authApi.changeEmail(f.email.trim(), f.current)).data.message);
+        const r = (await authApi.changeEmail(f.email.trim(), f.current, sent ? f.code : undefined)).data;
+        if (r.need_code) { setSent(r); return; }
+        setDone(r.message);
       }
       clearTyped();
       setOpen(null);
@@ -58,14 +62,17 @@ function SignInCard({ email }) {
       <Modal isOpen={!!open} onClose={() => setOpen(null)} title={open === 'email' ? 'Change email' : 'Change password'}>
         <form onSubmit={submit} className="space-y-3">
           {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-          {open === 'email' && <Input label="New email" type="email" value={f.email} onChange={set('email')} autoComplete="email" required />}
+          {open === 'email' && <Input label="New email" type="email" value={f.email} onChange={set('email')} autoComplete="email" disabled={!!sent} required />}
           <Input label="Current password" type="password" value={f.current} onChange={set('current')} autoComplete="current-password" required />
           {open === 'password' && <Input label="New password" type="password" value={f.next} onChange={set('next')} autoComplete="new-password" required />}
           {open === 'password' && <Input label="New password again" type="password" value={f.again} onChange={set('again')} autoComplete="new-password" required />}
+          {sent && <p className="text-sm text-muted">To protect your companies we texted a code to {sent.hint}.</p>}
+          {sent?.test_code && <p className="text-sm text-ink">Test site: no text is sent. The code is {sent.test_code}.</p>}
+          {sent && <Input label="Code" inputMode="numeric" autoComplete="one-time-code" value={f.code} onChange={set('code')} required />}
           {open === 'email' && <p className="text-xs text-muted">We send a link to the new address. Your email changes when you open it.</p>}
           <div className="flex gap-2 justify-end pt-1">
             <Button type="button" variant="outlined" onClick={() => setOpen(null)}>Cancel</Button>
-            <Button type="submit" loading={busy} disabled={busy}>{open === 'email' ? 'Send link' : 'Change password'}</Button>
+            <Button type="submit" loading={busy} disabled={busy}>{open === 'email' ? (sent ? 'Confirm' : 'Send link') : 'Change password'}</Button>
           </div>
         </form>
       </Modal>
@@ -127,6 +134,7 @@ export default function Account() {
         </div>
       </Card>
       <SignInCard email={me?.email || user?.email} />
+      <ProtectionCard />
       <Card>
         <div className="flex items-center justify-between gap-2 mb-2">
           <p className="text-xs text-muted uppercase font-medium">Team membership</p>

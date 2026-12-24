@@ -7,6 +7,7 @@ import { allowLeaving } from './unsaved'
 const API = (import.meta.env.VITE_API_URL || 'http://localhost:3000') + '/api'
 const COMPANIES = 'up_companies'
 const NOTICE = 'up_switched'
+const LOCKED = 'up_more_locked'      // '1' = other companies wait for the phone code (never which)
 
 // The person-in-a-company this browser tab is showing. Tabs share the saved pass, so when another tab
 // switches company this tab must not send its page's requests with the other company's pass.
@@ -19,11 +20,15 @@ export function getCompanies() {
 export const setCompanies = (list) => localStorage.setItem(COMPANIES, JSON.stringify(list || []))
 
 /** Keep a sign-in / switch answer. Returns the user with the resolved permissions on it. */
-export function saveSession({ token, refresh_token, user, company, companies, permissions_resolved, toggles_resolved }) {
+export const getMoreLocked = () => localStorage.getItem(LOCKED) === '1'
+export const setMoreLocked = (v) => (v ? localStorage.setItem(LOCKED, '1') : localStorage.removeItem(LOCKED))
+
+export function saveSession({ token, refresh_token, user, company, companies, more_locked, permissions_resolved, toggles_resolved }) {
   const u = { ...user, permissions_resolved, toggles_resolved }
   setStoredUser(u)
   setStoredCompany(company)
   setCompanies(companies || [])
+  setMoreLocked(more_locked)
   if (refresh_token) localStorage.setItem('up_refresh_token', refresh_token)
   tabUserId = user.id
   setToken(token)               // last: other tabs listen for this one
@@ -31,7 +36,7 @@ export function saveSession({ token, refresh_token, user, company, companies, pe
 }
 
 export function clearSession() {
-  ['up_token', 'up_refresh_token', 'up_user', 'up_company', COMPANIES].forEach(k => localStorage.removeItem(k))
+  ['up_token', 'up_refresh_token', 'up_user', 'up_company', COMPANIES, LOCKED].forEach(k => localStorage.removeItem(k))
   tabUserId = null
 }
 
@@ -63,6 +68,13 @@ export async function switchCompany(companyId, to) {
 /** Another tab switched away while this page has typed work: take the sign-in back, page untouched. */
 export async function takeBack(companyId) {
   saveSession(await post('/auth/switch', { company_id: companyId }, getToken()))
+}
+
+/** The "confirm it is you" step. pending = the paper from a sign-in where no company is open yet. */
+export async function confirmCall(path, body = {}, pending = null) {
+  if (pending) return post('/auth/confirm' + path, { ...body, pending })
+  const { default: api } = await import('./api')
+  return (await api.post('/auth/confirm' + path, body)).data
 }
 
 /** A pass for another company without opening it (kept photos go up to the company they are from). */

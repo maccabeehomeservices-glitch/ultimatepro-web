@@ -4,8 +4,9 @@ import { useState } from 'react'
 import { Check, ChevronsUpDown } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth'
 import { hasUnsaved } from '../lib/unsaved'
-import { switchCompany } from '../lib/session'
+import { openApp, saveSession, switchCompany } from '../lib/session'
 import CompanyLogo from './CompanyLogo'
+import ConfirmPerson from './ConfirmPerson'
 import { Button, Modal } from './ui'
 
 export function CompanyList({ companies, currentId, busyId, onPick }) {
@@ -38,13 +39,14 @@ export function UnsavedAsk({ text, action, onStay, onGo }) {
 }
 
 export default function CompanySwitcher({ size = 28, className = '', nameClass = 'font-semibold text-ink', iconOnly = false }) {
-  const { company, companies } = useAuth()
+  const { company, companies, moreLocked } = useAuth()
+  const [confirm, setConfirm] = useState(false)
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(null)
   const [ask, setAsk] = useState(null)
   const [error, setError] = useState('')
   if (!company) return null
-  const several = companies.length > 1
+  const several = companies.length > 1 || moreLocked
 
   async function go(c) {
     setAsk(null); setBusy(c.id); setError('')
@@ -73,6 +75,10 @@ export default function CompanySwitcher({ size = 28, className = '', nameClass =
       <Modal isOpen={open} onClose={() => setOpen(false)} title="Your companies">
         {error && <p role="alert" className="mb-3 text-sm text-red-600">{error}</p>}
         <CompanyList companies={companies} currentId={company.id} busyId={busy} onPick={pick} />
+        {moreLocked && <Button variant="outlined" className="w-full mt-3" onClick={() => { setOpen(false); setConfirm(true) }}>Open another company</Button>}
+      </Modal>
+      <Modal isOpen={confirm} onClose={() => setConfirm(false)} title="Confirm it is you">
+        {confirm && <ConfirmPerson onOpened={(s) => { saveSession(s); openApp(s.company, window.location.pathname) }} />}
       </Modal>
       {ask && <UnsavedAsk text={`What you typed here is not saved. Switch to ${ask.name} and lose it?`} action="Switch" onStay={() => setAsk(null)} onGo={() => go(ask)} />}
     </>

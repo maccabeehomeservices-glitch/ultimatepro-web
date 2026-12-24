@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useEffect } from 'react';
 import api from '../lib/api';
 import { getToken, getStoredUser, setStoredUser, getStoredCompany, setStoredCompany } from '../lib/auth';
-import { clearSession, getCompanies, saveSession, setCompanies as storeCompanies, tokenIsForThisTab } from '../lib/session';
+import { clearSession, getCompanies, getMoreLocked, saveSession, setMoreLocked as storeMoreLocked, setCompanies as storeCompanies, tokenIsForThisTab } from '../lib/session';
 
 export const AuthContext = createContext(null);
 
@@ -13,6 +13,8 @@ export function AuthProvider({ children }) {
   const [company, setCompany] = useState(() => getStoredCompany());
   // Companies this person accepted (one login, several companies). One company = no picker anywhere.
   const [companies, setCompanies] = useState(() => getCompanies());
+  // After a password reset: other companies wait for the phone code.
+  const [moreLocked, setMoreLocked] = useState(() => getMoreLocked());
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -36,7 +38,7 @@ export function AuthProvider({ children }) {
     const refreshMe = async () => {
       try {
         const res = await api.get('/auth/me');
-        const { user: u, company: c, companies: list, permissions_resolved, toggles_resolved } = res.data;
+        const { user: u, company: c, companies: list, more_locked, permissions_resolved, toggles_resolved } = res.data;
         if (!tokenIsForThisTab()) return;       // another tab switched company meanwhile
         const up = { ...u, permissions_resolved, toggles_resolved };
         setUser(up);
@@ -45,6 +47,8 @@ export function AuthProvider({ children }) {
         setStoredCompany(c);
         setCompanies(list || []);
         storeCompanies(list || []);
+        setMoreLocked(!!more_locked);
+        storeMoreLocked(more_locked);
       } catch (err) {
         // A 401 here has ALREADY been through the interceptor's refresh-and-retry,
         // so reaching this branch with a 401 means the session is truly dead and
@@ -85,13 +89,16 @@ export function AuthProvider({ children }) {
   }, []);
 
   async function login(email, password) {
-    const res = await api.post('/auth/login', { email, password });
+    return accept((await api.post('/auth/login', { email, password })).data);
+  }
+  // A sign-in answer: from the password, or from the "confirm it is you" step.
+  function accept(data) {
     // Carry the resolved permission levels immediately at login (no reload needed).
-    const up = saveSession(res.data);
-    setUser(up);
-    setCompany(res.data.company);
-    setCompanies(res.data.companies || []);
-    return res.data;
+    setUser(saveSession(data));
+    setCompany(data.company);
+    setCompanies(data.companies || []);
+    setMoreLocked(!!data.more_locked);
+    return data;
   }
 
   // can(section, level): true if the user's resolved level for `section` meets or
@@ -145,7 +152,7 @@ export function AuthProvider({ children }) {
   const isAuthenticated = !!user && !!getToken();
 
   return (
-    <AuthContext.Provider value={{ user, company, companies, loading, login, logout, isAuthenticated, can, canDo, canPartners, seesAllJobs, canChangeTax }}>
+    <AuthContext.Provider value={{ user, company, companies, moreLocked, loading, login, accept, logout, isAuthenticated, can, canDo, canPartners, seesAllJobs, canChangeTax }}>
       {children}
     </AuthContext.Provider>
   );

@@ -13,7 +13,7 @@ import { Loader2 } from 'lucide-react';
 //    danger red #DC2626 · success green #16A34A · warning amber #D97706. (Same rule on
 //    android AppButton via labelColor.)
 const PEARL_SHELL =
-  'inline-flex items-center justify-center gap-2 min-h-[44px] px-4 text-[15px] font-medium ' +
+  'inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-1.5 text-[15px] font-medium ' +
   'rounded-[11px] bg-pearl border-[2.5px] border-pearl-blue ' +
   '[box-shadow:inset_0_0_0_2.5px_var(--color-pearl-brass-border)] transition-colors ' +
   'focus:outline-none focus:ring-2 focus:ring-pearl-blue focus:ring-offset-1 ' +

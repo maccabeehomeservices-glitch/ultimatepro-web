@@ -158,7 +158,7 @@
 
 <script>
 const SECTIONS=[
- {idx:"00",title:"One login, several companies",items:["one-login","company-picker","reset-link","own-password"]},
+ {idx:"00",title:"One login, several companies",items:["one-login","company-picker","reset-link","own-password","confirm-person","sign-in-protection","confirm-them"]},
  {idx:"01",title:"List",items:["list"]},
  {idx:"02",title:"Manage Users",items:["create","edit","permissions-grid","qa45-tech-pay","delete","reactivate"]},
  {idx:"03",title:"Nav",items:["back"]},
@@ -172,6 +172,12 @@ const A={
  d:{purpose:"Help a team member who forgot the password.",actors:["owner","admin"],vis:"Edit, people who already signed in",chain:[["POST","/users/:id/reset-link"]],parity:"MATCH. A company sets a password only when it creates a brand-new login; the email is read-only on Edit. Added 2026-12-24 (staging)."}},
 "own-password":{label:"Change my password / email",status:"ok",route:"PUT /auth/change-password, PUT /auth/email",fires:"logins",result:"changed; email after opening the link",caveat:"only the person",
  d:{purpose:"The person's own sign-in.",actors:["everyone"],vis:"My Account",chain:[["PUT","/auth/change-password"],["PUT","/auth/email"]],parity:"MATCH. Other signed-in devices keep only their open company after a password change. Added 2026-12-24 (staging)."}},
+"confirm-person":{label:"Confirm it is you (after a password reset)",status:"ok",route:"POST /auth/confirm, /confirm/code, /confirm/ask, /confirm/session",fires:"login_codes, login_sessions (0090)",result:"the locked companies open on this device",caveat:"only people in 2+ companies",
+ d:{purpose:"A company that owns the mailbox cannot reach the person's other companies.",actors:["people in 2+ companies"],vis:"sign-in page; Open another company in the company list",chain:[["POST","/auth/confirm/code"],["POST","/auth/confirm"]],parity:"MATCH. Texted code, backup code, or a number typed on another device or by a company. A company's reset link opens only that company; Forgot password opens none until the code. Staging: no text, code 123456. Production needs UltimatePro's own number. Added 2026-12-24 (staging)."}},
+"sign-in-protection":{label:"Sign-in protection (own cell, backup codes, approve a device)",status:"ok",route:"GET /auth/protection, PUT /auth/phone, POST /auth/backup-codes, POST /auth/confirm/approve",fires:"login_phones, login_backup_codes",result:"saved",caveat:"a new number counts only for the companies open on this device",
+ d:{purpose:"The person's own number and ways back in.",actors:["people in 2+ companies"],vis:"My Account",chain:[["GET","/auth/protection"],["PUT","/auth/phone"],["POST","/auth/backup-codes"]],parity:"MATCH. No company sees or changes the number. Password, email and number changes are texted to it. Not shown with one company. Added 2026-12-24 (staging)."}},
+"confirm-them":{label:"Confirm it is them",status:"ok",route:"POST /users/:id/confirm-person",fires:"opens this company for the waiting sign-in",result:"their device opens by itself",caveat:"opens only the company that confirms",
+ d:{purpose:"Help a team member who lost the phone.",actors:["people who manage the team"],vis:"Edit, every member who signed in",chain:[["POST","/users/:id/confirm-person"]],parity:"MATCH. Shown for everybody, so it does not tell who works elsewhere. Added 2026-12-24 (staging)."}},
 "list":{label:"List users",status:"ok",route:"GET /users",fires:"SELECT users",result:"user cards",caveat:"fixed Tier 2.1",
  d:{purpose:"Show all team members with role badges.",actors:["owner","admin"],vis:"on open",chain:[["GET","/users"]],parity:"MATCH (FIXED Tier 2.1, re-checked 2026-12-04): web now renders first_name/last_name, avatar from first_name[0] and an Inactive badge (UserManagement.jsx:210-216). Old note kept for history: DIVERGENT, Android renders '${first_name} ${last_name}', email, phone, role badge + an Inactive badge for deactivated users. Web reads u.name / u.name?.[0] but the API returns first_name/last_name and NO name field → blank names, avatar '?'; web also doesn't distinguish inactive users. Endpoint itself is fine."}},
 "create":{label:"Add / invite user",status:"ok",route:"POST /users",fires:"validate + INSERT",result:"user created",caveat:"fixed Tier 2.1",

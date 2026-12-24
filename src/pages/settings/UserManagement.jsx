@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import api, { usersApi } from '../../lib/api'
 import { useNavigate } from 'react-router-dom'
 import Modal from '../../components/ui/Modal'
-import { Button, Badge, Toggle } from '../../components/ui'
+import { Button, Badge, Input, Toggle } from '../../components/ui'
 import { useAuth } from '../../hooks/useAuth'
 import PermissionPackage, { resolvePackage, diffPackage } from '../../components/PermissionPackage'
 import { PayFields, payFormFrom, payPayload } from '../../components/TechPaySettingsModal'
@@ -189,6 +189,19 @@ export default function UserManagement() {
       if (r.data?.sent) setSnack({ msg: `Reset link sent to ${u.email}`, type: 'success' })
       else setFormError('The email could not be sent. Please try again.')
     } catch (err) { setFormError(err.response?.data?.error || 'Could not send the link') }
+  }
+
+  // Locked out after a password reset, without their phone: they read the number from their screen.
+  const [confirmThem, setConfirmThem] = useState(null)      // { u, number, error, busy }
+  async function sendConfirm(e) {
+    e.preventDefault()
+    const { u, number } = confirmThem
+    setConfirmThem(c => ({ ...c, busy: true, error: '' }))
+    try {
+      await api.post(`/users/${u.id}/confirm-person`, { number })
+      setConfirmThem(null)
+      setSnack({ msg: 'Confirmed. Your company opens on their device by itself.', type: 'success' })
+    } catch (err) { setConfirmThem(c => c && ({ ...c, busy: false, error: err.response?.data?.error || 'Could not confirm' })) }
   }
 
   async function deleteRole(cr) {
@@ -408,7 +421,10 @@ export default function UserManagement() {
                     <p className="text-base text-ink break-words">{editingUser.email}</p>
                     <p className="text-xs text-muted mt-0.5">Their own sign-in. Only they can change their email and password, in My Account.</p>
                     {me?.id !== editingUser.id && !editingUser.invite_pending && editingUser.is_active !== false && canDo('invite_team') && (
-                      <Button variant="outlined" className="mt-2" onClick={() => sendResetLink(editingUser)}>Send password reset link</Button>
+                      <div className="flex gap-2 flex-wrap mt-2">
+                        <Button variant="outlined" onClick={() => sendResetLink(editingUser)}>Send password reset link</Button>
+                        <Button variant="outlined" onClick={() => setConfirmThem({ u: editingUser, number: '' })}>Confirm it is them</Button>
+                      </div>
                     )}
                   </>
                 ) : <input type="email" className="w-full border border-hairline rounded-xl px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-blue"
@@ -535,6 +551,20 @@ export default function UserManagement() {
             </Button>
           </div>
         </div>
+      </Modal>
+
+      <Modal isOpen={!!confirmThem} onClose={() => setConfirmThem(null)} title="Confirm it is them">
+        {confirmThem && (
+          <form onSubmit={sendConfirm} className="space-y-3">
+            <p className="text-sm text-ink">For someone who reset their password and has no phone for the code. Speak with {confirmThem.u.first_name} yourself, in person or on a number you know, and ask for the number on their screen. It opens only your company for them.</p>
+            {confirmThem.error && <p role="alert" className="text-sm text-red-600">{confirmThem.error}</p>}
+            <Input label="Number on their screen" inputMode="numeric" value={confirmThem.number} onChange={e => setConfirmThem(c => ({ ...c, number: e.target.value }))} required />
+            <div className="flex gap-2 justify-end">
+              <Button type="button" variant="outlined" onClick={() => setConfirmThem(null)}>Cancel</Button>
+              <Button type="submit" loading={confirmThem.busy} disabled={confirmThem.busy}>Yes, it is them</Button>
+            </div>
+          </form>
+        )}
       </Modal>
 
       {/* Delete Confirmation */}

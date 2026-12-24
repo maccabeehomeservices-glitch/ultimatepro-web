@@ -149,3 +149,4 @@
 - **Android:** several alerts fold per company; tapping the folded line opens that company. Offers are not folded, so their buttons stay visible.
 - Signing out stops the alerts on that device and clears the ones still showing, so the next person does not see them.
 - **Text replies:** "yes" or "ACCEPT 1234" counts only for the company whose number was texted.
+- **After a password reset** a device gets alerts only from the companies that are open on it; the others start again after the phone code (`team-members.confirm-person`).
