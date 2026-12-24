@@ -577,6 +577,24 @@ export default function Reports() {
                       ))}
                     </div>
                   )}
+                  {/* David 2026-12-23: jobs the sending company took back. Money the partner had
+                      already collected is owed between the two (not in the balance below). Same list on Android. */}
+                  {(partnerReport.taken_back || []).length > 0 && (
+                    <div className="mb-3 rounded-lg border border-hairline p-2" data-testid="partner-taken-back">
+                      <p className="text-xs font-semibold text-ink mb-1">Taken back (not in the balance below)</p>
+                      {partnerReport.taken_back.map(t => {
+                        const o = Number(t.owed || 0)
+                        return (
+                          <p key={t.id} className="text-xs text-muted">{t.job_number}{t.title ? ` · ${t.title}` : ''} · taken back by {t.taken_by === 'you' ? 'you' : 'your partner'} · {o > 0 ? `they owe you ${formatCurrency(o)}` : o < 0 ? `you owe them ${formatCurrency(-o)}` : 'nothing owed'}</p>
+                        )
+                      })}
+                      {Number(partnerReport.taken_back_owed || 0) !== 0 && (
+                        <p className="text-xs font-semibold text-ink mt-1" data-testid="partner-taken-back-total">
+                          {Number(partnerReport.taken_back_owed) > 0 ? `They owe you ${formatCurrency(Number(partnerReport.taken_back_owed))} for jobs taken back` : `You owe them ${formatCurrency(-Number(partnerReport.taken_back_owed))} for jobs taken back`}
+                        </p>
+                      )}
+                    </div>
+                  )}
                   {/* Net balance headline — mirrors the settlement PDF */}
                   <div className={`rounded-xl px-4 py-3 mb-3 ${net < 0 ? 'bg-red-50 border border-red-200' : net > 0 ? 'bg-green-50 border border-green-200' : 'bg-gray-50 border border-gray-200'}`}>
                     <p className="text-xs uppercase font-medium text-muted">{net < 0 ? 'You Owe Them' : net > 0 ? 'They Owe You' : 'Settled'}</p>

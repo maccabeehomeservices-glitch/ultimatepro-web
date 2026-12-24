@@ -267,3 +267,6 @@
 ## 2026-12-23 David: closed-job pay fix (staging only)
 - Every money report counts a closed job on its **close date** (jobs.closed_on): earnings rows, tech / roster / source / partner pages, PDFs, CSV, pay link, Mark Paid by date range. Refunds still count on the refund day. Calendar and Jobs schedule views keep the scheduled date.
 - Partner report: jobs by `COALESCE(close date, approval day)`. New `taken_back` list and `taken_back_owed` (+ = the partner owes you): jobs the sending company took back, with money the partner had collected.
+
+## 2026-12-23: partner report "Taken back" list (web + Android)
+- `GET /reports/partner/:connectionId` already returned `taken_back[]` and `taken_back_owed` (jobs the sending company took back; + = the partner owes you, - = you owe the partner). Neither app showed them. Now both list them under the waiting jobs: "JOB-x · title · taken back by you|your partner · they owe you $X | you owe them $X | nothing owed", plus a total line "They owe you $X for jobs taken back". Not added into the net balance headline. Web testids `partner-taken-back`, `partner-taken-back-total`; Android testTags the same.
