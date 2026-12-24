@@ -321,7 +321,7 @@ export default function Jobs() {
 
       {/* Custom date dialog */}
       {showCustomDialog && (
-        <div className="fixed inset-0 z-30 flex items-end md:items-center justify-center bg-black/40" onClick={() => setShowCustomDialog(false)}>
+        <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/40" onClick={() => setShowCustomDialog(false)}>
           <div className="bg-card rounded-t-2xl md:rounded-2xl shadow-lg w-full md:max-w-md p-5" onClick={e => e.stopPropagation()}>
             <h2 className="text-lg font-bold text-ink mb-4">Custom Date Range</h2>
             <div className="space-y-3">
@@ -357,7 +357,7 @@ export default function Jobs() {
 
       {/* Status + Tech filter dialog */}
       {showFilterDialog && (
-        <div className="fixed inset-0 z-30 flex items-end md:items-center justify-center bg-black/40" onClick={() => setShowFilterDialog(false)}>
+        <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/40" onClick={() => setShowFilterDialog(false)}>
           <div className="bg-card rounded-t-2xl md:rounded-2xl shadow-lg w-full md:max-w-md p-5 max-h-[85vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
             <h2 className="text-lg font-bold text-ink mb-4">Filters</h2>
 

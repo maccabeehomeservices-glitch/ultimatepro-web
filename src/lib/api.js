@@ -259,6 +259,7 @@ export const jobsApi = {
       scheduled_start: data.scheduled_start,
       scheduled_local: data.scheduled_local,
       scheduled_end_local: data.scheduled_end_local, // QA#39: arrival-window end (Android sends it)
+      follow_up_local: data.follow_up_local,         // David 2026-12-24: follow-up date; '' removes it
       scheduled_end: data.scheduled_end,
       lat: data.lat,
       lng: data.lng,

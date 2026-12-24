@@ -172,7 +172,7 @@
 const SECTIONS=[
  {idx:"01",title:"Top Bar",items:["back","dispatch","arrived","edit","delete","status"]},
  {idx:"02",title:"Banners & Badges",items:["banner-received","banner-sent-confirm","badge-source","banner-membership","banner-completion","banner-earnings-review"]},
- {idx:"03",title:"Reminder & Scheduled",items:["reminder-method","qa1-double-reminder","qa2-reminder-utc","scheduled-display"]},
+ {idx:"03",title:"Reminder & Scheduled",items:["reminder-method","qa1-double-reminder","qa2-reminder-utc","scheduled-display","follow-up","status-follow-up"]},
  {idx:"04",title:"Source / Type / Assigned",items:["source-type-assigned"]},
  {idx:"05",title:"Customer & Linked Job",items:["customer-card","linked-job"]},
  {idx:"06",title:"Job Site & Line Items",items:["navigate-site","line-items-card"]},
@@ -213,6 +213,10 @@ const A={
 
 "reminder-method":{label:"Reminder method",status:"ok",route:"PATCH /reminder-method",fires:"save method",result:"reminder set; None also stops the review request",caveat:"QA#1 fixed in code 2026-12-04 (not yet deployed), not tested: needs deploy · QA#2 fixed in code 2026-12-04 (not yet deployed), not tested: needs deploy",
  d:{purpose:"Choose how the appointment reminder is sent. None also stops the review request (text and email) after the job is completed.",actors:["owner", "office"],vis:"Both apps: until the job is completed, cancelled or deleted (2026-12-24).",chain:[["PATCH", "/jobs/:id/reminder-method"]],parity:"Save works on both (Phase 2 fix holds: web sends {reminder_method: value || 'default'}, JobDetail.jsx:536). QA#103 closed 2026-12-24: same visibility on both apps. UPDATE 2026-12-04: QA#1 fixed in code 2026-12-04 (not yet deployed): joby.js skips negative-delay rules at the trigger, so only the cron sends the reminder; not tested: needs deploy. QA#2 fixed in code 2026-12-04 (not yet deployed): cron formats the reminder time in the job time zone, with a zone label; not tested: needs deploy."}},
+"follow-up":{label:"Follow-up date",status:"ok",route:"PUT /jobs/:id {follow_up_local}",fires:"tech reminder",result:"date shown under Scheduled",
+ d:{purpose:"Set a date and time to follow up. Replaces the Tags line (David 2026-12-24). Change and Remove once saved.",actors:["owner","office","tech-user"],vis:"open jobs; a closed job only shows a saved date with Remove",chain:[["PUT","/jobs/:id"],["CRON","utils/tech-reminders.js"]],parity:"MATCH. Technician only, never the customer. Company reminder time and each tech's own channels; Off = at the follow-up time. Does not change the status. Staging only."}},
+"status-follow-up":{label:"Status: Follow-up",status:"ok",route:"POST /jobs/:id/status {follow_up}",fires:"status change",result:"job stays open",
+ d:{purpose:"Move a job to Follow-up by hand.",actors:["owner","office","tech-user"],vis:"status list, job filter, badge, map",chain:[["POST","/jobs/:id/status"]],parity:"MATCH. Not in revenue or pay, no review message, no closing notice. Refused on a job already closed with its pay counted. Staging only."}},
 "scheduled-display":{label:"Scheduled date/time",status:"ok",route:"display",fires:", ",result:"shows schedule",
  d:{purpose:"Show when the job is scheduled.",actors:["owner","office","tech-user"],vis:"always (display only)",chain:[],parity:"MATCH"}},
 

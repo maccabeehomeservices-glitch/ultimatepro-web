@@ -818,3 +818,13 @@ Each action carries: label · section · actors · purpose · visibility · prec
 
 ## 2026-12-24: Take back result message (Android)
 - The result of **Take back** ("Job taken back" / "Sent to your partner to approve") and of the partner's **Approve take back** ("Job given back") now shows as a pop-up on Android. It used to show only inside the partner closing card, which disappears when the job comes back, so it was never seen. Web already showed it in the snackbar. Checked on staging, both apps (web e2e take-back-1223, Android Maestro).
+
+## 2026-12-24: follow-ups (David), staging only
+- **Tags line removed** from Job details, both apps. Saved tags are kept in the data; the server still has its tag filter, and no app uses it.
+- **Follow-up** sits in its place under Scheduled. With no date it is a button (`followup-add`). It opens a card with Date, Time (the 15-minute list) and "We remind the technician, not the customer." Saved, it shows like Scheduled ("Mon Dec 28, 10:15 AM") with **Change** and **Remove**. On a closed job only Remove is left, and with no date nothing shows.
+- **route_chain:** `PUT /jobs/:id {follow_up_local:"YYYY-MM-DDTHH:mm"}` in the job's time zone; `""` removes it. 400 for a time that has passed, 409 on a completed, cancelled or deleted job. Logged in History. Setting a date never changes the status. A roster tech on a job link cannot set it.
+- **Reminder:** the assigned technician only, headline "Follow-up: Job N", at the company's reminder time before the follow-up, through each tech's own channels, roster techs too. Reminder Off = at the follow-up time itself. Once per time and technician; a new time or a new technician gets a new one. Checked every 5 minutes; more than 1 hour late is not sent. None on a completed, cancelled or deleted job. See `utils/tech-reminders.js`.
+- **Status "Follow-up"** (`follow_up`, purple) in the status list, moved by hand. The job stays open: no revenue, no pay, no review message, no closing notice. A job already closed with its pay counted is refused: "This job is already closed, with its pay counted. It cannot move to Follow-up."
+- **Unchanged rules that touch it:** collecting an estimate deposit still moves the job to Holding; customer and appointment reminders go only to Scheduled jobs.
+- Android: the Update Status sheet opens fully, so every status shows without dragging.
+- Tests: backend follow_up_1224, web e2e follow-up-1224.spec.js, Android .maestro/follow_up.yaml.

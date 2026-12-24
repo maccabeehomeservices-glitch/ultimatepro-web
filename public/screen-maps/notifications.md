@@ -150,3 +150,6 @@
 - Signing out stops the alerts on that device and clears the ones still showing, so the next person does not see them.
 - **Text replies:** "yes" or "ACCEPT 1234" counts only for the company whose number was texted.
 - **After a password reset** a device gets alerts only from the companies that are open on it; the others start again after the phone code (`team-members.confirm-person`).
+
+## 2026-12-24: follow-up reminder (David), staging only
+- Same alert type and channels as the upcoming job reminder (`job_reminder`), headline "Follow-up: Job N". Uses the company's "Remind the tech" time; when that is Off it goes out at the follow-up time itself. Technician only, never the customer. Details: job-detail.md, 2026-12-24.

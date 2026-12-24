@@ -22,6 +22,7 @@ export default function FollowUpLine({ job, onSave }) {
     setV(at ? { date: formatInJobZone(at, job, 'yyyy-MM-dd'), time: formatInJobZone(at, job, 'HH:mm') } : { date: '', time: '' });
     setErr(''); setCard(true);
   };
+  const pick = (part) => { setV(p => ({ ...p, ...part })); setErr(''); };
   const run = async (local) => {
     setBusy(true); setErr('');
     try { await onSave({ follow_up_local: local }); setCard(false); }
@@ -52,11 +53,11 @@ export default function FollowUpLine({ job, onSave }) {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-sm font-medium text-ink mb-1">Date</label>
-              <DateField value={v.date} aria-label="Follow-up date" onChange={e => setV(p => ({ ...p, date: e.target.value }))} className={FIELD} />
+              <DateField value={v.date} aria-label="Follow-up date" onChange={e => pick({ date: e.target.value })} className={FIELD} />
             </div>
             <div>
               <label className="block text-sm font-medium text-ink mb-1">Time</label>
-              <TimeField value={v.time} testId="followup-time" aria-label="Follow-up time" onChange={e => setV(p => ({ ...p, time: e.target.value }))} className={FIELD} />
+              <TimeField value={v.time} testId="followup-time" aria-label="Follow-up time" onChange={e => pick({ time: e.target.value })} className={FIELD} />
             </div>
           </div>
           <p className="text-xs text-muted">We remind the technician, not the customer.</p>

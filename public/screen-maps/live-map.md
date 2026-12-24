@@ -19,7 +19,7 @@
 | `last_verified` | 2026-12-04 · re-verified vs staging code (QA pass). Added QA#115 (OPEN). Corrected: `GET /gps/live` now returns every active technician (null coords when offline), not only those who pinged in 5 min. Prior: 2026-05-31 · Stage-1 read-only audit · commit: 6147cd1 |
 
 ### load_sequence
-Both surfaces load two feeds: **jobs** `GET /jobs?status=scheduled,en_route,in_progress,unscheduled`  and **techs** `GET /gps/live` (a **bare array** of technicians who pinged within the last 5 min, role `technician`, `is_active`, each joined to their current `in_progress` job). **2026-12-23 (David: pins must match the job's address; same count on both):** both load `has_pin=true&limit=500` and draw each job at its stored pin; no lookups in the app. The server is the only one that sets a job pin (utils/job-geocode.js), from the address the job has now. The jobs count is the server's `total`. **Poll intervals differ: web reloads both feeds every 30 s; Android polls techs every 15 s and loads jobs once (re-loads on resume / manual refresh).**
+Both surfaces load two feeds: **jobs** `GET /jobs?status=scheduled,en_route,in_progress,unscheduled,follow_up`  and **techs** `GET /gps/live` (a **bare array** of technicians who pinged within the last 5 min, role `technician`, `is_active`, each joined to their current `in_progress` job). **2026-12-23 (David: pins must match the job's address; same count on both):** both load `has_pin=true&limit=500` and draw each job at its stored pin; no lookups in the app. The server is the only one that sets a job pin (utils/job-geocode.js), from the address the job has now. The jobs count is the server's `total`. **Poll intervals differ: web reloads both feeds every 30 s; Android polls techs every 15 s and loads jobs once (re-loads on resume / manual refresh).**
 
 ### entry_points
 - Web: Dashboard map tile / back button returns to `/dashboard`.
@@ -39,7 +39,7 @@ Both surfaces load two feeds: **jobs** `GET /jobs?status=scheduled,en_route,in_p
 - **visibility:** on open.
 - **precondition:** n/a
 - **confirm:** n/a
-- **route_chain:** `GET /jobs?status=scheduled,en_route,in_progress,unscheduled` (web `limit=200`; Android `page=1`, then filters `isActive`)
+- **route_chain:** `GET /jobs?status=scheduled,en_route,in_progress,unscheduled,follow_up` (web `limit=200`; Android `page=1`, then filters `isActive`)
 - **request_body:** n/a
 - **side_effects:** read only (stored pins; see `geocode-fallback`, removed 2026-12-23).
 - **end_state:** Colored circle pins; tap opens job detail.
@@ -183,3 +183,6 @@ Both surfaces load two feeds: **jobs** `GET /jobs?status=scheduled,en_route,in_p
 
 ## 2026-12-23 David: street-level pins (staging)
 - A pin placed on the job's street because the house was not found (`pin_approx`) shows "Approximate: on the street, not the house" in the web popup (`pin-approx`) and on the Android job card (`pin-approx`), and "Approximate" in the Android marker text. Directions keep using the written address.
+
+## 2026-12-24: Follow-up jobs on the map (David), staging only
+- The job feed also asks for `follow_up`. These pins are purple on both apps and count as active jobs.
