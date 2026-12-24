@@ -78,3 +78,34 @@ test('review request switch and the Ailot rule stay the same thing', async ({ br
     await ctx.close();
   }
 });
+
+// Needs a throwaway company with an open job that has no date: REVIEW_USER="email|password" BELL_JOB=<job id>
+test('job notifications: shown without a date, None is kept, gone once completed', async ({ browser, request }) => {
+  test.skip(!process.env.REVIEW_USER || !process.env.BELL_JOB, 'set REVIEW_USER and BELL_JOB');
+  const [email, password] = process.env.REVIEW_USER.split('|'), id = process.env.BELL_JOB;
+  const d = await (await request.post(`${API_BASE}/auth/login`, { data: { email, password } })).json();
+  const headers = { Authorization: `Bearer ${d.token}` };
+  const method = async () => { const j = await (await request.get(`${API_BASE}/jobs/${id}`, { headers })).json(); return (j.job || j).reminder_method; };
+  const ctx = await browser.newContext({ storageState: { cookies: [], origins: [{ origin: BASE_URL, localStorage: [
+    { name: 'up_token', value: d.token },
+    { name: 'up_user', value: JSON.stringify({ ...d.user, permissions_resolved: d.permissions_resolved }) },
+    { name: 'up_company', value: JSON.stringify(d.company) },
+  ] }] } });
+  const page = await ctx.newPage();
+  const shot = n => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/${n}.png` });
+  try {
+    await gotoApp(page, `/jobs/${id}`);
+    const bell = page.getByTestId('job-notifications');
+    await expect(bell).toBeVisible({ timeout: 20_000 });
+    await bell.locator('select').selectOption('none');
+    await expect(page.getByTestId('job-notifications-note')).toHaveText('No appointment reminder and no review request for this job.');
+    await expect.poll(method).toBe('none');
+    await page.reload();
+    await expect(bell.locator('select')).toHaveValue('none', { timeout: 20_000 });
+    await shot('web_bell');
+    await request.post(`${API_BASE}/jobs/${id}/complete`, { headers, data: {} });
+    await page.reload();
+    await expect(page.getByText('CTEST', { exact: false }).first()).toBeVisible({ timeout: 20_000 });
+    await expect(bell).toHaveCount(0);
+  } finally { await ctx.close(); }
+});
