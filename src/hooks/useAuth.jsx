@@ -131,6 +131,11 @@ export function AuthProvider({ children }) {
     } catch {
       // best effort
     }
+    // The next person on this device must not find these alerts, with customer names, waiting.
+    try {
+      const regs = await navigator.serviceWorker?.getRegistrations() || [];
+      for (const r of regs) (await r.getNotifications()).forEach(n => n.close());
+    } catch { /* no alerts on this browser */ }
     clearSession();
     setUser(null);
     setCompany(null);

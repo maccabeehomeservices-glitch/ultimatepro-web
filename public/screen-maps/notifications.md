@@ -147,5 +147,5 @@
 - Tapping opens the job **in the right company**, with "Switched to X". Unsaved work: asks first (Stay here / Open it). Signed out: after sign-in the job opens, in its company. No longer in that company: nothing of it opens.
 - **Job offer alert: Accept and Decline on the alert** (`POST /api/offer-answer/<token>`), without opening the app or switching company.
 - **Android:** several alerts fold per company; tapping the folded line opens that company. Offers are not folded, so their buttons stay visible.
-- Signing out stops the alerts on that device.
+- Signing out stops the alerts on that device and clears the ones still showing, so the next person does not see them.
 - **Text replies:** "yes" or "ACCEPT 1234" counts only for the company whose number was texted.
