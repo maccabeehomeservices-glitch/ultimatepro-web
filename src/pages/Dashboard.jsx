@@ -174,16 +174,16 @@ export default function Dashboard() {
 
   const { data: dashData, loading: dashLoading, refetch: refetchDash } = useGet('/reports/dashboard');
   const { data: jobsData, loading: jobsLoading, refetch: refetchJobs } = useGet(
-    '/jobs?status=scheduled,en_route,in_progress,unscheduled&page=1&limit=50'
+    '/jobs?status=scheduled,en_route,in_progress,unscheduled,follow_up&page=1&limit=50'
   );
   // David 2026-12-23: the map = active jobs with a pin (the server sets pins from the address);
   // its label is the server's count, the same number Android shows.
   const { data: mapData, refetch: refetchMap } = useGet(
-    '/jobs?status=scheduled,en_route,in_progress,unscheduled&has_pin=true&page=1&limit=500'
+    '/jobs?status=scheduled,en_route,in_progress,unscheduled,follow_up&has_pin=true&page=1&limit=500'
   );
   // David 2026-12-23: "N jobs need an address fix" under the map: active jobs with no pin.
   const { data: fixData, refetch: refetchFix } = useGet(
-    '/jobs?status=scheduled,en_route,in_progress,unscheduled&has_pin=false&page=1&limit=500'
+    '/jobs?status=scheduled,en_route,in_progress,unscheduled,follow_up&has_pin=false&page=1&limit=500'
   );
   const [showFix, setShowFix] = useState(false);
   const { data: gpsData, refetch: refetchGps } = useGet('/gps/live');

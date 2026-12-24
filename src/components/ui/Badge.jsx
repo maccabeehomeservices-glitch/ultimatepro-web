@@ -14,7 +14,7 @@ const extraColor = {
   partial: '#F97316', void: '#6B7280',
 };
 const JOB_STATUSES = new Set([
-  'unscheduled', 'scheduled', 'en_route', 'in_progress', 'holding',
+  'unscheduled', 'scheduled', 'en_route', 'in_progress', 'holding', 'follow_up',
   'completed', 'cancelled', 'deleted',
 ]);
 
@@ -23,7 +23,7 @@ export default function Badge({ status, label, variant, className = '' }) {
   const color = JOB_STATUSES.has(key)
     ? statusColor(key)
     : (extraColor[key] || '#7A7466');
-  const displayLabel = label || status || variant || '';
+  const displayLabel = key === 'follow_up' ? 'Follow-up' : label || status || variant || '';
 
   return (
     <span

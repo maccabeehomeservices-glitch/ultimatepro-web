@@ -117,6 +117,7 @@ export const STATUS_OPTIONS = [
   { id: 'en_route',    label: 'En Route' },
   { id: 'in_progress', label: 'In Progress' },
   { id: 'holding',     label: 'Holding' },
+  { id: 'follow_up',   label: 'Follow-up' },
   { id: 'completed',   label: 'Completed' },
   { id: 'cancelled',   label: 'Cancelled' },
   { id: 'deleted',     label: 'Deleted' },

@@ -131,12 +131,13 @@ export const statusColor = (status) => ({
   en_route:    '#F97316',
   in_progress: '#0EA5E9',
   holding:     '#D97706',
+  follow_up:   '#7C3AED',
   completed:   '#16A34A',
   cancelled:   '#DC2626',
   deleted:     '#9CA3AF',
 }[status] || '#6B7280');
 
-export const statusLabel = (status) =>
+export const statusLabel = (status) => status === 'follow_up' ? 'Follow-up' :
   (status || '').replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 
 export const formatMoney = (n) =>

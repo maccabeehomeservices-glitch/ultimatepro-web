@@ -52,7 +52,7 @@ export default function LiveMap() {
   async function fetchData() {
     try {
       const [jobsRes, gpsRes] = await Promise.all([
-        jobsApi.list({ status: 'scheduled,en_route,in_progress,unscheduled', has_pin: 'true', limit: 500 }),   // David 2026-12-23: jobs with a pin
+        jobsApi.list({ status: 'scheduled,en_route,in_progress,unscheduled,follow_up', has_pin: 'true', limit: 500 }),   // David 2026-12-23: jobs with a pin
         gpsApi.getLive().catch(() => ({ data: [] })),
       ]);
       const jobsList = jobsRes.data?.jobs || jobsRes.data || [];

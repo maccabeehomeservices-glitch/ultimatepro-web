@@ -22,6 +22,7 @@ import AutoSaveField from '../components/AutoSaveField';
 import ManualCloseModal from '../components/ManualCloseModal';
 import CloseDateField, { todayLocal } from '../components/CloseDateField';
 import ScheduleChangeModal from '../components/ScheduleChangeModal';
+import FollowUpLine from '../components/FollowUpLine';   // David 2026-12-24
 import QueuedPhotoTile from '../components/QueuedPhotoTile';   // David 2026-12-22
 import { addPhoto, subscribe as subscribePhotos } from '../lib/photoQueue';   // David 2026-12-22   // David 2026-12-18 (2)
 
@@ -32,6 +33,7 @@ const JOB_STATUSES = [
   { value: 'in_progress', label: 'In Progress'  },
   { value: 'completed',   label: 'Completed'    },
   { value: 'holding',     label: 'Holding'      },
+  { value: 'follow_up',   label: 'Follow-up'    },
   { value: 'cancelled',   label: 'Cancelled'    },
 ];
 
@@ -555,7 +557,7 @@ export default function JobDetail() {
       setStatusModal(false);
       refetch();
       showSnack('Status updated', 'success');
-    } catch { showSnack('Failed to update status', 'error'); }
+    } catch (err) { showSnack(err?.response?.data?.error || 'Failed to update status', 'error'); }
   }
 
   function handleCreateEstimate() {
@@ -1195,7 +1197,7 @@ export default function JobDetail() {
               </Card>
             )}
 
-            {/* David's 81a/e: job details in place (address, schedule, tags; Duration removed 2026-12-19, the arrival-window end keeps its gap on reschedule). On a completed job
+            {/* David's 81a/e: job details in place (address, schedule, follow-up; Duration removed 2026-12-19, the arrival-window end keeps its gap on reschedule). On a completed job
                 money, technician and job type stay locked until it is reopened. */}
             {can('jobs', 'edit_self') && !isPartnerReceiver && (
               <Card>
@@ -1219,8 +1221,7 @@ export default function JobDetail() {
                     </div>
                     <Button variant="ghost" size="sm" onClick={() => setSchedOpen(true)} data-testid="sched-change">Change</Button>
                   </div>
-                  <div className="col-span-2"><AutoSaveField label="Tags (comma separated)" value={(jobData.tags || []).join(', ')}
-                    onSave={v => jobsApi.update(id, { tags: v.split(',').map(t => t.trim()).filter(Boolean) }).then(refetch)} /></div>
+                  <FollowUpLine job={jobData} onSave={async (body) => { await jobsApi.update(id, body); refetch(); }} />
                 </div>
                 {jobData.money_saved?.at && (
                   <p className="text-xs text-muted mt-2">Money saved by {jobData.money_saved.by || 'someone'} at {formatInJobZone(jobData.money_saved.at, jobData, 'MMM d, h:mm a')}</p>

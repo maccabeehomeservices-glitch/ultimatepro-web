@@ -63,7 +63,7 @@ export default function Jobs() {
       if (selectedTypes.size > 0) params.type = [...selectedTypes].join(',');
       // All date chips use activity_from / activity_to.
       // Backend's activity_date CASE pivots per status:
-      //   - forward statuses (scheduled, en_route, in_progress, holding) → scheduled_start
+      //   - forward statuses (scheduled, en_route, in_progress, holding, follow_up) → scheduled_start
       //   - terminal statuses (completed, cancelled, deleted) → updated_at
       //   - else (unscheduled) → created_at
       // This means an unscheduled job created Apr 5 appears under "This Month",
@@ -518,7 +518,7 @@ function JobCard({ job, onClick }) {
             <span className="flex-1" />
             <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: accentColor }} />
             <span style={{ color: accentColor }} className="font-medium whitespace-nowrap">
-              {(job.status === 'holding' ? 'Holding' : job.status?.replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase())) || ''}
+              {(job.status === 'follow_up' ? 'Follow-up' : job.status?.replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase())) || ''}
             </span>
             {tech && <span className="text-muted truncate">· {tech}</span>}
           </div>
