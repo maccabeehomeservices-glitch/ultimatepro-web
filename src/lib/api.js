@@ -636,6 +636,13 @@ export const networkApi = {
 
 // ─── SETTINGS ─────────────────────────────────────────────────────────────────
 export const settingsApi = {
+  // The review request after a completed job: the same Ailot rule's switch.
+  getReviewRequest: () =>
+    api.get('/settings/review-request'),
+
+  setReviewRequest: (enabled) =>
+    api.put('/settings/review-request', { enabled }),
+
   getReviewPlatforms: () =>
     api.get('/settings/review-platforms'),
 

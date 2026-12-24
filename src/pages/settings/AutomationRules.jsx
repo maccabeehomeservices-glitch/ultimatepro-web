@@ -27,7 +27,7 @@ const LEGACY_TRIGGERS = {
   booking_received: 'Booking Received', job_status_changed: 'Job Status Changed',
 };
 const triggerLabel = (t) => (TRIGGERS.find(([k]) => k === t) || [])[1] || LEGACY_TRIGGERS[t] || t || '-';
-const PLACEHOLDERS = '{{customer_name}} {{job_number}} {{job_title}} {{job_address}} {{job_date}} {{job_time}} {{tech_name}} {{tech_phone}} {{company_name}} {{company_phone}} {{invoice_number}} {{payment_link}}';
+const PLACEHOLDERS = '{{customer_name}} {{customer_first_name}} {{job_number}} {{job_title}} {{job_address}} {{job_date}} {{job_time}} {{tech_name}} {{tech_phone}} {{company_name}} {{company_phone}} {{invoice_number}} {{payment_link}} {{review_link}} {{review_site}}';
 
 function delayText(min) {
   if (!min || min <= 0) return 'Immediately';
@@ -225,6 +225,7 @@ export default function AutomationRules() {
               className="w-full rounded-xl border border-hairline px-3 py-2 text-[16px] bg-card" />
           </div>
           <p className="text-xs text-muted break-words">You can use: {PLACEHOLDERS}</p>
+          <p className="text-xs text-muted">{'{{review_link}}'} is a button in emails and a plain link in texts. It comes from Settings, Review Platforms. With no link there, that line is left out.</p>
           <div className="flex items-center justify-between">
             <span className="text-sm text-ink">Active</span>
             <Toggle checked={form.active} onChange={() => set('active', !form.active)} />

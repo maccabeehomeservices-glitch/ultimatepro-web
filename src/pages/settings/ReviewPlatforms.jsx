@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { settingsApi } from '../../lib/api';
-import { Button } from '../../components/ui';
+import { Button, Toggle } from '../../components/ui';
 import { useAuth } from '../../hooks/useAuth';
 
 const PLATFORM_TEMPLATES = [
@@ -32,6 +32,8 @@ export default function ReviewPlatforms() {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(null);
   const [saving, setSaving] = useState(false);
   const [snack, setSnack] = useState(null);
+  const [ask, setAsk] = useState(null);   // { enabled, has_link, review_site }: the review request rule
+  const [askSaving, setAskSaving] = useState(false);
 
   useEffect(() => { load(); }, []);
   useEffect(() => {
@@ -44,10 +46,24 @@ export default function ReviewPlatforms() {
     try {
       const res = await settingsApi.getReviewPlatforms();
       setPlatforms(res.data || []);
+      setAsk((await settingsApi.getReviewRequest()).data);
     } catch {
       setSnack({ msg: 'Failed to load platforms', error: true });
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function toggleAsk() {
+    if (askSaving || !ask) return;
+    setAskSaving(true);
+    try {
+      const res = await settingsApi.setReviewRequest(!ask.enabled);
+      setAsk(res.data);
+    } catch (e) {
+      setSnack({ msg: e.response?.data?.error || 'Failed to update', error: true });
+    } finally {
+      setAskSaving(false);
     }
   }
 
@@ -142,6 +158,24 @@ export default function ReviewPlatforms() {
         </Button>
         )}
       </div>
+
+      {/* David 2026-12-24: the same rule as Settings, Ailot. One switch, one send. */}
+      {ask && (
+        <div className="bg-card rounded-2xl shadow-sm border border-hairline p-4 mb-6" data-testid="review-request">
+          <div className="flex items-center justify-between gap-3">
+            <span className="font-semibold text-ink">Ask for a review when a job is completed</span>
+            <Toggle checked={!!ask.enabled} onChange={toggleAsk} disabled={!can('team_settings','full')} />
+          </div>
+          <p className="text-sm text-muted mt-1" data-testid="review-request-note">
+            {!ask.enabled ? 'Off. Customers get no review request.'
+              : ask.has_link ? `Each customer is asked once per job, with your ${ask.review_site} link.`
+              : 'No review link yet, so the message goes out without the review line. Add a platform below.'}
+          </p>
+          <button onClick={() => navigate('/settings/automation')} className="text-sm text-blue font-semibold mt-1 min-h-[44px]">
+            Edit the message in Ailot
+          </button>
+        </div>
+      )}
 
       {/* Quick-add templates */}
       {availableTemplates.length > 0 && (
