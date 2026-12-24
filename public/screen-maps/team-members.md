@@ -259,16 +259,18 @@ Single source of truth: `backend/utils/permissions.js`. **9 sections** (`jobs, c
 - Closed on the way (older holes): a record in A could name a person, technician, customer, job, invoice, estimate, lead or lead source of B and then show its name; a payment recorded in A could land on B's invoice (`utils/own-refs.js`, `routes/payments.js`).
 - **Known:** a photo or file opens for anyone who has its exact link (public file storage), also after removal. Older behavior, not changed.
 
-## 2026-12-24: phone code protection for people in several companies (David: "build the phone code protection on staging, web and Android the same, including the three ways back in for a lost phone"), staging, both apps
+## 2026-12-24: phone code protection for people in several companies, made simpler the same day (David: "remove the backup codes and "Approve another device", and keep only a company confirming it's them, which opens only that company"), staging, both apps
 
 ### `team-members.confirm-person`
 - **Why:** a company can own the mailbox a person signs in with. It resets the password, reads the email and would see the person's other companies.
-- **Joining a second company** (invite page): current password, own cell confirmed with a texted code, a new password, then 8 backup codes shown once. No company sees or changes that number (`login_phones`); the phone field on the team form never counts.
+- **Joining a second company** (invite page): current password, own cell confirmed with a texted code, a new password. No company sees or changes that number (`login_phones`); the phone field on the team form never counts.
 - **After a reset:** a link sent by a company opens only that company. A link asked for with "Forgot password?" on the sign-in page opens nothing until the code. Switch, alerts, refresh and direct requests follow the same lock.
-- **"Confirm it is you"** (sign-in page, and "Open another company" in the company list): texted code, backup code, or a 6-digit number shown on the screen that a signed-in device or a company types in.
-- **Ways back:** a device still signed in approves (My Account > Approve another device); a backup code; a company confirms (Team > edit person > **Confirm it is them**, `POST /users/:id/confirm-person`), which opens only that company. A new number counts only for the companies open on that device.
+- **"Confirm it is you"** (sign-in page, and "Open another company" in the company list): **Text a code to ...**, or **I lost this phone**.
+- **I lost this phone:** the screen shows a 6-digit number. A company types it in Team > edit person > **Confirm it is them** (`POST /users/:id/confirm-person`); that opens only that company. When every company has confirmed, all are open. A new number (My Account > Change cell phone) counts only for the companies open on that device.
+- **The only owner of a company** has nobody above them to confirm. The number screen says: contact UltimatePro support, support@ultimatepro.pro. Support has no button for this yet.
+- **Removed:** backup codes and Approve another device (migration 0091).
 - **Texts to the confirmed cell** when the password, email or number changes. Changing the email in several companies also needs all companies open and a code; then a link goes to the new address.
-- **Limits:** code lives 10 min, 5 tries, 60 s between sends, 5 an hour per person and per number, 25 wrong a day; 10 wrong backup codes or numbers an hour; 3 forgot emails an hour.
+- **Limits:** code lives 10 min, 5 tries, 60 s between sends, 5 an hour per person and per number, 25 wrong a day; 10 wrong numbers typed by companies an hour; 3 forgot emails an hour.
 - **One company:** nothing new to do, no protection card. "Forgot password?" sends them a message to ask their office for a link.
 - **Staging:** no text is sent, the code is 123456 and the screen says so. **Production:** needs UltimatePro's own number in `ULTIMATEPRO_CODE_FROM`; it refuses Seaside's number, Seaside's account and any company's number. Without it no code goes out and nobody can join a second company.
 - **Known:** whoever owns the mailbox still reads what arrives there and can still lock the person out. Best fix: sign in with an own email.

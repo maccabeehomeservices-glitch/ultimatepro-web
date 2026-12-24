@@ -269,4 +269,4 @@
 - Company logo and name at the top of every screen; tap to switch when the person has two or more companies (team-members.md, `company-picker`).
 - My Account: Change password and Change email, only by the person (team-members.md).
 
-- **My Account > Sign-in protection** (only people in several companies): own cell, new backup codes, approve another device. See `team-members.confirm-person`. Added 2026-12-24 (staging, both apps).
+- **My Account > Your own cell** (only people in several companies): Change cell phone, confirmed with a texted code. See `team-members.confirm-person`. Added 2026-12-24 (staging, both apps).

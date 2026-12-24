@@ -56,7 +56,7 @@ export default function ConfirmPerson({ pending = null, onOpened, skipLabel, onS
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
       {step === 'phone' && (
         <>
-          <p className="text-sm text-muted">{phones ? 'Your password was reset. Confirm it is you.' : 'Loading...'}</p>
+          <p className="text-sm text-muted">{phones ? 'Your password was reset.' : 'Loading...'}</p>
           {phones?.map(p => <Button key={p.id} className="w-full" disabled={busy} onClick={() => send(p.id)}>Text a code to {p.hint}</Button>)}
           {phones && <Button variant="outlined" className="w-full" disabled={busy} onClick={ask}>{phones.length ? 'I lost this phone' : 'Ask my company'}</Button>}
         </>
