@@ -27,7 +27,7 @@ const LEGACY_TRIGGERS = {
   booking_received: 'Booking Received', job_status_changed: 'Job Status Changed',
 };
 const triggerLabel = (t) => (TRIGGERS.find(([k]) => k === t) || [])[1] || LEGACY_TRIGGERS[t] || t || '-';
-const PLACEHOLDERS = '{{customer_name}} {{customer_first_name}} {{job_number}} {{job_title}} {{job_address}} {{job_date}} {{job_time}} {{tech_name}} {{tech_phone}} {{company_name}} {{company_phone}} {{invoice_number}} {{payment_link}} {{review_link}} {{review_site}}';
+const PLACEHOLDERS = '{{customer_name}} {{customer_first_name}} {{job_number}} {{job_title}} {{job_address}} {{job_date}} {{job_time}} {{tech_name}} {{tech_phone}} {{company_name}} {{company_phone}} {{invoice_number}} {{payment_link}} {{review_link}}';
 
 function delayText(min) {
   if (!min || min <= 0) return 'Immediately';

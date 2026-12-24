@@ -47,7 +47,7 @@ test('review request switch and the Ailot rule stay the same thing', async ({ br
     await page.getByText(on[0].name).first().click();   // open the rule to see what it can use
     await expect(page.getByText('{{review_link}}').first()).toBeVisible({ timeout: 20_000 });
     await expect(page.getByText('{{customer_first_name}}').first()).toBeVisible();
-    await expect(page.getByText('{{review_site}}').first()).toBeVisible();
+    await expect(page.getByText('{{review_site}}')).toHaveCount(0);
     await shot('web_ailot');
   } finally {
     await request.put(`${API_BASE}/settings/review-request`, { headers, data: { enabled: before.enabled } });
