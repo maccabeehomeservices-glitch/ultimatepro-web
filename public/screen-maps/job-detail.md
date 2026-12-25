@@ -835,3 +835,13 @@ Each action carries: label · section · actors · purpose · visibility · prec
 ## 2026-12-25: Jobs list, Unscheduled filter (David), staging only
 - Picking **Unscheduled** in the filter shows every unscheduled job, whatever the date chip (it used to show only those created in the chosen dates, so on Today older ones were hidden). Picked together with other statuses, the dates still apply to those. With no status picked the list is as before.
 - One rule on the server (`GET /jobs` with `status` and `activity_from` / `activity_to`), so both apps follow it. Tests: backend unscheduled_filter_1225, web e2e unscheduled-filter-1225.
+- **Which day a job is under** (date chips and Home Jobs Today), David: "every change in the status changes where it sits". One rule, `utils/job-activity.js`:
+  - Unscheduled: the day it was made. Scheduled: its scheduled day.
+  - En route, In progress, On hold, Cancelled, Deleted: the day it moved to that status.
+  - Follow-up: its follow-up date, else the day it moved to Follow-up.
+  - Completed: its close date. Changing the close date moves the job. On hold with money owed after Complete Job: the close date too.
+  - Moved back or reopened: the rule of its new status. A note or photo no longer moves a job.
+- `jobs.status_at` (migration 0093) holds that day; a database trigger keeps it for every place that changes a status. Pay, reports and invoices do not read it. Jobs from before: archived = archive date, closed = close date, others = last change (the History never stored status changes).
+- **Moved to Unscheduled**: the scheduled date, arrival window, calendar block and the sent-reminder mark are erased, so no reminder goes out for the old date. The old date stays in Job History; the follow-up date stays. Restoring an archived job also makes it Unscheduled, so its date is erased. A NEW unscheduled job made with a requested date (online booking, lead, auto dispatch) keeps that date.
+- With no scheduled date, the list card shows "Created Dec 25" and Job Details "Not scheduled / Created Dec 25, 2026", both apps.
+- Tests: backend status_date_1225, web e2e status-date-1225, Maestro status_dates.yaml.

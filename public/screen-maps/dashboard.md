@@ -241,4 +241,4 @@
 - Staging demo company after the recheck: map 13 active jobs, 54 jobs need an address fix (mostly fake test addresses). Web and Android the same.
 
 ## 2026-12-24: Follow-up jobs on the home screen (David), staging only
-- Jobs in status Follow-up are open jobs: on the home map (purple pin), in the active list, and in Jobs Today on their appointment day. They are not in Completed or Revenue.
+- Jobs in status Follow-up are open jobs: on the home map (purple pin), in the active list, and in Jobs Today on their follow-up day (or the day they moved to Follow-up; since 2026-12-25). They are not in Completed or Revenue.

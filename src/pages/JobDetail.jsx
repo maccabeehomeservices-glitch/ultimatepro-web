@@ -1045,7 +1045,10 @@ export default function JobDetail() {
                         : formatInJobZone(jobData.scheduled_start, jobData, 'h:mm a zzz')}
                     </span>
                   ) : (
-                    <span className="text-sm text-muted">Not scheduled</span>
+                    // David 2026-12-25: "The creation date still shows on the job".
+                    <span className="text-sm text-muted">Not scheduled
+                      {jobData.created_at && <span className="block text-xs" data-testid="job-created">Created {formatInJobZone(jobData.created_at, jobData, 'MMM d, yyyy')}</span>}
+                    </span>
                   )}
                 </div>
               </div>

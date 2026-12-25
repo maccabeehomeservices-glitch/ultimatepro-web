@@ -6,7 +6,7 @@ import { jobsApi, usersApi, companyApi, rosterTechsApi, statusColor } from '../l
 import { Card, Badge, Button, LoadingSpinner, EmptyState } from '../components/ui';
 import { useSnackbar } from '../components/ui/Snackbar';
 import { useAuth } from '../hooks/useAuth';
-import { dateBoundsFor, sortFor, humanizeScheduled, DATE_CHIPS, STATUS_OPTIONS } from '../lib/dateRanges';
+import { dateBoundsFor, sortFor, scheduleText, DATE_CHIPS, STATUS_OPTIONS } from '../lib/dateRanges';
 import DateField from '../components/ui/DateField';
 
 const LIMIT = 20;
@@ -62,15 +62,13 @@ export default function Jobs() {
       }
       if (selectedTypes.size > 0) params.type = [...selectedTypes].join(',');
       // All date chips use activity_from / activity_to.
-      // Backend's activity_date CASE pivots per status:
-      //   - forward statuses (scheduled, en_route, in_progress, holding, follow_up) → scheduled_start
-      //   - terminal statuses (completed, cancelled, deleted) → updated_at
-      //   - else (unscheduled) → created_at
+      // David 2026-12-25: every status change moves where the job sits (backend utils/job-activity.js):
+      //   - Unscheduled → the day it was made; Scheduled → its scheduled day
+      //   - Follow-up → its follow-up day, else the day it moved to Follow-up
+      //   - En route, In progress, On hold, Cancelled, Deleted → the day it moved there
+      //   - Completed → its close date (editable)
       // David 2026-12-25: when Unscheduled is picked in the filter the server ignores the dates for
       // unscheduled jobs and shows all of them.
-      // This means an unscheduled job created Apr 5 appears under "This Month",
-      // a Mar 17 scheduled job cancelled Apr 3 appears under "This Month",
-      // and an Apr 17 scheduled job appears under "This Month".
       if (from) params.activity_from = from;
       if (to)   params.activity_to   = to;
       if (search) params.search = search;
@@ -288,7 +286,7 @@ export default function Jobs() {
                       </td>
                       <td className="px-4 py-3 text-sm text-ink">{(job.type || 'service').replace(/^\w/, c => c.toUpperCase())}</td>
                       <td className="px-4 py-3"><Badge status={job.status} label={job.status?.replace(/_/g, ' ')} /></td>
-                      <td className="px-4 py-3 text-sm text-muted">{humanizeScheduled(job.scheduled_start, job.effective_timezone, job.scheduled_end)}</td>
+                      <td className="px-4 py-3 text-sm text-muted">{scheduleText(job)}</td>
                       <td className="px-4 py-3 text-sm text-muted truncate max-w-[200px]">
                         {[job.address, job.cust_city || job.city].filter(Boolean).join(', ') || '—'}
                       </td>
@@ -514,8 +512,8 @@ function JobCard({ job, onClick }) {
           {/* Row 4: scheduled + status + tech */}
           <div className="flex items-center gap-2 text-xs">
             <UpCalendar size={12} className="text-muted flex-shrink-0" />
-            <span className={`truncate ${humanizeScheduled(job.scheduled_start, job.effective_timezone, job.scheduled_end) === 'Unscheduled' ? 'text-muted' : 'text-ink font-medium'}`}>
-              {humanizeScheduled(job.scheduled_start, job.effective_timezone, job.scheduled_end)}
+            <span className={`truncate ${job.scheduled_start ? 'text-ink font-medium' : 'text-muted'}`}>
+              {scheduleText(job)}
             </span>
             <span className="flex-1" />
             <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: accentColor }} />

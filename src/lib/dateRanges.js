@@ -100,6 +100,12 @@ export function humanizeScheduled(iso, zone, endIso) {
   return `${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} · ${time}`;
 }
 
+/** The date line of a job in the list. David 2026-12-25: with no scheduled date it shows the day the job was made. */
+export function scheduleText(job) {
+  if (job.scheduled_start || !job.created_at) return humanizeScheduled(job.scheduled_start, job.effective_timezone, job.scheduled_end);
+  return `Created ${formatInTimeZone(new Date(job.created_at), job.effective_timezone || HUMANIZE_DEFAULT_TZ, 'MMM d')}`;
+}
+
 export const DATE_CHIPS = [
   { id: 'today',      label: 'Today' },
   { id: 'yesterday',  label: 'Yesterday' },
