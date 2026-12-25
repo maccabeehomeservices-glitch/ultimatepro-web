@@ -17,6 +17,7 @@ test.beforeAll(() => { helper('up'); f = JSON.parse(fs.readFileSync(FILE, 'utf8'
 test.afterAll(() => helper('down'));
 
 const ymd = (off) => { const d = new Date(); d.setDate(d.getDate() + off); return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(d); };
+const md = (off) => { const d = new Date(); d.setDate(d.getDate() + off); return new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric' }).format(d); };
 
 test('each status puts the job under its own day', async ({ page }) => {
   test.setTimeout(240000);
@@ -42,7 +43,8 @@ test('each status puts the job under its own day', async ({ page }) => {
   await call('put', '', { scheduled_local: `${ymd(-1)}T10:00`, scheduled_end_local: `${ymd(-1)}T12:00` });   // scheduled yesterday, made today
   await under('Yesterday', true); await under('Today', false);
   for (const s of ['en_route', 'in_progress', 'holding', 'follow_up', 'cancelled']) {
-    await move(s); await under('Today', true); await under('Yesterday', false);
+    await move(s); await under('Yesterday', false); await under('Today', true);
+    await expect(page.getByText(md(0), { exact: true }).first()).toBeVisible();   // the card prints the day it sits on, not yesterday's appointment
     await move('scheduled'); await under('Yesterday', true);
   }
 

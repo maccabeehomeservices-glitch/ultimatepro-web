@@ -100,10 +100,15 @@ export function humanizeScheduled(iso, zone, endIso) {
   return `${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} · ${time}`;
 }
 
-/** The date line of a job in the list. David 2026-12-25: with no scheduled date it shows the day the job was made. */
+/** The date line of a job in the list: the day the job sits on (server activity_date), so the two never
+ *  disagree (David 2026-12-25). Its appointment while that is the same day; else the day of its status
+ *  ("Dec 25", next to Completed). With no scheduled date, an open job shows the day it was made. */
 export function scheduleText(job) {
+  const day = (iso, f = 'yyyy-MM-dd') => formatInTimeZone(new Date(iso), job.effective_timezone || HUMANIZE_DEFAULT_TZ, f);
+  const moved = !['unscheduled', 'scheduled'].includes(job.status) && job.activity_date;
+  if (moved && !(job.scheduled_start && day(job.scheduled_start) === day(moved))) return day(moved, 'MMM d');
   if (job.scheduled_start || !job.created_at) return humanizeScheduled(job.scheduled_start, job.effective_timezone, job.scheduled_end);
-  return `Created ${formatInTimeZone(new Date(job.created_at), job.effective_timezone || HUMANIZE_DEFAULT_TZ, 'MMM d')}`;
+  return `Created ${day(job.created_at, 'MMM d')}`;
 }
 
 export const DATE_CHIPS = [

@@ -512,7 +512,7 @@ function JobCard({ job, onClick }) {
           {/* Row 4: scheduled + status + tech */}
           <div className="flex items-center gap-2 text-xs">
             <UpCalendar size={12} className="text-muted flex-shrink-0" />
-            <span className={`truncate ${job.scheduled_start ? 'text-ink font-medium' : 'text-muted'}`}>
+            <span className={`truncate ${scheduleText(job).startsWith('Created') ? 'text-muted' : 'text-ink font-medium'}`}>
               {scheduleText(job)}
             </span>
             <span className="flex-1" />
