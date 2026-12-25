@@ -828,3 +828,6 @@ Each action carries: label · section · actors · purpose · visibility · prec
 - **Unchanged rules that touch it:** collecting an estimate deposit still moves the job to Holding; customer and appointment reminders go only to Scheduled jobs.
 - Android: the Update Status sheet opens fully, so every status shows without dragging.
 - Tests: backend follow_up_1224, web e2e follow-up-1224.spec.js, Android .maestro/follow_up.yaml.
+
+## 2026-12-24: Send button icon (David), staging only
+- Bottom row: the button reads **Send** with a receipt icon that has a $ sign, the same drawing on both apps (was "Send Receipt", cut to "Send" on a phone; web had an envelope). Screen readers hear "Send receipt". Same action as before.

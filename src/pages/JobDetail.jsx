@@ -4,7 +4,7 @@ import { format } from 'date-fns';
 import MicButton from '../components/MicButton';   // David's 105
 import {
   Edit, Camera, X, ChevronLeft, ChevronRight, Image as ImageIcon,
-  Trash2, Navigation, CheckCircle, EyeOff,
+  Trash2, Navigation, CheckCircle, EyeOff, Receipt,
 } from 'lucide-react';
 import { UpBack, UpSend, UpPin, UpChevronDown } from '../components/ui/icons';
 import { useGet, useMutation } from '../hooks/useApi';
@@ -1585,8 +1585,9 @@ export default function JobDetail() {
             <div className="flex gap-2 flex-wrap">
               {!isDeletedOrCancelled && jobData.status !== 'completed' && (
                 <>
-                  <Button variant="outlined" onClick={handleSendReceipt} className="flex-1 text-sm min-h-[48px]">
-                    📧 Send Receipt
+                  <Button variant="outlined" onClick={handleSendReceipt} aria-label="Send receipt" className="flex-1 text-sm min-h-[48px]">
+                    {/* David 2026-12-24: the receipt with a $ says what is sent. Same icon on Android. */}
+                    <Receipt size={18} className="text-pearl-brass flex-shrink-0" aria-hidden="true" />Send
                   </Button>
                   <Button variant="danger" onClick={handleCancelJob} className="flex-1 text-sm min-h-[48px]">
                     Cancel Job
