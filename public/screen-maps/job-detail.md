@@ -831,3 +831,7 @@ Each action carries: label · section · actors · purpose · visibility · prec
 
 ## 2026-12-24: Send button icon (David), staging only
 - Bottom row: the button reads **Send** with a receipt icon that has a $ sign, the same drawing on both apps (was "Send Receipt", cut to "Send" on a phone; web had an envelope). Screen readers hear "Send receipt". Same action as before.
+
+## 2026-12-25: Jobs list, Unscheduled filter (David), staging only
+- Picking **Unscheduled** in the filter shows every unscheduled job, whatever the date chip (it used to show only those created in the chosen dates, so on Today older ones were hidden). Picked together with other statuses, the dates still apply to those. With no status picked the list is as before.
+- One rule on the server (`GET /jobs` with `status` and `activity_from` / `activity_to`), so both apps follow it. Tests: backend unscheduled_filter_1225, web e2e unscheduled-filter-1225.

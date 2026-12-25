@@ -66,6 +66,8 @@ export default function Jobs() {
       //   - forward statuses (scheduled, en_route, in_progress, holding, follow_up) → scheduled_start
       //   - terminal statuses (completed, cancelled, deleted) → updated_at
       //   - else (unscheduled) → created_at
+      // David 2026-12-25: when Unscheduled is picked in the filter the server ignores the dates for
+      // unscheduled jobs and shows all of them.
       // This means an unscheduled job created Apr 5 appears under "This Month",
       // a Mar 17 scheduled job cancelled Apr 3 appears under "This Month",
       // and an Apr 17 scheduled job appears under "This Month".
